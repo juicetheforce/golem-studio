@@ -334,3 +334,115 @@ when the phase starts.
   purged with an explicit option.
 - Folder names and GPU thresholds (8 GB VRAM / 50 % utilization) are approved.
 - Laptop tools are approved: uv in `~/.local/bin`, shellcheck via uv, bats as a submodule.
+
+## 14. Roadmap
+
+| Phase | What | Status |
+|---|---|---|
+| v0.1.x | ComfyUI engine: service, control script, installer, update/rollback, uninstall | Built; v0.1.2 pre-release, not yet run on the rig |
+| **v0.2.0** | **InvokeAI replaces ComfyUI** as engine and interface (§15) | Proposed 2026-09-28, waiting on four decisions |
+| **Admin app** | Desktop app for managing local-ig without a terminal (§16) | Outline only. Detailed plan starts once v0.2.0 passes on the rig |
+| Later | Ultrawide wallpapers (§12), reworked as a Canvas procedure for InvokeAI | Not started |
+
+## 15. v0.2.0: InvokeAI (proposed, not yet approved)
+
+This is a summary of the proposal. When it's approved and built, it replaces the ComfyUI parts of
+§3–§9, and README/SETUP change with it.
+
+- **Engine:** InvokeAI 6.14.2, installed with uv into `~/local-ig` on Python 3.12.
+  - The lock is Invoke's own frozen `uv.lock` for the tag, exported with the `cuda` extra: torch
+    2.7.1+cu128, the set Invoke's launcher installs.
+  - The `invokeai` wheel's hash comes from PyPI.
+  - Invoke's launcher app isn't used; the systemd service is the launcher.
+- **Service:** `invokeai-web --root ~/local-ig-user/invokeai`.
+  - Host, port, image folder and models folder are set with `INVOKEAI_*` environment variables.
+  - Port 8188, listening on the LAN.
+  - Stopping works as now: the whole cgroup is killed, then VRAM is checked.
+- **Paths:**
+  - Images go to `~/Pictures/local-ig/images/` (UUID file names).
+  - Invoke's database and settings live in `~/local-ig-user/invokeai/`.
+  - Invoke's own models folder is `~/local-ig-models/invoke/`. Invoke deletes files only inside
+    that folder, so your files elsewhere under `~/local-ig-models` are never deleted by it.
+- **Models:** your checkpoints and LoRAs are registered in place.
+  - `local-ig models sync` does this, and it also runs in the background after each start.
+  - Checkpoints with the `v_pred` marker get Prediction Type `v_prediction`.
+  - Civitai works through download links plus an API key in `remote_api_tokens`.
+- **Update:** `local-ig update` installs the newest Invoke release from that release's own lock.
+  It shows a preview, asks, builds and tests the new version, then switches. The database is
+  backed up before each switch and restored on rollback.
+- **Migration:** the v0.2.0 installer upgrades a ComfyUI install in place.
+  - It removes the ComfyUI engine.
+  - It moves ComfyUI's settings, workflows and database to `~/local-ig-user/comfyui-legacy/`.
+  - Models and images stay where they are.
+- **Open decisions:**
+  1. The update source: Invoke's lock (recommended), or a fresh resolution.
+  2. The port: 8188 (recommended), or 9090.
+  3. ComfyUI's legacy user data: move it (recommended), or delete it.
+  4. The rig's driver: 595.99 or 615.x.
+
+## 16. Admin app (next phase after v0.2.0; outline only)
+
+Requested 2026-09-28. **Don't build this until v0.2.0 has passed on the rig.** The detailed plan
+is written then, reviewed, and only then built.
+
+**Purpose.** A desktop app for managing *local-ig itself*, so nothing needs a terminal. It
+doesn't touch Invoke's settings, which stay in Invoke's own UI.
+
+**Tech.**
+- Python with **PySide6**, installed by uv into `~/local-ig`.
+- It gets its own venv (`~/local-ig/admin/.venv`) and its own hashed lock, separate from the
+  engine's releases. It brings its own Qt, so a Nobara Qt update can't break it, and engine
+  updates and rollbacks don't affect it.
+- It gets a launcher entry and a **system tray icon** showing on or off, with Start, Stop and
+  Open Invoke in the tray menu.
+- Nothing system-wide: the launcher file goes in `~/.local/share/applications`, and the tray
+  icon uses Plasma's StatusNotifierItem through Qt.
+
+**One engine.** The app runs `local-ig` commands and never re-implements their logic. The
+`local-ig` command line gains what the app needs:
+- `--json` output for `status`, `verify`, `update --check`, `models sync` and
+  `uninstall --plan`, the last showing what would be removed and what kept.
+- JSON-lines progress events for long operations: update builds and model sync.
+- Non-interactive confirmations:
+  - `update --yes` already exists.
+  - Uninstall purges get an explicit confirmation argument, for example
+    `--purge-images --confirm "delete images"`. The typed confirmation happens in the app's own
+    dialog and is passed through.
+- New read-only commands, so the app doesn't call system tools directly:
+  - `local-ig gpu --json` for VRAM and GPU load
+  - `local-ig logs [--follow]` for the service journal
+- These are ordinary CLI features with their own bats tests. The terminal and the Stream Deck
+  keep working exactly as now.
+
+**Service view.**
+- Start, stop, and on/off status.
+- Live VRAM and GPU load, polled every few seconds.
+- An **Open Invoke** button.
+- A log view, following the journal.
+
+**Maintenance view.**
+- **Updates:** check, then show the preview (version change, release date, package changes)
+  before offering Apply, with build and test progress while it applies.
+- **Rollback.**
+- **Verify**, rendered as a readable checklist rather than raw text.
+- **Models sync**, with a summary of what was registered, what's already known and what's
+  missing.
+- **Uninstall:**
+  - The defaults keep models, images and settings, as agreed.
+  - A clear confirmation dialog.
+  - Each purge option needs its own typed confirmation.
+
+**Installer.**
+- The same self-extracting installer installs and upgrades the app, along with everything else.
+- An upgrade replaces the app in place.
+- Uninstall removes it, including its venv, launcher entry and tray.
+
+**Questions for the detailed plan.**
+- **Starting the tray at login.** CLAUDE.md says nothing starts at boot or login. The tray would
+  therefore run only while the app is open, unless you decide the tray is an exception. The
+  service itself would still never autostart.
+- **Uninstalling from inside the app.** The app removes itself, so it has to hand the uninstall
+  to a detached process and quit.
+- **Notifications.** Keep `notify-send`, or have the app show its own while it's running.
+- **Testing.** The JSON contracts get bats tests. Whether to add pytest-qt tests for the UI, or
+  rely on a manual checklist on the rig.
