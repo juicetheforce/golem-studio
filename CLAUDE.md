@@ -1,0 +1,54 @@
+# CLAUDE.md — local-ig
+
+ComfyUI on the owner's gaming rig as an on/off systemd **user** service. Development happens on
+the laptop, and the rig installs only from GitHub release downloads. PLAN.md is the design;
+read it before changing anything.
+
+## Hard rules
+
+- **No sudo without asking first.** That covers anything needing root: dnf, firewall-cmd,
+  writes outside `$HOME`. Scripts never call sudo themselves. They print the command and the
+  owner runs it.
+- **Nothing starts at boot or login.** The unit file has no `[Install]` section. Never run
+  `systemctl --user enable`, never enable lingering, never add autostart entries.
+- **Nothing system-wide except the firewall rule** (PLAN.md §7). Everything else lives under
+  `$HOME`: `~/local-ig`, `~/local-ig-models`, `~/Pictures/local-ig`, `~/.config/systemd/user`,
+  `~/.local/share/applications`, `~/.local/bin`.
+- **README.md and SETUP.md are written for the owner rebuilding after a reformat.** Update them
+  together, in the same commit, whenever behaviour, paths, versions or steps change.
+- **No containers, no distrobox, no SwarmUI.** Plain ComfyUI in a uv-managed venv.
+- **Never delete models or generated images** in install, update or uninstall. They go only on
+  an explicit `--purge-*` flag with a typed confirmation.
+
+## Rig constraints
+
+Nobara 44, RTX 4090 24 GB, driver 615.x. It's a gaming machine and is shut down nightly. It has
+no dev tools, and no git clones happen there. Scripts may rely only on bash, coreutils, curl,
+tar, systemd, notify-send, xdg-open and nvidia-smi. install.sh fetches everything else (uv,
+Python, ComfyUI, wheels) into `~/local-ig`.
+
+## Laptop constraints
+
+Fedora 44 KDE, and it's the owner's work machine. The only permitted dev tools are user-local
+ones: uv in `~/.local/bin`, shellcheck via `uv tool install shellcheck-py`, and bats as a repo
+submodule. No dnf, no global installs. Test units created during development must be removed
+afterwards.
+
+## Versions
+
+Single source of truth: `versions.env`. Don't pick versions from memory. Check upstream first:
+- ComfyUI releases: `gh release list -R Comfy-Org/ComfyUI`
+- PyTorch build: the ComfyUI README's Linux NVIDIA section, currently cu130
+- Regenerate `lock/` with `scripts/lock.sh` after any pin change
+
+## Conventions
+
+- Bash with `set -euo pipefail`. Everything must pass shellcheck. Shared code goes in `lib/common.sh`.
+- Install and update are idempotent. Config files are written only if absent.
+- `local-ig status` prints exactly `on`/`off` and exits 0/1. Don't change that contract; Stream
+  Deck buttons depend on it.
+- Test with bats plus stubs (`tests/stubs/`) for nvidia-smi, systemctl, notify-send and curl,
+  against a temporary `$HOME`.
+- Anything that can only be verified on the rig goes into `local-ig verify`, so the owner can
+  run it and paste the output back.
+- Commits and releases: cut releases with `scripts/release.sh`. Tags are `vMAJOR.MINOR.PATCH`.
