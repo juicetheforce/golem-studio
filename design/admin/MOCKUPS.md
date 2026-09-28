@@ -86,6 +86,28 @@ The export ends with the designer's suggestions for a next turn:
 
 > Try next: "make 1c the main screen and redo the states in its chrome" · "add a system-tray popover version of 1a" · "show the update-finished and rollback-confirm dialogs" · "make it interactive"
 
+## Turn 2: Adding models from Downloads — riff on 1i
+
+Added to the export later on 2026-09-28. The plan for it is [docs/IMPORT-PLAN.md](../../docs/IMPORT-PLAN.md); it
+changes the dialog in places (move or copy instead of "delete the originals", real folders under
+`~/local-ig-models`, duplicate detection).
+
+### 2a — Models page with Add models
+
+![2a](mockups/2a.png)
+
+"2a Models page — "Add models" next to Sync; files can also be dropped anywhere on the page"
+
+### 2b — Add models dialog
+
+![2b](mockups/2b.png)
+
+"2b Add models — type guessed per file, correctable; copies into the matching synced folder, then syncs"
+
+The export ends turn 2 with the designer's suggestions:
+
+> Try next: "show the copy-in-progress state of 2b" · "make Add models a split button with Checkpoint / LoRA / VAE choices" · "add a per-folder view listing all 14 models"
+
 ## How the owner chose to use these (2026-09-28)
 
 - **1b (side rail) is the home screen**, borrowing 1d's status line (Invoke version, GPU, uptime).
@@ -93,6 +115,10 @@ The export ends with the designer's suggestions for a next turn:
 - **The numbers in the mockups are placeholders** (RTX 4070, 12 GB, Invoke 5.4.x, port 9090, 127.0.0.1). The app shows real values: RTX 4090, 24 GB, the installed Invoke version, port 8188 on 0.0.0.0.
 - **Update screen:** shows the driver check from `local-ig update`'s preview; release-notes bullets only if local-ig can actually get them, otherwise the version and package changes.
 - **States the export doesn't draw** (Off, starting, stopping, game-using-GPU with Start anyway, tray icon and menu, notifications, quit dialog) are derived from 1b's style. They're below, under "Derived states".
+- **Mockups are a guide, not a spec** (standing rule, CLAUDE.md): as close as is practical in
+  layout, hierarchy, spacing, colour and feel; every value in them is a placeholder, and the app
+  always shows real ones; where Qt Quick can't match something exactly, the nearest good
+  equivalent, noted.
 - **Fonts:** Google Sans Flex for UI text and Google Sans Code for the log and numbers (both installed on the rig), falling back to Noto Sans and Noto Sans Mono. The mockups are drawn in Inter, the export's font; the sizes and weights in `TOKENS.md` still apply.
 - **Title bar:** the design's own, built the way Deckhand and Fleuron build theirs (see `docs/ADMIN-PLAN.md` §3).
 - **The app is the one interface.** The toggle launcher and `local-ig toggle` are gone; the Stream Deck launches the app like any other desktop app.

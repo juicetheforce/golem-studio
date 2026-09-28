@@ -54,7 +54,10 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 2. **Pre-release 0.3.0** (`scripts/release.sh --prerelease`) and the rig checklist
    (ADMIN-PLAN.md §9): the tray, notifications, the Stream Deck launching the app, stopping during
    a real queue, "Start anyway" with a game.
-3. **Turn 2 of the design** (adding models from Downloads) is new and not planned yet.
+3. **Model import** (turn 2 of the design): planned in [IMPORT-PLAN.md](IMPORT-PLAN.md) (a new
+   `local-ig models import`; move by default, copy-and-verify across drives; Downloads offered on
+   app open; duplicates by name and contents; sync straight after). Built after 0.3.0 passes on
+   the rig; three questions in its §5.
 
 ## Later
 

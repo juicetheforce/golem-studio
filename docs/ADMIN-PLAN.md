@@ -301,7 +301,6 @@ Where the build differs from the plan above:
   highlights; security sections come first.
 - **The laptop address** in the rail footer comes from `ip route` in `status --json`, as `verify`
   already did.
-- **The design export gained turn 2** ("Adding models from Downloads": an Add models dialog that
-  copies files into the model folders, guesses their type and can delete the originals). It isn't
-  part of this plan and hasn't been built; it waits for the owner.
+- **The design export gained turn 2** ("Adding models from Downloads"). It's planned separately,
+  for the next release: [IMPORT-PLAN.md](IMPORT-PLAN.md).
 
