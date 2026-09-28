@@ -1,7 +1,8 @@
 # local-ig — Plan
 
 Status: **v0.2.0 (InvokeAI) released and proven on the rig and from the laptop (2026-09-28).
-Admin app (§16) built on the laptop; 0.3.0 is a pre-release for the rig checklist.** Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
+Admin app (§16) built on the laptop; 0.3.0 is a pre-release for the rig checklist. Model import
+(docs/IMPORT-PLAN.md) built on the laptop for the next release.** Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; every version below was checked against upstream that day.
 
 ## 1. Goal
@@ -121,7 +122,10 @@ Restart=no                  # a crash stays stopped; no surprise VRAM use mid-ga
 | `update [--check] [--yes]` | Newest InvokeAI from **its own lock** (§8): preview with a driver check, confirm, build beside, smoke test, switch. | 0 / 1 |
 | `rollback` | Stop if running, swap `current`/`previous`, restore that release's database backup. | |
 | `uninstall [--purge-…]` | Runs `~/local-ig/uninstall.sh`. | |
-| `inspect <file>` | Reads a `.safetensors` header: type, SDXL or not, target folder, `v_pred`/`ztsnr` markers, and what Invoke will do with it. | 0 / 1 |
+| `inspect [--json] <file>` | Reads a `.safetensors` header (or a `.gguf`'s architecture): type, base model, target folder, `v_pred`/`ztsnr` markers, and what Invoke will do with it. Never opens pickle files. | 0 / 1 |
+| `models scan [--json] [<paths>]` | What's waiting in `~/Downloads`: each model file's `inspect`, suggested folder, duplicates (by name, or by contents: same size, then sha256, cached in `state/model-hashes`), and what isn't offered and why (pickles, downloads in progress, files under 30 s old, dismissed ones). | 0 |
+| `models import [--copy] <file>=<folder>…` | Moves files into `~/local-ig-models/<folder>` with their preview images and metadata: a rename on the same drive; otherwise copy to a hidden temp name, sha256 check, rename, then remove the original. Refuses per file (not a model folder, `invoke/`, duplicates, pickles, partial, no space); never overwrites. Then `models sync` if Invoke is on. | 0 / 1 any refused |
+| `models dismiss <file>…` | "Not these": `models scan` stops offering those Downloads files (by name, size and mtime). | 0 |
 | `verify` | Self-check to paste back: unit, paths, driver, torch/CUDA, InvokeAI version, LAN, models registered. | |
 
 The GPU-busy check, the lock (`flock`) and the notifications are unchanged from 0.1.x. `toggle`
@@ -229,12 +233,13 @@ installer/stub.sh         self-extracting installer header
 lib/common.sh             paths, logging, config, uv env, GPU helpers, release links, DB backup, rollback
 lib/release.sh            download, build, smoke test, driver check (install.sh and update)
 lib/invoke-lock.sh        Invoke's uv.lock → hashed requirements + invokeai wheel hash (laptop and rig)
+lib/models.sh             inspect, models scan / import / dismiss (docs/IMPORT-PLAN.md)
 lib/models_sync.py        in-place model registration through Invoke's API (stdlib only)
 lib/update_preview.py     update --check --json: GitHub's release JSON and notes → the preview (stdlib only)
 systemd/local-ig.service
 desktop/local-ig.desktop.in  desktop/local-ig.svg   the app's launcher and icon
 app/local_ig_admin/       the Local IG app (PySide6): runs only local-ig; jobs, tray, single instance
-app/qml/                  its screens (Main.qml, pages/) and Nocturne components (LocalIg/)
+app/qml/                  its screens (Main.qml, ImportDialog.qml, pages/) and Nocturne components (LocalIg/)
 app/tests/                unittest tests offscreen + fake_local_ig.py (scenarios for every screen)
 app/requirements.in       → lock/admin.txt (scripts/lock.sh --admin)
 config/local-ig.conf.default  config/invokeai.yaml.in
@@ -248,6 +253,8 @@ scripts/e2e-cpu.sh        laptop end-to-end test (§11)
 scripts/test-app.sh       the app's tests (laptop)
 scripts/phosphor-map.py   icon names → Phosphor codepoints (app/qml/LocalIg/Ph.js)
 design/admin/             the Claude Design export's artboards, tokens and the derived states s1–s19
+docs/                     the owner's guides (FIRST-IMAGE, MODELS, TROUBLESHOOTING, COMMANDS; shipped to
+                          ~/local-ig/docs) and the plans (ADMIN-PLAN, IMPORT-PLAN, PROGRESS)
 tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send/curl/uv; a fake Invoke API
 ```
 
@@ -288,16 +295,20 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
    - the app: every screen, the tray, single instance, the close and quit rules;
    - the installer installs, upgrades and removes it; `toggle` and its launcher are gone.
    - Tests: 134 bats tests, 15 app tests offscreen, the end-to-end test with the app (§11).
-6. ⏭ **Next:** the 0.3.0 pre-release on the rig, with the checklist in ADMIN-PLAN.md §9. Then
-   model import (docs/IMPORT-PLAN.md) as the next release.
+6. ⏭ **Next:** the 0.3.0 pre-release on the rig, with the checklist in ADMIN-PLAN.md §9.
+7. ✅ **Model import built on the laptop, 2026-09-28** (docs/IMPORT-PLAN.md, with the owner's
+   answers): `inspect --json`, `models scan`, `models import`, `models dismiss`; the Add models
+   dialog, the Overview's Downloads line, the Models page (2a). Docs restructured: a short
+   README and guides in docs/. Tests: 150 bats tests, 20 app tests, the end-to-end import step.
+   Released after 0.3.0 passes on the rig; its own rig checks are in IMPORT-PLAN.md §4.
 
 ## 11. Testing: what can and can't be proven on the laptop
 
 | On the laptop | Only on the rig |
 |---|---|
 | shellcheck on everything | Real CUDA with torch cu128 on driver 595.99 |
-| 134 bats tests: control script, installer, upgrade and migration, update with the driver check, rollback with DB restore, uninstall, models sync, the queue and graceful stops, jobs, the app's install/upgrade/removal | VRAM freed after stop (`nvidia-smi`) |
-| 15 app tests (`scripts/test-app.sh`): close/quit rules, graceful stops, jobs, single instance, every screen loading warning-free | The tray, notifications and the window on the rig's Plasma; the Stream Deck launching the app |
+| 150 bats tests: control script, installer, upgrade and migration, update with the driver check, rollback with DB restore, uninstall, models sync, model inspect/scan/import, the queue and graceful stops, jobs, the app's install/upgrade/removal | VRAM freed after stop (`nvidia-smi`) |
+| 20 app tests (`scripts/test-app.sh`): close/quit rules, graceful stops, jobs, single instance, Add models, every screen loading warning-free | The tray, notifications and the window on the rig's Plasma; the Stream Deck launching the app; dropping files from Dolphin |
 | The cu128 lock syncs with every hash verified | GPU-busy threshold against a real game |
 | `scripts/e2e-cpu.sh`, with CPU torch and real systemd (below) | Your real checkpoints: identification, v-pred, generation quality |
 | | Reference images and outpainting |
@@ -307,7 +318,9 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
 1. Install **v0.1.2 (ComfyUI)** from its git tag and use it once.
 2. The **0.2 installer migrates it while it's running**.
 3. InvokeAI answers on the LAN.
-4. A real 8.8 MB SDXL LoRA is registered **in place** by the background sync.
+4. A real 8.8 MB SDXL LoRA is registered **in place** by the background sync. A copy of it in
+   a Downloads folder on another filesystem is imported as a job: copied, verified, the original
+   and its preview moved, and registered straight away.
 5. `stop` leaves no processes.
 6. `update` 6.14.1 → 6.14.2 from Invoke's lock.
 7. The older installer doesn't downgrade.
@@ -323,7 +336,7 @@ as a submodule.
 
 > **Written for ComfyUI; to be reworked for InvokeAI** when the phase starts. The steps below
 > become a Canvas procedure: generate at 1344×768, widen the bbox with LaMa infill (as in the
-> README's "Extending an image sideways"), then use the Upscaling tab. The starter models include
+> docs/FIRST-IMAGE.md's "Extending an image sideways"), then use the Upscaling tab. The starter models include
 > 2x-AnimeSharpV4 and RealESRGAN. Candidate models and licences below still need re-checking,
 > and your existing Illustrious/NoobAI checkpoints come first.
 
@@ -395,6 +408,7 @@ when the phase starts.
 | v0.1.x | ComfyUI engine: service, control script, installer, update/rollback, uninstall | Superseded by v0.2.0; never run on the rig |
 | **v0.2.0** | **InvokeAI replaces ComfyUI**: engine, model sync, Invoke-lock updates, migration (§3–§11) | **Done.** Released 2026-09-28; proven on the rig (§10) |
 | **Admin app (0.3.0)** | The Local IG app: the one interface for local-ig (§16) | **Built on the laptop**; 0.3.0 pre-release for the rig checklist |
+| **Model import (next)** | Add models from Downloads in the app (docs/IMPORT-PLAN.md) | **Built on the laptop**; released after 0.3.0 passes |
 | Later | Ultrawide wallpapers (§12), reworked as a Canvas procedure | Not started |
 
 ## 15. How the InvokeAI switch was decided (2026-09-28)

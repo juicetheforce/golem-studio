@@ -13,8 +13,8 @@ owner opens it when about to generate and quits it when done.
 - The Stream Deck launches it like any other registered desktop app, so nothing local-ig-specific
   goes into Deckhand.
 - The old toggle launcher and `local-ig toggle` are removed.
-- The `local-ig` commands stay, but only as the engine the app drives. The README documents them
-  briefly as an internal and troubleshooting reference.
+- The `local-ig` commands stay, but only as the engine the app drives. docs/COMMANDS.md documents
+  them as an internal and troubleshooting reference.
 
 The app manages local-ig only. Invoke's own settings stay in Invoke's UI.
 

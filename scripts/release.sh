@@ -21,7 +21,8 @@ scripts/test-app.sh
 
 tree=$(mktemp -d); trap 'rm -rf "$tree"' EXIT
 git archive HEAD install.sh uninstall.sh bin lib systemd desktop config lock versions.env \
-  app/local_ig_admin app/qml README.md SETUP.md PLAN.md | tar -x -C "$tree"
+  app/local_ig_admin app/qml README.md SETUP.md PLAN.md \
+  docs/FIRST-IMAGE.md docs/MODELS.md docs/TROUBLESHOOTING.md docs/COMMANDS.md | tar -x -C "$tree"
 file=local-ig-install-$LOCAL_IG_VERSION.sh
 scripts/build-installer.sh "$tree" "dist/$file"
 bash "dist/$file" --check
@@ -59,7 +60,7 @@ The installer checks its own contents before touching anything and is safe to re
 stops InvokeAI (and closes the app) first if they're running, starts them again afterwards, and
 never touches your config, models, images, workflows or settings. From 0.2, the old toggle launcher
 is replaced by the Local IG app; point the Stream Deck key at the app. Upgrading from 0.1.x
-(ComfyUI) migrates to InvokeAI in place. Details: README.md and SETUP.md.
+(ComfyUI) migrates to InvokeAI in place. Details: README.md, SETUP.md and the guides in docs/.
 
 InvokeAI $INVOKE_VERSION · PyTorch from Invoke's lock ($TORCH_EXTRA, $TORCH_BACKEND; needs NVIDIA driver ≥ $MIN_DRIVER_MAJOR) · Python $PYTHON_VERSION · uv $UV_VERSION · app: PySide6 from lock/admin.txt, Phosphor $PHOSPHOR_VERSION
 

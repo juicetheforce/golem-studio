@@ -45,7 +45,8 @@ sed -i 's/^TORCH_BACKEND=.*/TORCH_BACKEND=cpu/' "$work/old/versions.env"
 "$work/old/scripts/build-installer.sh" "$work/old" "$work/local-ig-install-0.1.2.sh" >/dev/null
 
 cp -r "$repo"/{install.sh,uninstall.sh,bin,lib,systemd,desktop,config,scripts,versions.env,README.md,SETUP.md,PLAN.md} "$work/new/"
-mkdir -p "$work/new/app" "$work/new/lock"
+mkdir -p "$work/new/app" "$work/new/lock" "$work/new/docs"
+cp "$repo"/docs/{FIRST-IMAGE,MODELS,TROUBLESHOOTING,COMMANDS}.md "$work/new/docs/"
 cp -r "$repo/app/local_ig_admin" "$repo/app/qml" "$work/new/app/"
 cp "$repo/lock/admin.txt" "$work/new/lock/"
 find "$work/new" -name __pycache__ -prune -exec rm -rf {} +

@@ -1,0 +1,44 @@
+# Troubleshooting
+
+When something doesn't work. Back to the [README](../README.md).
+
+## First steps
+
+- **Maintenance → Verify** checks the install. **Copy report** copies the full text to paste into
+  a bug report. From a terminal it's `local-ig verify`.
+- **Logs** shows InvokeAI's log live, with filters; **Save** writes it to `~/Downloads`.
+
+## Common problems
+
+- **It says a game is using the GPU, but none is running:** check `nvidia-smi`. The limits are
+  `GPU_MAX_VRAM_MB` and `GPU_MAX_UTIL` in `~/local-ig/config/local-ig.conf`. **Start anyway**
+  starts it regardless.
+- **Invoke stopped unexpectedly:** the Overview shows its last error, and **See log** has the rest.
+  local-ig never restarts it by itself; starting it again is safe. If it keeps happening, run
+  **Maintenance → Verify**.
+- **A model doesn't show up in Invoke:** **Maintenance → Models → Sync now**, and read what it
+  says. Check the file is in the right folder with `local-ig inspect <file>`
+  ([MODELS.md](MODELS.md)).
+- **Add models doesn't offer a file from Downloads:**
+  - it may still be downloading, or have finished less than 30 seconds ago: open the dialog again;
+  - `.ckpt`, `.pt`, `.pth` and `.bin` files are never added (they can run code when loaded); the
+    dialog lists them with that reason;
+  - it's already under `~/local-ig-models`, by name or as the same file under another name;
+  - you chose **Not these** for it: use **Choose more** in the dialog to pick it anyway.
+- **Add models said a copy didn't match:** the copy was deleted and the original is still in
+  Downloads. Try again; if it keeps happening, check the drive (`df -h`, the system journal).
+- **Grey or brown mush from a NoobAI model:** see
+  [V-prediction](MODELS.md#v-prediction-noobai-v-pred-checkpoints).
+- **InvokeAI's own settings** live in `~/local-ig-user/invokeai/invokeai.yaml`; after editing,
+  stop and start InvokeAI. The host, port, image folder and Invoke's models folder are set by
+  local-ig, so changing those there has no effect. The port is `PORT` in
+  `~/local-ig/config/local-ig.conf`.
+- **The app won't open:** run `local-ig app` in a terminal to see why, and `local-ig verify`.
+- **The laptop can't reach it:** InvokeAI must be on (the app's Overview says Running), and the
+  address is the rig's, `http://10.10.51.45:8188`. **Verify** checks that it answers on the LAN
+  address.
+
+## From a terminal
+
+The commands the app runs are listed in [COMMANDS.md](COMMANDS.md), for troubleshooting over SSH
+from the laptop. `journalctl --user -u local-ig -e` and `nvidia-smi` work as usual.

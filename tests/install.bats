@@ -23,6 +23,8 @@ setup() {
   [ -x "$H/bin/uv" ]
   [ -f "$H/lib/models_sync.py" ] && [ -f "$H/lib/models.sh" ]
   [ -x "$H/lib/invoke-lock.sh" ]
+  [ -f "$H/README.md" ] && [ -f "$H/SETUP.md" ]
+  for g in FIRST-IMAGE MODELS TROUBLESHOOTING COMMANDS; do [ -f "$H/docs/$g.md" ]; done
   [ -f "$H/config/local-ig.conf" ]
   grep -q '^PORT=8188' "$H/config/local-ig.conf"
   grep -q '^schema_version:' "$HOME/local-ig-user/invokeai/invokeai.yaml"

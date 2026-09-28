@@ -55,6 +55,9 @@ install_files() {
   install -m 755 "$src/lib/invoke-lock.sh" "$LIG_HOME/lib/"
   install -m 644 "$src/desktop/local-ig.svg" "$LIG_HOME/share/local-ig.svg"
   install -m 644 "$src/versions.env" "$src/README.md" "$src/SETUP.md" "$LIG_HOME/"
+  # The owner's guides, linked from the README, readable on the rig without the repo.
+  mkdir -p "$LIG_HOME/docs"
+  install -m 644 "$src"/docs/{FIRST-IMAGE,MODELS,TROUBLESHOOTING,COMMANDS}.md "$LIG_HOME/docs/"
   echo "$LOCAL_IG_VERSION" > "$LIG_HOME/VERSION"
 
   # Config: written only if absent, so edits survive re-installs and upgrades.

@@ -1,8 +1,9 @@
 # local-ig progress (handoff)
 
-Last updated 2026-09-28 (end of the admin-app session). The full design is in [PLAN.md](../PLAN.md); how to use it is in
-[README.md](../README.md); rebuilding is in [SETUP.md](../SETUP.md). Working rules are in
-[CLAUDE.md](../CLAUDE.md).
+Last updated 2026-09-28 (the model-import session). The full design is in [PLAN.md](../PLAN.md); how
+to use it is in [README.md](../README.md) and its guides in this folder (FIRST-IMAGE, MODELS,
+TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
+are in [CLAUDE.md](../CLAUDE.md).
 
 ## Done
 
@@ -56,10 +57,15 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
    the rig checklist
    (ADMIN-PLAN.md §9): the tray, notifications, the Stream Deck launching the app, stopping during
    a real queue, "Start anyway" with a game.
-3. **Model import** (turn 2 of the design): planned in [IMPORT-PLAN.md](IMPORT-PLAN.md) (a new
-   `local-ig models import`; move by default, copy-and-verify across drives; Downloads offered on
-   app open; duplicates by name and contents; sync straight after). Built after 0.3.0 passes on
-   the rig; three questions in its §5.
+3. ✅ **Model import** (turn 2 of the design), built on the laptop 2026-09-28 with the owner's
+   answers to [IMPORT-PLAN.md](IMPORT-PLAN.md) §5: Not these, no pickle formats (listed as
+   skipped), previews and metadata move with their model. `models scan/import/dismiss`, the Add
+   models dialog, the Overview's Downloads line, the Models page as 2a. Deviations and its rig
+   checks: IMPORT-PLAN.md §6. **Not released**: it goes out after 0.3.0 passes.
+4. ✅ **Docs restructured:** README is a ~100-line front page; the detail moved, nothing dropped,
+   into docs/FIRST-IMAGE.md, docs/MODELS.md, docs/TROUBLESHOOTING.md, docs/COMMANDS.md (internal
+   appendix) and SETUP.md (install, upgrade, update, uninstall). The installer ships the four
+   guides to `~/local-ig/docs`. CLAUDE.md's docs rule covers them all.
 
 ## Later
 
@@ -67,11 +73,12 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 
 ## Where the next session picks up
 
-- The owner runs the 0.3.0 rig checklist (ADMIN-PLAN.md §9) and pastes back the Verify report and
-  anything that failed. Fix what the rig turns up; once it passes, make 0.3.0 a full release
+- **Still waiting on the owner's 0.3.0 rig checklist results** (ADMIN-PLAN.md §9): the model-import
+  session's request had the placeholder instead of the results, so 0.3.0 is still a pre-release.
+  Fix what the rig turns up; once it passes, make 0.3.0 a full release
   (`gh release edit v0.3.0 --prerelease=false`) and mark PLAN.md §10/§14 done.
-- The owner answers IMPORT-PLAN.md §5 (three questions); then build model import as the next
-  release, in the order of that plan.
+- Then release model import as 0.4.0: bump `LOCAL_IG_VERSION`, run `scripts/e2e-cpu.sh`, then
+  `scripts/release.sh --prerelease`, and give the owner IMPORT-PLAN.md §6's rig checks.
 - Dev on the laptop: `scripts/test-app.sh` builds `.venv-admin`; `app/tests/fake_local_ig.py
   --write <dir>` gives scenarios for looking at every screen (SETUP.md, "Laptop").
 

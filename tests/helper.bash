@@ -63,8 +63,9 @@ make_release() {
   for f in bin lib systemd desktop config install.sh uninstall.sh README.md SETUP.md; do
     cp -r "$REPO/$f" "$rel/"
   done
-  mkdir -p "$rel/app"
+  mkdir -p "$rel/app" "$rel/docs"
   cp -r "$REPO/app/local_ig_admin" "$REPO/app/qml" "$rel/app/"
+  cp "$REPO"/docs/{FIRST-IMAGE,MODELS,TROUBLESHOOTING,COMMANDS}.md "$rel/docs/"
   cp "$REPO/lock/admin.txt" "$rel/lock/"
   # The Phosphor icon font, as npm's tarball lays it out.
   mkdir -p "$BATS_TEST_TMPDIR/phpkg/package/src/regular" "$BATS_TEST_TMPDIR/phpkg/package/src/fill"

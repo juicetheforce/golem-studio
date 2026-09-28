@@ -17,8 +17,14 @@ anything.
 - **Never add, change or propose firewall rules on any of the owner's machines** unless the
   owner explicitly asks. The owner runs many servers on the home network, and restricting ports
   risks breaking access between machines. InvokeAI listens on `0.0.0.0` from the start.
-- **README.md and SETUP.md are written for the owner rebuilding after a reformat.** Update them
-  together, in the same commit, whenever behaviour, paths, versions or steps change.
+- **The owner's docs are written for the owner, including rebuilding after a reformat:**
+  README.md (a short front page, about 100 lines), SETUP.md (install, upgrade, update,
+  uninstall, reformat recovery, laptop development) and the guides in docs/: FIRST-IMAGE.md
+  (using Invoke), MODELS.md (Civitai types, base models, v-pred, adding models),
+  TROUBLESHOOTING.md and COMMANDS.md (the command reference, an internal appendix). Update every
+  one that's affected, together and in the same commit, whenever behaviour, paths, versions or
+  steps change. Detail goes into the guides, not the README. The installer ships README, SETUP and
+  the four guides to `~/local-ig`.
 - **No containers, no distrobox, no SwarmUI, no ComfyUI node graphs, no Invoke launcher app.**
   Plain InvokeAI in a uv-managed venv; the systemd service is the launcher.
 - **Upgrades are in place.** A newer installer stops the service if it's running, upgrades, and
@@ -63,13 +69,22 @@ Single source of truth: `versions.env`. Don't pick versions from memory. Check u
   (torch 2.7.1+cu128) of Invoke's own `uv.lock`. Never resolve Invoke's packages fresh.
 - Regenerate `lock/` with `scripts/lock.sh` after any pin change.
 
+## Working safely
+
+- **Edit files with the file-editing tools** (Edit, Write), never by writing file content
+  through shell heredocs, `echo` or `printf` redirections, or scripts piped into an interpreter.
+  A quoting error once turned part of such an edit into shell commands aimed at `/`; permissions
+  stopped it, but inside `$HOME` it would have run.
+- **Never edit a script while it's running.** Bash reads a script as it goes, so an edit mid-run
+  makes it execute shifted text. Wait for the run to end, or work on a copy.
+
 ## Conventions
 
 - Bash with `set -euo pipefail`. Everything must pass shellcheck. Shared code goes in `lib/common.sh`.
 - Install and update are idempotent. Config files are written only if absent.
 - **The app is the one interface** (docs/ADMIN-PLAN.md): starting, stopping, updating, verifying,
-  syncing models, uninstalling. The `local-ig` commands are the engine it drives, documented
-  briefly as an internal and troubleshooting reference. The Stream Deck launches the app like any
+  syncing and adding models, uninstalling. The `local-ig` commands are the engine it drives,
+  documented as an internal and troubleshooting reference in docs/COMMANDS.md. The Stream Deck launches the app like any
   desktop app; nothing local-ig-specific goes into Deckhand. There is no toggle command or toggle
   launcher.
 - Plain `local-ig status` still prints exactly `on`/`off` and exits 0/1.
