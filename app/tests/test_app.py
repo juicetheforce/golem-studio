@@ -369,6 +369,19 @@ class Import(unittest.TestCase):
         h.close()
 
 
+class Icon(unittest.TestCase):
+    def test_the_tray_draws_the_app_icons_sparkle_in_every_state(self):
+        import re
+        from local_ig_admin import tray
+        svg = (HERE.parent.parent / "desktop" / "local-ig.svg").read_text()
+        self.assertEqual(re.search(r'<path [^>]*d="([^"]+)"', svg).group(1), tray.SPARKLE_PATH)
+        for kind in ("on", "off", "busy", "error"):
+            for size in (16, 22):
+                img = tray._draw(kind, size).toImage()
+                lit = sum(img.pixelColor(x, y).alpha() > 0 for x in range(size) for y in range(size))
+                self.assertGreater(lit, size * size // 8, (kind, size))
+
+
 class Screens(unittest.TestCase):
     """Every page in every scenario loads without a QML warning or error."""
 

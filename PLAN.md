@@ -1,8 +1,9 @@
 # local-ig — Plan
 
 Status: **v0.2.0 (InvokeAI) released and proven on the rig and from the laptop (2026-09-28).
-Admin app (§16) built on the laptop; 0.3.0 is a pre-release for the rig checklist. Model import
-(docs/IMPORT-PLAN.md) built on the laptop for the next release.** Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
+Admin app (§16) released as 0.3.0 and passed on the rig (2026-09-28). Model import
+(docs/IMPORT-PLAN.md), the docs restructure and the app icon are 0.4.0, a pre-release for the rig
+checks.** Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; every version below was checked against upstream that day.
 
 ## 1. Goal
@@ -295,12 +296,19 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
    - the app: every screen, the tray, single instance, the close and quit rules;
    - the installer installs, upgrades and removes it; `toggle` and its launcher are gone.
    - Tests: 134 bats tests, 15 app tests offscreen, the end-to-end test with the app (§11).
-6. ⏭ **Next:** the 0.3.0 pre-release on the rig, with the checklist in ADMIN-PLAN.md §9.
+6. ✅ **0.3.0 passed on the rig, 2026-09-28**, with the checklist in ADMIN-PLAN.md §9: nothing
+   broken. Verify: service static, torch 2.7.1+cu128 on the RTX 4090 with driver 595.99.02, the
+   app with Google Sans Flex/Code and Phosphor, the tray host present, the LAN address answering.
+   Made a full release the same day.
 7. ✅ **Model import built on the laptop, 2026-09-28** (docs/IMPORT-PLAN.md, with the owner's
    answers): `inspect --json`, `models scan`, `models import`, `models dismiss`; the Add models
    dialog, the Overview's Downloads line, the Models page (2a). Docs restructured: a short
    README and guides in docs/. Tests: 150 bats tests, 20 app tests, the end-to-end import step.
-   Released after 0.3.0 passes on the rig; its own rig checks are in IMPORT-PLAN.md §4.
+   Released as 0.4.0 (pre-release); its rig checks are in IMPORT-PLAN.md §6.
+8. ✅ **App icon** (0.4.0): the design's sparkle on Nocturne's dark tile with an accent outline
+   (variant A of three the owner was shown), `desktop/local-ig.svg`, for the launcher and the
+   window; the tray draws the same path. Checked at 16–128 px with Qt's SVG renderer.
+9. ⏭ **Next:** the owner runs IMPORT-PLAN.md §6's checks with 0.4.0 on the rig.
 
 ## 11. Testing: what can and can't be proven on the laptop
 
@@ -308,7 +316,7 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
 |---|---|
 | shellcheck on everything | Real CUDA with torch cu128 on driver 595.99 |
 | 150 bats tests: control script, installer, upgrade and migration, update with the driver check, rollback with DB restore, uninstall, models sync, model inspect/scan/import, the queue and graceful stops, jobs, the app's install/upgrade/removal | VRAM freed after stop (`nvidia-smi`) |
-| 20 app tests (`scripts/test-app.sh`): close/quit rules, graceful stops, jobs, single instance, Add models, every screen loading warning-free | The tray, notifications and the window on the rig's Plasma; the Stream Deck launching the app; dropping files from Dolphin |
+| 21 app tests (`scripts/test-app.sh`): close/quit rules, graceful stops, jobs, single instance, Add models, the tray drawing the icon's sparkle, every screen loading warning-free | The tray, notifications and the window on the rig's Plasma; the Stream Deck launching the app; dropping files from Dolphin |
 | The cu128 lock syncs with every hash verified | GPU-busy threshold against a real game |
 | `scripts/e2e-cpu.sh`, with CPU torch and real systemd (below) | Your real checkpoints: identification, v-pred, generation quality |
 | | Reference images and outpainting |
@@ -407,8 +415,8 @@ when the phase starts.
 |---|---|---|
 | v0.1.x | ComfyUI engine: service, control script, installer, update/rollback, uninstall | Superseded by v0.2.0; never run on the rig |
 | **v0.2.0** | **InvokeAI replaces ComfyUI**: engine, model sync, Invoke-lock updates, migration (§3–§11) | **Done.** Released 2026-09-28; proven on the rig (§10) |
-| **Admin app (0.3.0)** | The Local IG app: the one interface for local-ig (§16) | **Built on the laptop**; 0.3.0 pre-release for the rig checklist |
-| **Model import (next)** | Add models from Downloads in the app (docs/IMPORT-PLAN.md) | **Built on the laptop**; released after 0.3.0 passes |
+| **Admin app (0.3.0)** | The Local IG app: the one interface for local-ig (§16) | **Done.** Released 2026-09-28; passed on the rig |
+| **Model import (0.4.0)** | Add models from Downloads in the app (docs/IMPORT-PLAN.md), the docs restructure, the app icon | **Pre-release** for the rig checks |
 | Later | Ultrawide wallpapers (§12), reworked as a Canvas procedure | Not started |
 
 ## 15. How the InvokeAI switch was decided (2026-09-28)

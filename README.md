@@ -7,10 +7,10 @@ browser, on the rig or on the laptop.
 **The Local IG app is the one place to run it:** start and stop, adding models, updates, verify,
 rollback and uninstall. The `local-ig` commands underneath are the engine the app drives.
 
-> **Status: v0.3.0 (the Local IG app) is a pre-release awaiting the rig checklist; model import
-> is built for the next release** ([docs/IMPORT-PLAN.md](docs/IMPORT-PLAN.md)). v0.2.0 (InvokeAI)
-> is proven on the rig and from the laptop since 2026-09-28. The design is in [PLAN.md](PLAN.md);
-> progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
+> **Status: v0.4.0 is a pre-release for the rig checks: adding models from Downloads, these docs
+> and the app's icon** ([docs/IMPORT-PLAN.md](docs/IMPORT-PLAN.md)). v0.3.0 (the Local IG app)
+> passed on the rig on 2026-09-28. The design is in [PLAN.md](PLAN.md); progress is in
+> [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Install
 
@@ -18,7 +18,7 @@ Download the one file on the latest GitHub release, `local-ig-install-<version>.
 in to GitHub; the repo is private), then in a terminal on the rig:
 
 ```bash
-bash ~/Downloads/local-ig-install-0.3.0.sh
+bash ~/Downloads/local-ig-install-0.4.0.sh
 ```
 
 The same command upgrades an existing install in place. Everything else — what it downloads,
@@ -74,7 +74,7 @@ while it's on, including its model manager. It's off whenever you're not using i
 | local-ig settings: port, GPU-busy limits | `~/local-ig/config/local-ig.conf` | Kept by update and re-install; removed by uninstall |
 | The Local IG app (its own Python, Qt and icon font) | `~/local-ig/admin/` | No: rebuilt by install |
 | The app's window size and "tray notice shown" | `~/local-ig/config/admin.ini` | Kept by update and re-install; removed by uninstall |
-| Service unit · app launcher | `~/.config/systemd/user/local-ig.service` · `~/.local/share/applications/local-ig.desktop` | Removed by uninstall |
+| Service unit · app launcher and its icon | `~/.config/systemd/user/local-ig.service` · `~/.local/share/applications/local-ig.desktop`, icon `~/local-ig/share/local-ig.svg` | Removed by uninstall |
 
 The gallery lives in Invoke's database. The image files alone are all still there, but Invoke's
 gallery, boards and image details need the database in `~/local-ig-user/invokeai/`, so keep the

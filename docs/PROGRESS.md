@@ -1,6 +1,6 @@
 # local-ig progress (handoff)
 
-Last updated 2026-09-28 (the model-import session). The full design is in [PLAN.md](../PLAN.md); how
+Last updated 2026-09-28 (0.3.0 released; 0.4.0 cut). The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
 are in [CLAUDE.md](../CLAUDE.md).
@@ -52,20 +52,27 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 
 1. ✅ **The title bar**, approved and built: frameless, KWin moves, snaps and resizes it; KWin
    draws no shadow for it (checked), so it has a 1px outline.
-2. **0.3.0 is published as a pre-release** (2026-09-28,
-   https://github.com/juicetheforce/local-ig/releases/tag/v0.3.0). **Waiting on the owner** to run
-   the rig checklist
-   (ADMIN-PLAN.md §9): the tray, notifications, the Stream Deck launching the app, stopping during
-   a real queue, "Start anyway" with a game.
+2. ✅ **0.3.0 passed the rig checklist** (ADMIN-PLAN.md §9) on 2026-09-28 with nothing broken, and
+   is a full release (https://github.com/juicetheforce/local-ig/releases/tag/v0.3.0). Verify on
+   the rig: service static and active, torch 2.7.1+cu128 on the RTX 4090 (driver 595.99.02), the
+   app loading with Google Sans Flex/Code and Phosphor, the tray host present, the LAN address
+   answering, 5 models registered.
 3. ✅ **Model import** (turn 2 of the design), built on the laptop 2026-09-28 with the owner's
    answers to [IMPORT-PLAN.md](IMPORT-PLAN.md) §5: Not these, no pickle formats (listed as
    skipped), previews and metadata move with their model. `models scan/import/dismiss`, the Add
    models dialog, the Overview's Downloads line, the Models page as 2a. Deviations and its rig
-   checks: IMPORT-PLAN.md §6. **Not released**: it goes out after 0.3.0 passes.
+   checks: IMPORT-PLAN.md §6. In **0.4.0**.
 4. ✅ **Docs restructured:** README is a ~100-line front page; the detail moved, nothing dropped,
    into docs/FIRST-IMAGE.md, docs/MODELS.md, docs/TROUBLESHOOTING.md, docs/COMMANDS.md (internal
    appendix) and SETUP.md (install, upgrade, update, uninstall). The installer ships the four
-   guides to `~/local-ig/docs`. CLAUDE.md's docs rule covers them all.
+   guides to `~/local-ig/docs`. CLAUDE.md's docs rule covers them all. In 0.4.0.
+5. ✅ **App icon:** the owner chose variant A of three (the design's sparkle in the accent on
+   Nocturne's dark tile, with an accent outline so it holds on dark panels): `desktop/local-ig.svg`
+   for the launcher and the window. The tray draws the same path, filled: accent gradient on,
+   grey off. In 0.4.0.
+6. **0.4.0 is published as a pre-release** (model import, the docs, the icon). **Waiting on the
+   owner** to run IMPORT-PLAN.md §6's rig checks, including whether Invoke shows moved preview
+   images, and the icon.
 
 ## Later
 
@@ -73,12 +80,9 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 
 ## Where the next session picks up
 
-- **Still waiting on the owner's 0.3.0 rig checklist results** (ADMIN-PLAN.md §9): the model-import
-  session's request had the placeholder instead of the results, so 0.3.0 is still a pre-release.
-  Fix what the rig turns up; once it passes, make 0.3.0 a full release
-  (`gh release edit v0.3.0 --prerelease=false`) and mark PLAN.md §10/§14 done.
-- Then release model import as 0.4.0: bump `LOCAL_IG_VERSION`, run `scripts/e2e-cpu.sh`, then
-  `scripts/release.sh --prerelease`, and give the owner IMPORT-PLAN.md §6's rig checks.
+- The owner runs IMPORT-PLAN.md §6's checks with 0.4.0 on the rig and pastes back the results and
+  `local-ig verify`. Fix what they turn up; once they pass, make 0.4.0 a full release
+  (`gh release edit v0.4.0 --prerelease=false`) and mark PLAN.md §10/§14 done.
 - Dev on the laptop: `scripts/test-app.sh` builds `.venv-admin`; `app/tests/fake_local_ig.py
   --write <dir>` gives scenarios for looking at every screen (SETUP.md, "Laptop").
 

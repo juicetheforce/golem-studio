@@ -1,7 +1,8 @@
 # Admin app: detailed plan
 
 Status: **approved 2026-09-28, with the owner's answers and changes (§11). Built on the laptop,
-title bar included (§12); 0.3.0 goes to the rig as a pre-release for the §9 checklist.** It expands
+title bar included (§12); released as 0.3.0, which passed the §9 checklist on the rig on
+2026-09-28.** It expands
 PLAN.md §16. The design is in [design/admin/MOCKUPS.md](../design/admin/MOCKUPS.md): the export's
 artboards 1a–1l, and the states it doesn't draw, s1–s19.
 
@@ -164,11 +165,15 @@ passes the driver check. An unknown CUDA major becomes "can't tell", and `update
 
 ## 7. Tray and notifications
 
-- **Tray icon** (s18), the design's sparkle:
-  - off: grey outline;
-  - starting or stopping: accent outline with a spinner badge;
-  - on: filled accent;
+- **Tray icon** (s18), the design's sparkle, drawn from the app icon's own path (0.4: the owner
+  chose variant A, the accent sparkle on Nocturne's dark tile, for the launcher; the tray uses
+  the sparkle alone, filled, since an outline muddles its small marks at 16 px):
+  - off: grey;
+  - starting or stopping: dimmed accent with a spinner badge;
+  - on: the icon's accent gradient;
   - crashed: grey with a warning badge.
+- **App icon:** `desktop/local-ig.svg`, installed as `~/local-ig/share/local-ig.svg`; the launcher
+  entry and the window (so the task switcher) use it.
 - **Clicks:** left-click shows or hides the window; middle-click does nothing. The tooltip gives
   the state, the VRAM and the queue.
 - **Tray menu:** the state (greyed out) · Open Invoke · Start/Stop Invoke (while a game is using

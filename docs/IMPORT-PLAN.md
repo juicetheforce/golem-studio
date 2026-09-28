@@ -1,7 +1,8 @@
-# Model import: plan (next release, after 0.3.0 passes on the rig)
+# Model import: plan (0.4.0)
 
-Status: **planned 2026-09-28; the owner answered §5; built on the laptop 2026-09-28 (§6).** It's
-released after 0.3.0 passes the rig checklist (ADMIN-PLAN.md §9). The design is turn 2 of the
+Status: **planned 2026-09-28; the owner answered §5; built on the laptop 2026-09-28 (§6);
+released in 0.4.0 as a pre-release for the rig checks in §6**, after 0.3.0 passed its rig
+checklist. The design is turn 2 of the
 export, 2a and 2b in [design/admin/MOCKUPS.md](../design/admin/MOCKUPS.md). As with every screen,
 the mockups guide layout and feel, their values are placeholders, and the app shows real ones
 (CLAUDE.md). The owner's guide to it is [MODELS.md](MODELS.md#adding-models-with-the-app).
@@ -185,7 +186,8 @@ The questions as asked:
 ## 6. Build status and deviations (2026-09-28)
 
 Built on the laptop, in the order of this plan: the engine (§2) with bats tests, the app (§3) with
-app tests, and the end-to-end step (§4). Not released: that follows 0.3.0 passing on the rig.
+app tests, and the end-to-end step (§4). Released in 0.4.0 (a pre-release), with the docs
+restructure and the app's icon.
 
 Where the build differs from the plan above, or fills in what it left open:
 - **Engine:** `lib/models.sh`, sourced by `bin/local-ig`: `inspect [--json]`, `models scan`,
@@ -223,7 +225,7 @@ Where the build differs from the plan above, or fills in what it left open:
 - **Found on the way:** `StepRow`'s icon stayed at its last angle when its spinner stopped (also
   on the update screen); fixed.
 
-**Rig checks** for this release, to add to the release's checklist:
+**Rig checks** for 0.4.0 (run the installer's upgrade over 0.3.0 first):
 - a real Civitai download in `~/Downloads`, with the app open while it's still downloading (not
   offered), then offered once it's finished; import; the model is in Invoke's picker straight
   away;
@@ -231,4 +233,8 @@ Where the build differs from the plan above, or fills in what it left open:
   Plasma);
 - a model with a Civitai preview image: the image moves with it; note whether Invoke's Model
   Manager shows it;
-- **Not these**, then reopening the app: the files aren't offered again.
+- **Not these**, then reopening the app: the files aren't offered again;
+- also in 0.4.0, **the icon**: the launcher and the Stream Deck's key, the task switcher
+  (Alt+Tab) and the taskbar show the new icon, and the tray shows the grey sparkle when Invoke is
+  off and the accent one when it's on (a panel icon cache may need a log-out to refresh);
+- `local-ig verify`, pasted back.

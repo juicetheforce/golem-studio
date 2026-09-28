@@ -4,8 +4,8 @@ For future me, after a reformat of the rig or the laptop, and for installing, up
 removing local-ig. Keep this in step with README.md and the guides in docs/. Using it is in the
 [README](README.md); models in [docs/MODELS.md](docs/MODELS.md).
 
-> **Status: v0.3.0 in progress (the Local IG app).** v0.2.0 (InvokeAI) was proven on the rig and
-> from the laptop on 2026-09-28.
+> **Status: v0.4.0 is a pre-release for the rig checks** (adding models, the new docs, the app's
+> icon). v0.3.0 (the Local IG app) passed on the rig on 2026-09-28.
 
 ## Rig (Nobara)
 
@@ -20,7 +20,7 @@ and Noto Sans otherwise.
    from the repo's Releases page. The repo is private, so be logged in to GitHub in the browser.
 2. **Run it.** The release notes show the exact command next to the download:
    ```bash
-   bash ~/Downloads/local-ig-install-0.3.0.sh
+   bash ~/Downloads/local-ig-install-0.4.0.sh
    ```
    That's all there is to it: nothing to extract.
    - It verifies its own contents by checksum first, and refuses if the file is damaged.
@@ -80,12 +80,12 @@ the release notes, next to the download.
 
 | To… | Do |
 |---|---|
-| **Install**, or **upgrade** an existing install (including 0.2 and 0.1.x) | In a terminal: `bash ~/Downloads/local-ig-install-0.3.0.sh` |
+| **Install**, or **upgrade** an existing install (including 0.2 and 0.1.x) | In a terminal: `bash ~/Downloads/local-ig-install-0.4.0.sh` |
 | **Update InvokeAI** to its newest release (no new installer needed) | **Maintenance → Updates** |
 | Undo the last InvokeAI update or upgrade | **Maintenance → Rollback** |
-| **Uninstall** (keeps models, images, Invoke's settings and database, and the old ComfyUI data) | **Maintenance → Uninstall**, or `bash ~/Downloads/local-ig-install-0.3.0.sh --uninstall` |
+| **Uninstall** (keeps models, images, Invoke's settings and database, and the old ComfyUI data) | **Maintenance → Uninstall**, or `bash ~/Downloads/local-ig-install-0.4.0.sh --uninstall` |
 | Also delete models / images / settings | In the Uninstall dialog, untick what to delete and type the phrase it asks for |
-| Check a downloaded installer isn't damaged | `bash ~/Downloads/local-ig-install-0.3.0.sh --check` |
+| Check a downloaded installer isn't damaged | `bash ~/Downloads/local-ig-install-0.4.0.sh --check` |
 
 **Installing** sets up the InvokeAI version this release was tested with (6.14.2), and the Local
 IG app. It downloads:

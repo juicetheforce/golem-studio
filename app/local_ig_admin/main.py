@@ -288,7 +288,8 @@ def main(argv=None):
     tick.timeout.connect(lambda: None)
 
     load_icon_fonts()
-    app.setWindowIcon(make_icon("on"))
+    # The launcher's SVG, so the task switcher shows the same icon; the tray's sparkle if it's missing.
+    app.setWindowIcon(QIcon(str(paths.ICON)) if paths.ICON.exists() else make_icon("on"))
     paths.SETTINGS.parent.mkdir(parents=True, exist_ok=True)
     settings = QSettings(str(paths.SETTINGS), QSettings.IniFormat)
 
