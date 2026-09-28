@@ -66,7 +66,44 @@ MODELS = {"registered": [
      "type": "lora", "base": "sdxl", "vpred": False}],
     "already_known": 21, "duplicates": [], "failed": [],
     "missing": [{"name": "old_test_lora", "path": "/home/r/local-ig-models/loras/old_test_lora.safetensors"}],
-    "total": 23, "at": "2026-10-12T12:38:00+0200"}
+    "total": 23, "by_type": {"main": 9, "lora": 12, "vae": 1, "embedding": 1}, "at": "2026-10-12T12:38:00+0200"}
+FOLDERS = ["checkpoints", "clip_vision", "configs", "controlnet", "diffusion_models", "embeddings", "loras",
+           "latent_upscale_models", "model_patches", "style_models", "text_encoders", "upscale_models", "vae", "vae_approx"]
+
+
+def _file(name, size, kind, base, folder, vpred=False, dup=None, same_drive=True, companions=(), readable=True):
+    label = {"checkpoint": "Checkpoint", "lora": "LoRA", "unknown": "Unknown"}[kind] + (" · " + base if base else "")
+    return {"path": "/home/r/Downloads/" + name, "name": name, "size": size, "mtime": int(time.time()) - 600,
+            "inspect": {"kind": kind, "base": base, "label": label, "folder": folder, "vpred": vpred, "ztsnr": vpred,
+                        "trained": "", "readable": readable},
+            "duplicate": dup, "same_drive": same_drive,
+            "companions": [{"name": c, "size": 412000} for c in companions]}
+
+
+SCAN = {"dir": "/home/r/Downloads", "models_dir": "/home/r/local-ig-models", "free_mb": 38912, "folders": FOLDERS,
+        "files": [_file("waiIllustriousSDXL_v160.safetensors", 6938040682, "checkpoint", "SDXL", "checkpoints",
+                        companions=["waiIllustriousSDXL_v160.preview.png"]),
+                  _file("add-detail-xl.safetensors", 228 * 1048576, "lora", "SDXL", "loras"),
+                  _file("noobaiXL_vpred_merge.safetensors", 6938040000, "checkpoint", "SDXL", "checkpoints", vpred=True),
+                  _file("mystery_model_final2.safetensors", 2254857830, "unknown", "", ""),
+                  _file("sdxl_detail_slider.safetensors", 228 * 1048576, "lora", "SDXL", "loras",
+                        dup={"how": "contents", "path": "loras/sdxl_detail_slider.safetensors"})],
+        "skipped": [{"path": "/home/r/Downloads/old_model.ckpt", "name": "old_model.ckpt",
+                     "reason": "a .ckpt file can run code when it's loaded; only .safetensors and .gguf are imported"},
+                    {"path": "/home/r/Downloads/flux1-dev-Q8_0.gguf.part", "name": "flux1-dev-Q8_0.gguf.part",
+                     "reason": "still downloading"}]}
+EMPTY_SCAN = dict(SCAN, files=[], skipped=[])
+IMPORT_JOB = [
+    {"event": "step", "id": "file", "n": 1, "of": 3, "text": "waiIllustriousSDXL_v160.safetensors"},
+    {"event": "progress", "file": "waiIllustriousSDXL_v160.safetensors", "phase": "copying", "done_mb": 2210, "total_mb": 6617},
+    {"event": "progress", "file": "waiIllustriousSDXL_v160.safetensors", "phase": "verifying", "done_mb": 5100, "total_mb": 6617},
+    {"event": "result", "file": "waiIllustriousSDXL_v160.safetensors", "folder": "checkpoints", "status": "imported", "reason": ""},
+    {"event": "step", "id": "file", "n": 2, "of": 3, "text": "add-detail-xl.safetensors"},
+    {"event": "result", "file": "add-detail-xl.safetensors", "folder": "loras", "status": "failed",
+     "reason": "already in loras/ as add-detail-xl.safetensors"},
+    {"event": "step", "id": "sync", "n": 3, "of": 3, "text": "Registering with InvokeAI"},
+    {"event": "line", "text": "Registered 1 new model(s) in place; 23 already known to InvokeAI."},
+    {"event": "done", "exit": 1, "message": "add-detail-xl.safetensors: already in loras/ as add-detail-xl.safetensors"}]
 PLAN = {"remove": [{"path": "/home/r/local-ig", "exists": True, "size_mb": 8100, "purge": None, "phrase": None}],
         "keep": [{"path": "/home/r/local-ig-models", "exists": True, "size_mb": 62464, "purge": "--purge-models", "phrase": "delete models"},
                  {"path": "/home/r/Pictures/local-ig", "exists": True, "size_mb": 4300, "purge": "--purge-images", "phrase": "delete images"},
@@ -113,6 +150,9 @@ def scenarios():
                                  "unchanged_key": {}})},
         "up-to-date": {"status": status(), "preview": {"update": False, "current": "6.14.2", "latest": "6.14.2"}},
         "no-notes": {"status": status(), "preview": dict(PREVIEW, notes=None)},
+        "downloads": {"status": status(), "scan": SCAN, "jobs": {"models": IMPORT_JOB}},
+        "downloads-off": {"status": status(state="off", uptime_s=None, queue=None, gpu=off_gpu),
+                          "scan": dict(SCAN, files=[dict(f, same_drive=False) for f in SCAN["files"]])},
     }
 
 
@@ -169,6 +209,16 @@ def main(argv):
         print("== local-ig verify (fake)\nunit:      static / active\nport:      8188")
     elif cmd == ["models", "last", "--json"]:
         print(json.dumps(sc.get("models_last", MODELS)))
+    elif argv[:3] == ["models", "scan", "--json"]:
+        scan = sc.get("scan", EMPTY_SCAN)
+        paths = argv[3:]
+        if paths:       # chosen or dropped files: the scenario's entries for those names
+            names = {os.path.basename(p) for p in paths}
+            scan = dict(scan, dir=None, files=[f for f in scan["files"] if f["name"] in names],
+                        skipped=[f for f in scan["skipped"] if f["name"] in names])
+        print(json.dumps(scan))
+    elif argv[:2] == ["models", "dismiss"]:
+        pass
     elif argv[:3] == ["uninstall", "--plan", "--json"]:
         print(json.dumps(sc.get("plan", PLAN)))
     elif argv[:1] == ["logs"]:

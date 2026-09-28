@@ -69,7 +69,7 @@ ev() {
   while (( $# >= 2 )); do
     k=$1 v=$2; shift 2
     case $k in
-      n|of|left|seconds|exit|pending|in_progress|used_mb|total_mb|util) out+=",\"$k\":$(json_num "$v")" ;;
+      n|of|left|seconds|exit|pending|in_progress|used_mb|total_mb|done_mb|util) out+=",\"$k\":$(json_num "$v")" ;;
       *) out+=",\"$k\":$(json_str "$v")" ;;
     esac
   done

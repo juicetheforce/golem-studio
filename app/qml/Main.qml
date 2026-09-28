@@ -179,6 +179,9 @@ ApplicationWindow {
         }
     }
 
+    // --- 2b: adding models, from Downloads, the file picker or a drop on the Models page ---
+    ImportDialog { id: importDialog }
+
     // --- s6: stopping while Invoke is generating ---
     ModalDialog {
         id: stopDialog

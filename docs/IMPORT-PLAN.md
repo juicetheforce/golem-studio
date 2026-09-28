@@ -1,10 +1,10 @@
 # Model import: plan (next release, after 0.3.0 passes on the rig)
 
-Status: **planned 2026-09-28; not built.** It's built only once 0.3.0 has passed the rig checklist
-(ADMIN-PLAN.md §9). The design is turn 2 of the export, 2a and 2b in
-[design/admin/MOCKUPS.md](../design/admin/MOCKUPS.md). As with every screen, the mockups guide
-layout and feel, their values are placeholders, and the app shows real ones (CLAUDE.md). The
-questions at the end need answers before building.
+Status: **planned 2026-09-28; the owner answered §5; built on the laptop 2026-09-28 (§6).** It's
+released after 0.3.0 passes the rig checklist (ADMIN-PLAN.md §9). The design is turn 2 of the
+export, 2a and 2b in [design/admin/MOCKUPS.md](../design/admin/MOCKUPS.md). As with every screen,
+the mockups guide layout and feel, their values are placeholders, and the app shows real ones
+(CLAUDE.md). The owner's guide to it is [MODELS.md](MODELS.md#adding-models-with-the-app).
 
 ## 1. What it does
 
@@ -42,8 +42,9 @@ It gains:
   `readable: false` for files it can't read.
 
 **Only safetensors headers are read.** `.ckpt`, `.pt`, `.pth` and `.bin` are pickle files, and
-reading one safely means not unpickling it, so these get `kind: unknown` and the owner picks the
-folder. `.gguf` gets its kind from its metadata keys if they're plain; otherwise it's unknown too.
+reading one safely means not unpickling it. By the owner's answer (§5), they're never offered or
+moved, only listed as skipped with the reason. `.gguf` gets its kind from its metadata keys if
+they're plain; otherwise it's unknown.
 
 ### `local-ig models scan [--json] [<dir or file>…]`
 
@@ -160,7 +161,16 @@ Lists the model files in `~/Downloads` (the top level only), or in the paths giv
   downloading (not offered), then offered once it's finished; import; the model is in Invoke's
   picker straight away.
 
-## 5. Questions for the owner
+## 5. Questions for the owner (answered 2026-09-28)
+
+Answers:
+1. **Not these: yes**, so dismissed files aren't offered again.
+2. **Pickle formats: don't offer them.** They can execute code when loaded, and the owner uses only
+   `.safetensors`. List them as skipped with the reason, and never move them.
+3. **Preview images: yes.** A model's preview image and any metadata file with the same base name
+   move with it; the owner notes that Invoke reads those when a model is imported.
+
+The questions as asked:
 
 1. **Offering on open:** the card appears at every app start while importable files remain in
    Downloads. Should it also have **Not these**, remembering the dismissed files by name, size and
@@ -171,3 +181,54 @@ Lists the model files in `~/Downloads` (the top level only), or in the paths giv
 3. **After a move:** nothing else is left in Downloads. Should a model's Civitai preview image
    downloaded beside it (`<name>.preview.png`, `.jpg`) move with it? Invoke doesn't use it.
    (Recommended: no; leave everything but the model alone.)
+
+## 6. Build status and deviations (2026-09-28)
+
+Built on the laptop, in the order of this plan: the engine (§2) with bats tests, the app (§3) with
+app tests, and the end-to-end step (§4). Not released: that follows 0.3.0 passing on the rig.
+
+Where the build differs from the plan above, or fills in what it left open:
+- **Engine:** `lib/models.sh`, sourced by `bin/local-ig`: `inspect [--json]`, `models scan`,
+  `models import`, and a fourth command, `models dismiss`, for Not these. Dismissals are kept in
+  `~/local-ig/state/models-dismissed` by name, size and mtime, so a new download with the same
+  name is offered again. They apply only to the Downloads scan: files the owner picks or drops are
+  always listed.
+- **inspect** also recognises ControlNets, text encoders (CLIP, T5), SD3 checkpoints and LyCORIS
+  LoRAs. A LoRA's base comes from its trainer metadata (`ss_base_model_version`,
+  `modelspec.architecture`); failing that, from the cross-attention width in the header (to_k's
+  input: 2048 SDXL, 768 SD 1.x, 1024 SD 2.x); failing that, from the UNet's shape (SDXL's
+  transformer blocks are 2 and 10 deep, SD 1.x's 1). Key names alone mislead: the end-to-end test's
+  real SDXL slider LoRA uses diffusers names (`down_blocks`) and has no cross-attention weights,
+  and was first reported as SD 1.x. GGUF: the first metadata key when it's
+  `general.architecture` (flux, sd3, sdxl, sd1, t5…); anything else is unknown.
+- **scan** reports what it doesn't offer, with the reason, in `skipped`: pickles, downloads in
+  progress, files under 30 s old, dismissed files, empty files, and (for picked files) anything
+  that isn't a model. Offered: `.safetensors`, `.sft` and `.gguf`.
+- **Companions** (answer 3): `<base>` plus `.preview.png/.jpg/.jpeg/.webp`, `.png/.jpg/.jpeg/.webp`,
+  `.civitai.info`, `.info`, `.civitai.json`, `.metadata.json`, `.json`, `.yaml`, `.yml` and `.txt`,
+  listed per file by `scan`, moved or copied the same way as the model. One whose name is taken in
+  the target folder stays where it is and is reported. Whether Invoke shows the preview is a rig
+  check (below); it hasn't been verified.
+- **Progress while verifying** reads how far `sha256sum` has got from `/proc/<pid>/fdinfo`, so
+  the check has a real bar too.
+- **import doesn't take local-ig's start/stop lock:** it doesn't touch the service, and a long
+  copy mustn't block Stop. The app still runs one job at a time.
+- **Exit status** counts files only. If the sync afterwards can't register something, the import
+  still exits 0 and the Models page shows why, as after any sync.
+- **Sync summary:** `models sync` also saves `by_type`, what Invoke has of each type, for 2a's
+  cards (models in Invoke, checkpoints, LoRAs, VAE / other).
+- **The dialog:** a tick per file (duplicates can't be ticked); **Add N models** is the button;
+  **Not these** is only on the Overview's line, which dismisses what it offers; the file picker
+  and drops add to the list when the dialog is already open.
+- **Found on the way:** `StepRow`'s icon stayed at its last angle when its spinner stopped (also
+  on the update screen); fixed.
+
+**Rig checks** for this release, to add to the release's checklist:
+- a real Civitai download in `~/Downloads`, with the app open while it's still downloading (not
+  offered), then offered once it's finished; import; the model is in Invoke's picker straight
+  away;
+- dropping a file from Dolphin onto the Models page, and **Choose more** (the file dialog on
+  Plasma);
+- a model with a Civitai preview image: the image moves with it; note whether Invoke's Model
+  Manager shows it;
+- **Not these**, then reopening the app: the files aren't offered again.

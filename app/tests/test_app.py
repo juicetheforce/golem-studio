@@ -31,7 +31,8 @@ import fake_local_ig  # noqa: E402
 
 fake_local_ig.main(["--write", str(SCEN)])
 
-from PySide6.QtCore import QCoreApplication, QEventLoop, QTimer, QUrl, qInstallMessageHandler  # noqa: E402
+from PySide6.QtCore import (Q_ARG, QCoreApplication, QEventLoop, QMetaObject, QObject, QTimer, QUrl,  # noqa: E402
+                            qInstallMessageHandler)
 from PySide6.QtQml import QQmlApplicationEngine  # noqa: E402
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
@@ -287,6 +288,87 @@ class SingleInstance(unittest.TestCase):
         self.assertFalse(instance.hand_over(["local-ig-admin"]))
 
 
+def qml_call(obj, name, *args):
+    QMetaObject.invokeMethod(obj, name, *[Q_ARG("QVariant", a) for a in args])
+
+
+class Import(unittest.TestCase):
+    """Adding models (IMPORT-PLAN.md): the app asks `models scan`, then runs `models import` as a job."""
+
+    DL = "/home/r/Downloads/"
+
+    def dialog(self, h):
+        dlg = h.window.findChild(QObject, "importDialog")
+        qml_call(dlg, "openDownloads")
+        spin(until=lambda: (h.state.importScan or {}).get("files"))
+        spin(200)
+        return dlg
+
+    def test_downloads_are_scanned_once_and_offered_quietly(self):
+        h = Harness("downloads", window=True)
+        h.ctl.show()
+        h.state.scanDownloads()
+        spin(until=lambda: h.state.downloads)
+        self.assertEqual(len(h.state.downloads["files"]), 5)
+        self.assertIn("models scan --json", calls(h.calls))
+        self.assertFalse(h.window.findChild(QObject, "importDialog").property("visible"))   # nothing pops up
+        h.close()
+
+    def test_not_these_dismisses_what_the_card_offers(self):
+        h = Harness("downloads")
+        h.state.dismissModels([self.DL + "a.safetensors", self.DL + "b.safetensors"])
+        spin(until=lambda: any(c.startswith("models dismiss") for c in calls(h.calls)))
+        self.assertIn(f"models dismiss {self.DL}a.safetensors {self.DL}b.safetensors", calls(h.calls))
+        h.close()
+
+    def test_an_unknown_file_blocks_until_it_has_a_folder_and_duplicates_are_left_out(self):
+        h = Harness("downloads", window=True)
+        h.ctl.show()
+        dlg = self.dialog(h)
+        self.assertTrue(dlg.property("blocked"))
+        self.assertEqual(len(dlg.property("chosen").toVariant()), 4)          # the duplicate can't be ticked
+        qml_call(dlg, "setChoice", self.DL + "mystery_model_final2.safetensors", "folder", "diffusion_models")
+        qml_call(dlg, "setChoice", self.DL + "add-detail-xl.safetensors", "on", False)
+        spin(100)
+        self.assertFalse(dlg.property("blocked"))
+        qml_call(dlg, "startImport")
+        spin(until=lambda: any(c.startswith("job run models import") for c in calls(h.calls)))
+        self.assertIn("job run models import"
+                      f" {self.DL}waiIllustriousSDXL_v160.safetensors=checkpoints"
+                      f" {self.DL}noobaiXL_vpred_merge.safetensors=checkpoints"
+                      f" {self.DL}mystery_model_final2.safetensors=diffusion_models", calls(h.calls))
+        h.close()
+
+    def test_copy_and_the_jobs_progress_and_results(self):
+        h = Harness("downloads", window=True)
+        h.ctl.show()
+        dlg = self.dialog(h)
+        qml_call(dlg, "setChoice", self.DL + "mystery_model_final2.safetensors", "on", False)
+        dlg.setProperty("copyMode", True)
+        qml_call(dlg, "startImport")
+        spin(until=lambda: (h.state.job or {}).get("progress"))
+        self.assertEqual(h.state.job["kind"], "import")
+        self.assertEqual(h.state.job["title"], "Adding models")
+        self.assertEqual(h.state.job["progress"]["phase"], "copying")
+        spin(until=lambda: (h.state.job or {}).get("done"))
+        self.assertTrue(any(c.startswith("job run models import --copy ") for c in calls(h.calls)))
+        self.assertEqual([r["status"] for r in h.state.job["results"]], ["imported", "failed"])
+        self.assertIn("already in loras/", h.state.error)
+        spin(until=lambda: calls(h.calls).count("models scan --json") >= 2)   # Downloads looked at again
+        self.assertIn("models last --json", calls(h.calls))
+        h.close()
+
+    def test_chosen_files_are_scanned_and_added_to_the_list(self):
+        h = Harness("downloads")
+        h.state.scanFiles([self.DL + "add-detail-xl.safetensors"], False)
+        spin(until=lambda: (h.state.importScan or {}).get("files"))
+        h.state.scanFiles([self.DL + "old_model.ckpt", self.DL + "add-detail-xl.safetensors"], True)
+        spin(until=lambda: (h.state.importScan or {}).get("skipped"))
+        self.assertEqual([f["name"] for f in h.state.importScan["files"]], ["add-detail-xl.safetensors"])
+        self.assertEqual([f["name"] for f in h.state.importScan["skipped"]], ["old_model.ckpt"])
+        h.close()
+
+
 class Screens(unittest.TestCase):
     """Every page in every scenario loads without a QML warning or error."""
 
@@ -300,12 +382,19 @@ class Screens(unittest.TestCase):
         old = qInstallMessageHandler(handler)
         try:
             for scenario in ("running", "generating", "waiting", "off", "busy", "starting", "stopping",
-                             "failed", "driver-old", "up-to-date", "no-notes"):
+                             "failed", "driver-old", "up-to-date", "no-notes", "downloads", "downloads-off"):
                 h = Harness(scenario, window=True)
                 h.ctl.show()
                 for page in ("overview", "logs", "updates", "verify", "models", "rollback", "uninstall"):
                     h.window.setProperty("page", page)
                     spin(250)
+                if scenario.startswith("downloads"):       # the import dialog: choosing, importing, results
+                    h.state.scanDownloads()
+                    dlg = Import.dialog(None, h)
+                    qml_call(dlg, "setChoice", Import.DL + "mystery_model_final2.safetensors", "on", False)
+                    qml_call(dlg, "startImport")
+                    spin(until=lambda: (h.state.job or {}).get("done"))
+                    spin(300)
                 h.close()
         finally:
             qInstallMessageHandler(old)

@@ -16,8 +16,15 @@ LOG_KEEP = 600
 
 JOB_TITLES = {
     "start": "Starting InvokeAI", "stop": "Stopping InvokeAI", "update": "Updating InvokeAI",
-    "rollback": "Rolling back", "models": "Syncing models", "uninstall": "Removing local-ig",
+    "rollback": "Rolling back", "models": "Syncing models", "import": "Adding models",
+    "uninstall": "Removing local-ig",
 }
+
+
+def job_kind(command):
+    """start, stop, …; `models import` is its own kind ("import"), apart from a sync."""
+    words = command.split()
+    return "import" if words[:2] == ["models", "import"] else (words[0] if words else "")
 
 
 def _prop(name, kind="QVariant"):
@@ -39,6 +46,8 @@ class AppState(QObject):
     verifyChanged, verify = _prop("verify")
     verifyTextChanged, verifyText = _prop("verifyText")
     modelsLastChanged, modelsLast = _prop("modelsLast")
+    downloadsChanged, downloads = _prop("downloads")      # `models scan --json` of ~/Downloads
+    importScanChanged, importScan = _prop("importScan")   # what the Add models dialog lists
     planChanged, plan = _prop("plan")
     logLinesChanged, logLines = _prop("logLines")
     busyChanged, busy = _prop("busy")   # {name: true} for queries in flight, for spinners
@@ -63,6 +72,8 @@ class AppState(QObject):
         self._verify = None
         self._verifyText = ""
         self._modelsLast = None
+        self._downloads = None
+        self._importScan = None
         self._plan = None
         self._logLines = []
         self._busy = {}
@@ -148,12 +159,13 @@ class AppState(QObject):
         return True
 
     def _job_started(self, job):
-        kind = job.command.split()[0]
+        kind = job_kind(job.command)
         self._saw_queue_wait = False
         self._set("job", {"active": True, "id": job.id, "command": job.command, "kind": kind,
                           "title": JOB_TITLES.get(kind, job.command), "steps": [], "step": 0, "of": 0,
                           "line": "", "lines": [], "waitLeft": -1, "seconds": 0, "done": False,
-                          "exit": None, "message": "", "started": time.time()})
+                          "exit": None, "message": "", "started": time.time(),
+                          "progress": None, "results": []})
         job.event.connect(self._job_event)
         job.finished.connect(lambda code, msg: self._job_finished(job, code, msg))
         if self._after_stop and kind == "stop":
@@ -186,6 +198,11 @@ class AppState(QObject):
             j["lines"] = (j["lines"] + [ev.get("text", "")])[-2000:]
         elif kind == "gpu_busy":
             j["gpuBusy"] = ev
+        elif kind == "progress":          # models import: MB copied or checked of the current file
+            j["progress"] = ev
+        elif kind == "result":            # models import: one file in, or why not
+            j["results"] = j["results"] + [ev]
+            j["progress"] = None
         self._set("job", j)
 
     def _job_finished(self, job, code, message):
@@ -193,7 +210,9 @@ class AppState(QObject):
         j.update(active=False, done=True, exit=code, message=message or j.get("message", ""))
         self._set("job", j)
         kind = j.get("kind")
-        if code not in (0, 3) and kind != "start":   # start exit 2 (game on the GPU) shows on Overview
+        if kind == "import" and code == 1:           # some files went in; each result says why not
+            self._set("error", f"Not every model was added: {j['message']}")
+        elif code not in (0, 3) and kind != "start":   # start exit 2 (game on the GPU) shows on Overview
             self._set("error", f"{j['title']} failed: {j['message'] or 'exit ' + str(code)}")
         if kind == "stop" and code == 0 and self._saw_queue_wait:
             self.notify.emit("Queue finished — stopping Invoke", "The last image is done; InvokeAI is off.")
@@ -201,8 +220,10 @@ class AppState(QObject):
             self.loadReleases()
             self._set("preview", None)
             self.checkUpdates()
-        if kind == "models":
+        if kind in ("models", "import"):
             self.loadModelsLast()
+        if kind == "import":
+            self.scanDownloads()
         self.refresh()
 
     @Slot()
@@ -311,6 +332,62 @@ class AppState(QObject):
     @Slot()
     def syncModels(self):
         self._start_job(["models", "sync"])
+
+    # --- adding models (docs/IMPORT-PLAN.md) --------------------------------------------------------
+
+    @Slot()
+    def scanDownloads(self):
+        """What's waiting in ~/Downloads, for the Overview's quiet card. Never pops anything up."""
+        self._query("downloads", ["models", "scan", "--json"],
+                    lambda ok, data, err: ok and self._set("downloads", data))
+
+    @Slot()
+    def scanForImport(self):
+        """The Add models dialog from Downloads: a fresh look, so it lists what's there now."""
+        self._set("importScan", None)
+
+        def done(ok, data, err):
+            if ok and data:
+                self._set("downloads", data)
+                self._set("importScan", data)
+            else:
+                self._set("importScan", {"error": err or "Couldn't look in Downloads."})
+        self._query("importScan", ["models", "scan", "--json"], done)
+
+    @Slot("QVariantList", bool)
+    def scanFiles(self, paths, add):
+        """Files chosen or dropped. add: join them to what the dialog already lists."""
+        paths = [str(p) for p in paths if p]
+        if not paths:
+            return
+        before = self._importScan if add and isinstance(self._importScan, dict) else None
+        if not add:
+            self._set("importScan", None)
+
+        def done(ok, data, err):
+            if not ok or not data:
+                self._set("importScan", {"error": err or "Couldn't read those files."})
+                return
+            if before and "files" in before:
+                seen = {f["path"] for f in before["files"]} | {f["path"] for f in before.get("skipped", [])}
+                data = dict(before,
+                            files=before["files"] + [f for f in data["files"] if f["path"] not in seen],
+                            skipped=before.get("skipped", []) + [f for f in data["skipped"] if f["path"] not in seen])
+            self._set("importScan", data)
+        self._query("importScan", ["models", "scan", "--json", *paths], done)
+
+    @Slot("QVariantList", bool)
+    def importModels(self, choices, copy):
+        """choices: [{path, folder}]. Runs as a job, so closing the dialog or the app doesn't stop it."""
+        args = ["models", "import"] + (["--copy"] if copy else [])
+        args += [f"{c['path']}={c['folder']}" for c in choices]
+        self._start_job(args)
+
+    @Slot("QVariantList")
+    def dismissModels(self, paths):
+        """Not these: those Downloads files aren't offered again (until they change)."""
+        if paths:
+            self.cli.run(["models", "dismiss", *[str(p) for p in paths]], lambda *a: self.scanDownloads())
 
     @Slot()
     def loadPlan(self):

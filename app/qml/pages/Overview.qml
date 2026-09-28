@@ -186,6 +186,33 @@ Item {
             }
         }
 
+        // --- model files waiting in ~/Downloads (IMPORT-PLAN.md §3): quiet, never a pop-up ---
+        Item {
+            id: waiting
+            readonly property var offered: ((app.downloads || {}).files || []).filter(function (f) { return !f.duplicate })
+            visible: offered.length > 0 && !(page.job.active && page.job.kind === "import")
+            width: parent.width; height: visible ? 38 : 0
+            Rectangle {
+                anchors.fill: parent; radius: Theme.radiusMd; color: "transparent"
+                border.width: 1; border.color: Theme.divider
+            }
+            Row {
+                x: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 10
+                Icon { name: "download-simple"; size: 16; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    font.family: Theme.ui; font.pixelSize: 13; color: Theme.n300
+                    text: waiting.offered.length + " model file" + (waiting.offered.length === 1 ? "" : "s") + " in Downloads"
+                }
+                Link { text: "Add…"; font.pixelSize: 13; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter; onClicked: importDialog.openDownloads() }
+            }
+            Link {
+                anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+                text: "Not these"; font.pixelSize: 12; color: Theme.n500
+                onClicked: app.dismissModels(waiting.offered.map(function (f) { return f.path }))
+            }
+        }
+
         LogStream { width: parent.width; lines: page.gameBusy || page.st === "failed" ? 2 : 4; opacity: page.st === "off" ? 0.5 : 1 }
     }
 }

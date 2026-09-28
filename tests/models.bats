@@ -73,7 +73,7 @@ installs() { cat "$FAKE_API_STATE/installs.jsonl" 2>/dev/null; }
   fake_invoke_api
   run "$LIG" models sync --json
   [ "$status" -eq 0 ]
-  python3 -c "import json,sys; d=json.loads(sys.argv[1]); assert len(d['registered'])==1 and d['failed']==[] and d['missing']==[]" "$output"
+  python3 -c "import json,sys; d=json.loads(sys.argv[1]); assert len(d['registered'])==1 and d['failed']==[] and d['missing']==[] and d['by_type']=={'main': 1}" "$output"
 }
 
 @test "--notify sends a desktop notification only when something changed" {

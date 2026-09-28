@@ -11,10 +11,10 @@ from pathlib import Path
 
 ICONS = """
 app-window arrow-circle-up arrow-clockwise arrow-line-down arrow-right arrow-square-out
-arrows-clockwise caret-down check check-circle circle circle-notch clock-counter-clockwise copy
-cube download-simple folder-open game-controller gauge hourglass-medium image info minus package
-play plus-circle power question scroll shield-check sparkle square stop tray trash warning
-warning-circle wrench x x-circle
+arrows-clockwise caret-down check check-circle check-square circle circle-notch
+clock-counter-clockwise copy cube download-simple file folder-open game-controller gauge
+hard-drives hourglass-medium image info minus package play plus plus-circle power question scroll
+shield-check sparkle square stop tray trash warning warning-circle wrench x x-circle
 """.split()
 
 pkg = Path(sys.argv[1])

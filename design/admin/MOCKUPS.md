@@ -90,7 +90,8 @@ The export ends with the designer's suggestions for a next turn:
 
 Added to the export later on 2026-09-28. The plan for it is [docs/IMPORT-PLAN.md](../../docs/IMPORT-PLAN.md); it
 changes the dialog in places (move or copy instead of "delete the originals", real folders under
-`~/local-ig-models`, duplicate detection).
+`~/local-ig-models`, duplicate detection). Built 2026-09-28; IMPORT-PLAN.md §6 lists where the
+build differs.
 
 ### 2a — Models page with Add models
 

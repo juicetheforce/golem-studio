@@ -9,6 +9,8 @@ source "$here/../lib/common.sh"
 # shellcheck source=lib/release.sh
 source "$here/../lib/release.sh"
 load_config
+# shellcheck source=lib/models.sh
+source "$here/../lib/models.sh"
 
 # Python for the helpers that parse JSON (the current release's; the tests point it elsewhere).
 HELPER_PY=${LOCAL_IG_HELPER_PYTHON:-$LIG_HOME/current/.venv/bin/python}
@@ -35,6 +37,13 @@ usage: local-ig <command>     (the Local IG app runs these; add --events for JSO
   models sync [--json]       register model files in ~/local-ig-models with InvokeAI, in place
                              (needs InvokeAI running; never copies, moves or deletes files)
   models last --json         the last sync's result
+  models scan [--json] [<dir or file>…]
+                             model files waiting in ~/Downloads (or the paths given): what each
+                             is, the folder it belongs in, and whether it's already there
+  models import [--copy] <file>=<folder>…
+                             move model files into ~/local-ig-models/<folder> (a copy is checked
+                             before the original goes), with their preview images; then sync
+  models dismiss <file>…     don't offer these Downloads files again
   update [--check [--json] [--quick]] [--yes] [--when-idle | --cancel-queue]
                              move to the newest InvokeAI release: shows what would change, asks,
                              then builds it next to the current one, tests it, and switches
@@ -50,7 +59,7 @@ usage: local-ig <command>     (the Local IG app runs these; add --events for JSO
   job list --json            those jobs, running and finished
   uninstall [--purge-…]      remove local-ig; keeps models, images, workflows and settings
                              (see: local-ig uninstall --help)
-  inspect <file.safetensors> what a downloaded model is: folder, SDXL or not, v-prediction marker
+  inspect [--json] <file>    what a downloaded model is: type, base model, folder, v-pred marker
   verify [--json]            self-check to paste into a bug report
 EOF
 }
@@ -452,47 +461,6 @@ cmd_releases() {
     "$(release_json "$(release_target previous)")"
 }
 
-# Reads only the safetensors header (8-byte length + JSON), so it's instant even on a 7 GB file.
-cmd_inspect() {
-  (( $# == 1 )) || { usage >&2; exit 64; }
-  local f=$1 n hdr kind folder arch
-  [[ -f $f ]] || die "no such file: $f"
-  n=$(od -An -t u8 -N8 "$f" 2>/dev/null | tr -d ' ')
-  if ! [[ $n =~ ^[0-9]+$ ]] || (( n < 2 || n > 100000000 )); then die "$f is not a .safetensors file"; fi
-  hdr=$(dd if="$f" iflag=skip_bytes,count_bytes skip=8 count="$n" bs=1M status=none)
-  [[ $hdr == '{'* ]] || die "$f is not a .safetensors file"
-  has() { [[ $hdr == *"$1"* ]]; }
-
-  if has 'lora_unet_' || has '.lora_down.' || has '.lora_A.' || has 'lora_te'; then
-    kind="LoRA"; folder=loras
-  elif has '"model.diffusion_model.' && has '"conditioner.embedders.1.'; then
-    kind="SDXL checkpoint (Illustrious, NoobAI, Pony and SDXL are all this)"; folder=checkpoints
-  elif has '"model.diffusion_model.' && has '"cond_stage_model.'; then
-    kind="SD 1.x checkpoint (not SDXL)"; folder=checkpoints
-  elif has '"model.diffusion_model.'; then
-    kind="checkpoint (unrecognised architecture)"; folder=checkpoints
-  elif has '"decoder.conv_in.' || has '"first_stage_model.decoder.'; then
-    kind="VAE"; folder=vae
-  else
-    kind="unknown"; folder=""
-  fi
-  arch=$(grep -oE '"(modelspec\.architecture|ss_base_model_version)": *"[^"]*"' <<<"$hdr" | head -1 | cut -d'"' -f4 || true)
-
-  echo "file:      $(basename "$f") ($(du -h "$f" | cut -f1))"
-  echo "type:      $kind"
-  [[ -n $arch ]] && echo "trained:   $arch"
-  [[ -n $folder ]] && echo "folder:    $LIG_MODELS/$folder/"
-  if [[ $kind == LoRA ]]; then
-    :
-  elif has '"v_pred"'; then
-    echo "v-pred:    YES, marked in the file$(has '"ztsnr"' && echo ' (with zero terminal SNR)'). local-ig models sync"
-    echo "           registers it with Prediction Type v_prediction (README: V-prediction)."
-  else
-    echo "v-pred:    no marker. InvokeAI will treat it as a normal (epsilon) model. If the Civitai page"
-    echo "           says v-pred / v-prediction, set Prediction Type in Invoke's Model Manager (README: V-prediction)."
-  fi
-}
-
 # name==version for Linux x86_64, from a lock file (with environment markers) or `pip freeze`,
 # normalised and sorted by name. Where a lock lists a package twice for different platforms, the
 # local build (e.g. torch 2.7.1+cu128) wins.
@@ -663,6 +631,9 @@ cmd_models() {
   local sub=${1:-}; shift || true
   case $sub in
     sync) ;;
+    scan) cmd_models_scan "$@"; return ;;
+    import) cmd_models_import "$@"; return ;;
+    dismiss) cmd_models_dismiss "$@"; return ;;
     last)
       [[ ${1:-} == --json && $# -eq 1 ]] || { usage >&2; exit 64; }
       if [[ -f $MODELS_LAST ]]; then cat "$MODELS_LAST"; echo; else echo null; fi
@@ -679,8 +650,13 @@ cmd_models() {
   if ! unit_active || ! http_ok "$PORT"; then
     die "InvokeAI isn't running; start it first (local-ig start). Starting it also runs this sync."
   fi
+  run_models_sync "${args[@]}"
+}
+
+# lib/models_sync.py with the current release's Python; the summary is saved for `models last`.
+run_models_sync() {
   "$HELPER_PY" "$here/../lib/models_sync.py" --port "$PORT" --models-dir "$LIG_MODELS" \
-    --invoke-models-dir "$LIG_INVOKE_MODELS" --save "$MODELS_LAST" "${args[@]}"
+    --invoke-models-dir "$LIG_INVOKE_MODELS" --save "$MODELS_LAST" "$@"
 }
 
 # The service journal. --json: {t, level, source, msg} per line, parsed from Invoke's plain log

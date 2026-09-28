@@ -27,7 +27,7 @@ fake_app() {
 notified() { grep -qE -- "$1" "$STUB_DIR/notify.log"; }
 called()   { grep -q -- "$1" "$STUB_DIR/calls.log"; }
 
-# mkst <file> <tensor-name>... [-- <json metadata>] — a minimal .safetensors with only a header.
+# mkst <file> <tensor-name[=AxB]>... [-- <json metadata>] — a minimal .safetensors with only a header.
 mkst() {
   python3 - "$@" <<'PY'
 import json, struct, sys
@@ -35,7 +35,8 @@ f, rest = sys.argv[1], sys.argv[2:]
 meta = None
 if "--" in rest:
     i = rest.index("--"); meta = json.loads(rest[i + 1]); rest = rest[:i]
-h = {k: {"dtype": "F16", "shape": [1], "data_offsets": [0, 2]} for k in rest}
+h = {k.split("=")[0]: {"dtype": "F16", "shape": [int(d) for d in k.split("=")[1].split("x")] if "=" in k else [1],
+                       "data_offsets": [0, 2]} for k in rest}
 if meta: h["__metadata__"] = meta
 raw = json.dumps(h).encode()
 open(f, "wb").write(struct.pack("<Q", len(raw)) + raw + b"\0\0")
@@ -125,3 +126,18 @@ fake_invoke_api() {
   echo "PORT=$API_PORT" >> "$HOME/local-ig/config/local-ig.conf"
   touch "$STUB_DIR/active.local-ig.service" "$STUB_DIR/http_up.$API_PORT"
 }
+
+# mkgguf <file> <architecture> — a minimal GGUF header whose first metadata key is
+# general.architecture, as the gguf library writes it.
+mkgguf() {
+  python3 - "$1" "$2" <<'PY'
+import struct, sys
+key, val = b"general.architecture", sys.argv[2].encode()
+raw = b"GGUF" + struct.pack("<IQQ", 3, 0, 1) + struct.pack("<Q", len(key)) + key \
+    + struct.pack("<IQ", 8, len(val)) + val
+open(sys.argv[1], "wb").write(raw)
+PY
+}
+
+# old <file>… — make files look finished downloading (older than models scan's 30 s).
+old() { touch -d '-2 min' "$@"; }

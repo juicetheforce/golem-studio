@@ -50,3 +50,22 @@ function ago(epochMs) {
 function gpuName(n) { return (n || "GPU").replace(/^NVIDIA GeForce /, "").replace(/^NVIDIA /, "") }
 
 function queueLeft(q) { return q ? (q.pending || 0) + (q.in_progress || 0) + (q.waiting || 0) : 0 }
+
+// "6.6 GB" / "228 MB" from bytes (or from MB with size(mb * 1048576))
+function size(bytes) {
+    if (bytes === null || bytes === undefined) return "–"
+    if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(1) + " GB"
+    return Math.max(1, Math.round(bytes / 1048576)) + " MB"
+}
+
+// A path with the home folder shown as ~
+function tilde(path, home) {
+    if (!path) return ""
+    return home && path.indexOf(home + "/") === 0 ? "~" + path.slice(home.length) : path
+}
+
+// A file:// URL as a local path
+function localPath(url) {
+    var s = String(url)
+    return s.indexOf("file://") === 0 ? decodeURIComponent(s.slice(7)) : s
+}

@@ -11,7 +11,7 @@ import os
 import signal
 import sys
 
-from PySide6.QtCore import Property, QObject, QSettings, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QMetaObject, QObject, QSettings, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QFontDatabase, QGuiApplication, QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
@@ -321,6 +321,7 @@ def main(argv=None):
     ctl.attach(engine.rootObjects()[0])
 
     state.refresh()
+    state.scanDownloads()         # model files waiting in ~/Downloads: a quiet card, nothing pops up
     state.jobs.reattach()
     state.checkUpdates()          # once per start, for the badge only; nothing is ever applied here
     state.followLogs()
@@ -338,7 +339,7 @@ def main(argv=None):
 
 def _screenshot(app, ctl, window, spec):
     """Tests and design checks: LOCAL_IG_ADMIN_SHOT=<png>[,<page>[,<dialog>]] renders one screen
-    (dialog: quit, stop or menu), saves it and quits. Works offscreen (QT_QPA_PLATFORM=offscreen)."""
+    (dialog: quit, stop, menu, import or import-run), saves it and quits. Works offscreen (QT_QPA_PLATFORM=offscreen)."""
     out, page, dialog = (spec.split(",") + ["", ""])[:3]
     if page:
         window.setProperty("page", page)
@@ -351,6 +352,11 @@ def _screenshot(app, ctl, window, spec):
             window.findChild(QObject, "appMenu").setProperty("visible", True)
         elif dialog.startswith("call:"):          # a state slot, e.g. call:applyUpdate
             getattr(ctl.state, dialog[5:])()
+        elif dialog.startswith("import"):         # import, or import-run: pressed Import after a second
+            dlg = window.findChild(QObject, "importDialog")
+            QMetaObject.invokeMethod(dlg, "openDownloads")
+            if dialog == "import-run":
+                QTimer.singleShot(1000, lambda: QMetaObject.invokeMethod(dlg, "startImport"))
         elif dialog:
             window.setProperty("shotDialog", dialog)
     def save():

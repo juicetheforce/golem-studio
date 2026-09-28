@@ -50,7 +50,7 @@ install_files() {
   touch "$LIG_HOME/$LIG_MARKER"
   install -m 755 "$src/bin/local-ig" "$LIG_HOME/bin/local-ig"
   install -m 755 "$src/uninstall.sh" "$LIG_HOME/uninstall.sh"
-  install -m 644 "$src/lib/common.sh" "$src/lib/release.sh" "$src/lib/models_sync.py" \
+  install -m 644 "$src/lib/common.sh" "$src/lib/release.sh" "$src/lib/models.sh" "$src/lib/models_sync.py" \
     "$src/lib/update_preview.py" "$LIG_HOME/lib/"
   install -m 755 "$src/lib/invoke-lock.sh" "$LIG_HOME/lib/"
   install -m 644 "$src/desktop/local-ig.svg" "$LIG_HOME/share/local-ig.svg"

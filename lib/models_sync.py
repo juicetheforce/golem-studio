@@ -19,6 +19,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import Counter
 
 MODEL_EXTS = {".safetensors", ".ckpt", ".pt", ".pth", ".bin", ".gguf", ".sft"}
 DONE = {"completed", "error", "cancelled"}
@@ -146,6 +147,9 @@ def main():
         "failed": [{"path": j["path"], "error": j.get("error")} for j in failed],
         "missing": missing,
         "total": len(models) + len(registered),
+        # Everything Invoke knows, by type (main, lora, vae, embedding, …), for the Models page.
+        "by_type": dict(Counter([m.get("type") or "other" for m in models]
+                                + [j.get("type") or "other" for j in registered])),
     }
     if args.save:
         # The app's Models page shows the last sync, including the one run in the background after a start.

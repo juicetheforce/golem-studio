@@ -3,7 +3,8 @@
 # InvokeAI, using CPU PyTorch:
 #   1. install local-ig v0.1.2 (ComfyUI) from its git tag, run it once so it has real user data;
 #   2. run this working copy's installer, pinned to the second-newest InvokeAI: migration;
-#   3. start, LAN access, `models sync` with a real SDXL LoRA (in place), stop leaves no processes;
+#   3. start, LAN access, `models sync` with a real SDXL LoRA (in place), `models import` from a
+#      Downloads folder on another filesystem (copy, verify, remove), stop leaves no processes;
 #   4. `local-ig update` to the newest InvokeAI, re-run the older installer (no downgrade), rollback;
 #   5. the Local IG app: it loads (verify), a kill -9 of the app leaves InvokeAI and a running job
 #      alone, an upgrade reopens it;
@@ -26,7 +27,7 @@ cleanup() {
   systemctl --user stop local-ig.service local-ig-smoke.service >/dev/null 2>&1 || true
   rm -f "$run_dir/local-ig.service"
   systemctl --user daemon-reload || true
-  rm -rf "$work"
+  rm -rf "$work" "${dl:-}"
 }
 trap cleanup EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -114,6 +115,36 @@ grep -q '"base": *"sdxl"' <<<"$models" || fail "LoRA not identified as SDXL"
 grep -q "Registered 0 new model(s) in place; 1 already known" "$work/sync.log" || { cat "$work/sync.log"; fail "second sync"; }
 [[ -z $(find "$HOME/local-ig-models/invoke" -name '*.safetensors') ]] || fail "model was copied into Invoke's folder"
 pass "models sync: real SDXL LoRA registered in place (not copied); a second sync finds nothing new"
+
+# Import from a Downloads folder on another filesystem (/tmp is tmpfs on the laptop), as the app
+# does it: a job. The file is the real LoRA with one metadata key added, so it isn't a duplicate.
+dl=$(mktemp -d /tmp/lig-e2e-dl.XXXXXX)
+[[ $(stat -c %d "$dl") != "$(stat -c %d "$HOME/local-ig-models")" ]] || fail "$dl is on the same filesystem as the models"
+python3 - "$lora" "$dl/anime-import.safetensors" <<'EOF'
+import json, struct, sys
+src = open(sys.argv[1], "rb").read()
+(n,) = struct.unpack("<Q", src[:8])
+h = json.loads(src[8:8 + n]); h.setdefault("__metadata__", {})["local_ig_e2e"] = "import"
+raw = json.dumps(h).encode()
+open(sys.argv[2], "wb").write(struct.pack("<Q", len(raw)) + raw + src[8 + n:])
+EOF
+echo png > "$dl/anime-import.preview.png"
+touch -d '-2 min' "$dl/anime-import.safetensors" "$dl/anime-import.preview.png"
+scan=$(LOCAL_IG_DOWNLOADS=$dl "$L" models scan --json)
+python3 -c 'import json,sys; f=json.loads(sys.argv[1])["files"]; assert len(f)==1 and f[0]["inspect"]["folder"]=="loras" and f[0]["inspect"]["base"]=="SDXL" and not f[0]["same_drive"] and f[0]["duplicate"] is None and f[0]["companions"][0]["name"]=="anime-import.preview.png", f' "$scan" \
+  || fail "models scan: $scan"
+job=$("$L" job run models import "$dl/anime-import.safetensors=loras" | grep -oE '"id":"[^"]+"' | cut -d'"' -f4)
+for _ in $(seq 120); do [[ -f $XDG_RUNTIME_DIR/local-ig/jobs/$job.exit ]] && break; sleep 1; done
+events=$XDG_RUNTIME_DIR/local-ig/jobs/$job.jsonl
+[[ $(cat "$XDG_RUNTIME_DIR/local-ig/jobs/$job.exit" 2>/dev/null) == 0 ]] || { cat "$events"; fail "models import job"; }
+grep -q '"phase":"verifying"' "$events" || { cat "$events"; fail "import didn't copy and verify across filesystems"; }
+[[ -f $HOME/local-ig-models/loras/anime-import.safetensors && -f $HOME/local-ig-models/loras/anime-import.preview.png ]] \
+  || fail "imported files not in loras/"
+[[ -z $(ls -A "$dl") ]] || fail "originals left in Downloads: $(ls "$dl")"
+[[ -z $(find "$HOME/local-ig-models" -name '.*.importing') ]] || fail "temp copy left behind"
+api /api/v2/models/ | grep -q "\"path\": *\"$HOME/local-ig-models/loras/anime-import.safetensors\"" \
+  || fail "imported LoRA not registered by the import's sync"
+pass "models import: copied across filesystems, verified, original and preview moved, registered in place"
 
 grep -q "INVOKEAI_OUTPUTS_DIR=$HOME/Pictures/local-ig" "$run_dir/local-ig.service" || fail "outputs dir"
 [[ -f $HOME/local-ig-user/invokeai/databases/invokeai.db ]] || fail "Invoke database not in ~/local-ig-user/invokeai"
