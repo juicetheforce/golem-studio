@@ -2,8 +2,7 @@
 
 For future me, after a reformat of the rig or the laptop. Keep this in step with README.md.
 
-> **Status: v0.2.0 pre-release (InvokeAI).** These steps are tested on the laptop and not yet on
-> the rig. They will be corrected after the first real install.
+> **Status: v0.2.0 (InvokeAI).** Proven on the rig and from the laptop on 2026-09-28.
 
 ## Rig (Nobara)
 
@@ -41,6 +40,9 @@ app. The local-ig service is the launcher.
    - The next `local-ig start` registers them with InvokeAI in place; nothing is copied.
    - V-pred checkpoints without the marker need Prediction Type set once in Invoke's Model
      Manager (README.md, "V-prediction").
+   - In Invoke's Model Manager (**Scan Folder**, or **Add Model → URL or Local Path**), always
+     give the full path, e.g. `/home/<user>/local-ig-models/checkpoints`, and tick
+     **In-place install**. Invoke doesn't expand `~`.
    - If `~/local-ig-models` survived the reformat, or you restored it from backup, there's
      nothing to do.
    - The same goes for `~/local-ig-user/`: InvokeAI's settings and database, with the gallery,
@@ -49,9 +51,11 @@ app. The local-ig service is the launcher.
 6. **Civitai downloads through Invoke (optional):** create an API key at civitai.com under
    **Account settings → API Keys**. Paste it into the commented `remote_api_tokens` lines in
    `~/local-ig-user/invokeai/invokeai.yaml`, then stop and start local-ig.
-7. **Reference images (optional):** in Invoke, open **Models → Starter Models** and install
+7. **Standard negative prompt:** recreate your Style Preset (a **Prompt Template** in Invoke's UI) if `~/local-ig-user` wasn't restored
+   (README.md, "Save your standard negative as a Style Preset").
+8. **Reference images (optional):** in Invoke, open **Models → Starter Models** and install
    **Standard Reference (IP Adapter ViT-H)**.
-8. **Stream Deck (StreamController Flatpak):** add a "Run command" action with the command
+9. **Stream Deck (StreamController Flatpak):** add a "Run command" action with the command
    `flatpak-spawn --host /home/<you>/.local/bin/local-ig toggle`. Use the full path, because
    `~` may not be expanded there. For the state display, use `local-ig status` (exit 0 = on).
 

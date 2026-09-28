@@ -1,6 +1,7 @@
 # local-ig — Plan
 
-Status: **v0.2.0 (InvokeAI) built and tested on the laptop (2026-09-28); awaiting first run on the rig.**
+Status: **v0.2.0 (InvokeAI) released and proven on the rig and from the laptop (2026-09-28).
+Next: the admin app (§16), detailed plan first.** Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; every version below was checked against upstream that day.
 
 ## 1. Goal
@@ -250,16 +251,22 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
    - the ComfyUI migration;
    - docs.
    - Tests: 88 bats tests and the end-to-end test (§11).
-3. ⏳ **On the rig (you):**
-   1. Install v0.2.0 over v0.1.2, or fresh.
-   2. `local-ig verify`.
-   3. Start/stop cycles with `nvidia-smi`.
-   4. `models sync` with your real checkpoints, including v-pred ones.
-   5. A first image, a reference image, an outpaint.
-   6. Laptop access.
+3. ✅ **Proven on the rig, 2026-09-28**: v0.2.0 passes on the rig and from the laptop.
+   - The driver was 595.99.02; `nvidia-smi` showed the RTX 4090 at CUDA 13.2.
+   - VRAM before `local-ig start`: **1,773 MiB**. That's the desktop, Steam and Battle.net.
+   - With a model loaded: **9,752 MiB**. Invoke's Python process
+     (`…invokeai-6.14.2-0ae8298d/.venv/bin/python`) used 7,676 MiB.
+   - After `local-ig stop`: **1,766 MiB**, and Invoke's process was gone from `nvidia-smi`. All
+     the VRAM Invoke used was released.
+   - `start --open` opened the UI, and the laptop reached it at http://10.10.51.45:8188.
+   - Doc fixes it turned up:
+     - Invoke's Scan Folder and Local Path don't expand `~`; use the full path.
+     - The Negative Prompt is hidden behind a button beside the positive prompt; save a standard
+       negative as a Style Preset.
 
-   Paste the output back.
-4. Then the admin app (§16): detailed plan first.
+     README and SETUP are updated with both.
+4. ⏭ **Next: the admin app (§16).** Write the detailed plan first and get it reviewed; build only
+   after that.
 
 ## 11. Testing: what can and can't be proven on the laptop
 
@@ -355,8 +362,8 @@ when the phase starts.
 | Phase | What | Status |
 |---|---|---|
 | v0.1.x | ComfyUI engine: service, control script, installer, update/rollback, uninstall | Superseded by v0.2.0; never run on the rig |
-| **v0.2.0** | **InvokeAI replaces ComfyUI**: engine, model sync, Invoke-lock updates, migration (§3–§11) | Built and tested on the laptop 2026-09-28; pre-release; waiting for the rig |
-| **Admin app** | Desktop app for managing local-ig without a terminal (§16) | Outline only. Detailed plan starts once v0.2.0 passes on the rig |
+| **v0.2.0** | **InvokeAI replaces ComfyUI**: engine, model sync, Invoke-lock updates, migration (§3–§11) | **Done.** Released 2026-09-28; proven on the rig (§10) |
+| **Admin app** | Desktop app for managing local-ig without a terminal (§16) | **Next.** Detailed plan first; v0.2.0 has passed on the rig |
 | Later | Ultrawide wallpapers (§12), reworked as a Canvas procedure | Not started |
 
 ## 15. How the InvokeAI switch was decided (2026-09-28)
@@ -392,7 +399,7 @@ These facts, checked in InvokeAI 6.14.2's docs and source, shaped the design in 
   - PatchMatch needs system OpenCV on Linux, so it's off; LaMa is the default infill.
   - SDXL prompts use the penultimate CLIP layer (CLIP skip 2).
 
-## 16. Admin app (next phase after v0.2.0; outline only)
+## 16. Admin app (next phase; outline only)
 
 Requested 2026-09-28. **Don't build this until v0.2.0 has passed on the rig.** The detailed plan
 is written then, reviewed, and only then built.

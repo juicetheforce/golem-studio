@@ -4,8 +4,8 @@ Local image generation on the gaming rig. InvokeAI runs as an on/off service: it
 turn it on, and when you turn it off it leaves no VRAM, RAM or processes behind. You use it in a
 browser, on the rig or on the laptop.
 
-> **Status: v0.2.0 pre-release.** InvokeAI replaces ComfyUI. Tested on the laptop; not yet run on
-> the rig. The design is in [PLAN.md](PLAN.md).
+> **Status: v0.2.0.** InvokeAI replaces ComfyUI. Proven on the rig and from the laptop on
+> 2026-09-28. The design is in [PLAN.md](PLAN.md); progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 To rebuild from scratch after a reformat, see [SETUP.md](SETUP.md).
 
@@ -104,12 +104,16 @@ Either of these works:
    local-ig. If it's already running, run `local-ig models sync`.
 2. **Use Invoke's Model Manager** (the **Models** tab):
    - **Add Model → URL or Local Path.**
-     - For a file on the rig, paste its path and tick **In-place install**, so it stays where it
-       is. Without the tick, Invoke copies it into its own folder.
+     - For a file on the rig, paste its **full path** and tick **In-place install**, so it stays
+       where it is. Without the tick, Invoke copies it into its own folder. Invoke doesn't
+       understand `~`, so write `/home/<user>/local-ig-models/checkpoints/<file>.safetensors`,
+       not `~/local-ig-models/…`.
      - For a download, paste a direct download link. Invoke saves the file in
        `~/local-ig-models/invoke/`.
-   - **Scan Folder** lists the models in a folder and installs the ones you pick. Tick
-     **In-place install** here too.
+   - **Scan Folder** lists the models in a folder and installs the ones you pick.
+     - Give it the full path, e.g. `/home/<user>/local-ig-models/checkpoints`. `~` isn't
+       expanded here either, and the scan finds nothing.
+     - Tick **In-place install** here too.
    - **Starter Models** offers Invoke's curated downloads, such as the IP-Adapter needed for
      [reference images](#using-a-reference-image).
 
@@ -134,8 +138,13 @@ Either of these works:
 
 1. **Open Invoke** (`local-ig start --open`, or the launcher) and go to the **Generate** tab.
 2. **Pick your checkpoint** in the model picker at the top of the settings panel.
-3. **Write a tag prompt** in **Positive Prompt**, and a negative one in **Negative Prompt**. See
+3. **Write a tag prompt** in **Positive Prompt**. See
    [Prompting](#prompting-danbooru-tags-not-sentences).
+   - The **Negative Prompt** box is hidden at first. Click the button beside the positive prompt
+     to show it.
+   - To avoid pasting the same negative every time, save it as a Style Preset, which Invoke's UI
+     calls a **Prompt Template** (see
+     [Save your standard negative](#save-your-standard-negative-as-a-style-preset)).
 4. **Set the size** with **Aspect** / **Width** / **Height**. See [Resolution](#resolution).
 5. **Apply the model's recommended settings** (below): **Scheduler**, **Steps**, **CFG Scale**.
 6. Click **Invoke**. The image appears in the gallery and is saved under
@@ -225,7 +234,8 @@ How the prose became tags:
   card. For Illustrious, `masterpiece, best quality` plus the quality tags the page lists is
   typical.
 
-Typical **Negative Prompt**, from the official NoobAI card:
+Typical **Negative Prompt**, from the official NoobAI card. Remember it's hidden until you click
+the button beside the positive prompt:
 ```
 nsfw, worst quality, old, early, low quality, lowres, signature, username, logo, bad hands,
 mutated hands, mammal, anthro, furry, ambiguous form, feral, semi-anthro
@@ -235,6 +245,22 @@ The Illustrious (early release) card uses: `worst quality, comic, multiple views
 quality, lowres, displeasing, very displeasing, bad anatomy, bad hands, scan artifacts,
 monochrome, greyscale, signature, twitter username, jpeg artifacts, 2koma, 4koma, guro, extra
 digits, fewer digits`. Drop `monochrome, greyscale` if you want a dark, desaturated look.
+
+#### Save your standard negative as a Style Preset
+
+Invoke's UI calls style presets **Prompt Templates**. A template adds its text to the prompts you
+type, so a template holding only a negative prompt saves pasting it every time.
+
+1. Open the prompt template picker (**Choose Prompt Template**) above the prompt box, then click
+   **Create Prompt Template**.
+2. Give it a **Name**, for example "NoobAI negative".
+3. Leave its **Positive Prompt** empty. With no placeholder, a template's text is appended to
+   yours, so an empty one adds nothing.
+4. Paste the negative above into its **Negative Prompt**, and save.
+5. Select the template before generating. Its negative is added to every image.
+
+Templates live in Invoke's database in `~/local-ig-user/invokeai/`, so they survive updates.
+Make one per model family if their cards differ, e.g. one for NoobAI and one for Illustrious.
 
 More prompting tips:
 - **Emphasis uses Invoke's syntax, not A1111's.**
