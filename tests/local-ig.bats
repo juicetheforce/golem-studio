@@ -38,6 +38,7 @@ setup() {
   [ "$status" -eq 0 ]
   sleep 0.2   # xdg-open is detached with setsid
   called "xdg-open http://127.0.0.1:8188"
+  ! called "inherited fd 9"
 }
 
 @test "start: game using VRAM → refuses with exit 2 and a warning" {
@@ -233,4 +234,17 @@ setup() {
   run "$LIG" start
   sleep 0.5
   [ ! -f "$STUB_DIR/synced" ]
+}
+
+@test "the background model sync doesn't hold the start/stop lock (stop right after start works)" {
+  echo "AUTO_SYNC_MODELS=1" >> "$HOME/local-ig/config/local-ig.conf"
+  printf '#!/usr/bin/env bash\nsleep 5\n' > "$STUB_DIR/helper"; chmod +x "$STUB_DIR/helper"
+  export LOCAL_IG_HELPER_PYTHON=$STUB_DIR/helper
+  echo 1 > "$STUB_DIR/up_after"
+  run "$LIG" start
+  [ "$status" -eq 0 ]
+  run "$LIG" stop
+  [ "$status" -eq 0 ]
+  [[ $output != *"another local-ig command is running"* ]]
+  ! is_on
 }

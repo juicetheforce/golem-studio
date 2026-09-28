@@ -68,7 +68,8 @@ gpu_check() {
 
 open_browser() {
   command -v xdg-open >/dev/null 2>&1 || return 0
-  setsid -f xdg-open "http://127.0.0.1:$PORT" >/dev/null 2>&1 || true
+  # Without the lock fd (9): a browser started here must not hold local-ig's lock.
+  setsid -f xdg-open "http://127.0.0.1:$PORT" 9>&- >/dev/null 2>&1 || true
 }
 
 cmd_start() {
@@ -117,7 +118,8 @@ cmd_start() {
   (( open )) && open_browser
   # Register model files added since last time, in the background; notifies only if anything changed.
   if (( AUTO_SYNC_MODELS )); then
-    setsid -f "$here/local-ig" models sync --notify >/dev/null 2>&1 || true
+    # Without the lock fd (9) or the lock-held flag: a long sync must not block stop/toggle.
+    env -u LOCAL_IG_LOCK_HELD setsid -f "$here/local-ig" models sync --notify 9>&- >/dev/null 2>&1 || true
   fi
   return 0
 }
