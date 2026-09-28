@@ -1,6 +1,6 @@
 # local-ig — Plan
 
-Status: **built and tested on the laptop (2026-09-27); v0.1.1 awaiting first run on the rig.**
+Status: **built and tested on the laptop (2026-09-27); v0.1.2 awaiting first run on the rig.**
 Researched 2026-09-27; every version below was checked against upstream that day.
 
 ## 1. Goal
@@ -33,9 +33,10 @@ launcher or a Stream Deck button on the rig, and use it from the laptop over the
 **Reproducibility:** on the laptop, `uv pip compile` resolves ComfyUI's `requirements.txt` plus
 torch cu130 for `x86_64-manylinux_2_28` / Python 3.13 into `lock/requirements-<comfy-tag>.txt`,
 with hashes. The rig installs with `uv pip sync --require-hashes`, so it gets exactly what was
-tested, byte for byte. The ComfyUI source (the tag's GitHub tarball), uv and the Python build
-are packed into the installer when the release is built. Their sha256s are recorded in
-`versions.env`, and install fails if one doesn't match. The rig never fetches from GitHub.
+tested, byte for byte. ComfyUI's source (the tag's GitHub tarball) and uv are downloaded from
+their public GitHub releases at install time and checked against the sha256s in
+`versions.env`. The rig never contacts this private repo. Later, `local-ig update` (§8) moves
+to newer ComfyUI releases with a fresh resolution.
 
 ## 4. Layout on the rig
 
@@ -123,7 +124,9 @@ serialized with `flock`, so a double-press can't race.
 | `stop` | Stop + verification (§5) → notification "Stopped — freed X GB VRAM". | 0 ok / 1 leftovers found |
 | `toggle [--open]` | `start` if off, `stop` if on. | as above |
 | `status` | Prints exactly `on` or `off`. `on` = unit active. | **0 = on, 1 = off** |
+| `update [--check] [--yes]` | Newest ComfyUI release with freshly resolved packages: preview → confirm → build beside → smoke test → switch (§8). | 0 ok or nothing to do / 1 failed or refused |
 | `rollback` | Stop if running, swap `current`/`previous`, report. | |
+| `uninstall [--purge-…]` | Runs `~/local-ig/uninstall.sh` (§8). | |
 | `inspect <file>` | Reads a `.safetensors` header (coreutils only): checkpoint/LoRA/VAE, SDXL or not, target folder, and whether it carries ComfyUI's `v_pred`/`ztsnr` markers. | 0 / 1 not safetensors |
 | `verify` | Rig self-check: unit not enabled, paths, torch sees the GPU, VRAM after stop. Output to paste back into a Claude session. | |
 
@@ -149,74 +152,99 @@ reservation.
 no system-wide changes of any kind. The rig's existing network access is relied on as-is.
 `local-ig verify` reports whether ComfyUI answers on the rig's LAN address, for diagnosis only.
 
-## 8. Installer, install.sh, uninstall.sh
+## 8. Installer, install.sh, `local-ig update`, uninstall
 
 **Release format:** each GitHub release publishes exactly one asset, the self-extracting installer
-**`local-ig-install-<version>.sh`**. Its release notes carry the exact command,
-`bash ~/Downloads/local-ig-install-<version>.sh`, and every release does the same
-(`scripts/release.sh`). How it works:
-- It's a short bash header (`installer/stub.sh`) followed by a gzipped tar of the release:
-  `install.sh`, `uninstall.sh`, `bin/`, `lib/`, `systemd/`, `desktop/`, `config/`, `lock/`,
-  `versions.env` and the docs. The tar also holds `vendor/`: the ComfyUI source tarball, the uv
-  tarball and the python-build-standalone archive. The private repo is never contacted, and
-  neither is GitHub at all.
+**`local-ig-install-<version>.sh`**. It's small, because it contains only this repo's files. Its
+release notes carry the install, update and uninstall commands (`scripts/release.sh`). How it
+works:
+- It's a short bash header (`installer/stub.sh`) followed by a gzipped tar of `install.sh`,
+  `uninstall.sh`, `bin/`, `lib/`, `systemd/`, `desktop/`, `config/`, `lock/`, `versions.env` and
+  the docs.
 - The header holds the payload's SHA-256. The installer extracts the payload to a `mktemp` dir,
-  verifies it (refusing on any mismatch), unpacks it, runs `install.sh` from there, and removes
-  the temp dir on exit, including on failure. `--check` verifies only.
-- uv installs Python from the bundled archive (`uv python install --mirror file://…`), and
-  `UV_PYTHON_DOWNLOADS=manual` stops it fetching one on its own. Only the Python packages come
-  from the network: PyPI and download.pytorch.org.
+  verifies it (refusing on any mismatch), unpacks it, and runs `install.sh`, or `uninstall.sh`
+  with `--uninstall`. It removes the temp dir on exit, including on failure. `--check` verifies
+  only.
+- The private repo is never contacted. Downloads at install time:
+  - ComfyUI's source and uv, from their public GitHub releases, checked against the sha256s in
+    `versions.env`. GitHub publishes no checksum for tag archives, so `COMFY_SHA256` is the one
+    recorded when the pin was tested; uv's is from its published `.sha256`.
+  - Python via `uv python install`, which checks uv's built-in checksums.
+  - Wheels from PyPI and download.pytorch.org, with hashes from the lock.
 - PyTorch/Triton compile caches go to `~/local-ig/cache/`, not `/tmp` or `~/.triton`.
 
-**install.sh** is idempotent and safe to re-run:
-1. Preflight: `nvidia-smi` works, the driver is ≥ 580, there's enough free disk space, and it's
-   not run as root.
-2. Ensure the pinned uv is in `~/local-ig/bin` and the Python 3.13 it manages, both from
-   `vendor/` with sha256 checked.
-3. If `releases/<tag>` is missing or incomplete, unpack the bundled ComfyUI tarball (sha256
-   checked), create the venv and `uv pip sync --require-hashes` the lock.
-4. Write config files **only if absent**, so your edits survive. Create the models, output,
-   user (`~/local-ig-user`), input and temp folders.
-5. Install the unit, launcher and `~/.local/bin` symlink. Run `systemctl --user daemon-reload`.
+**install.sh** is idempotent, safe to re-run, and upgrades in place:
+1. Preflight: `nvidia-smi` works, the driver is ≥ 580, and it's not run as root.
+2. On an existing install: stop ComfyUI first if it's running, and start it again at the end. No
+   uninstall is ever needed, including for later versions such as a UI.
+3. Install local-ig's own files. Config files are written **only if absent**; models, images,
+   workflows and settings are never touched.
+4. Ensure the pinned uv (downloaded, sha256 checked) and the Python 3.13 it manages.
+5. Decide on the ComfyUI release:
+   - If the installer's tested ComfyUI is newer than the current one, or there's none yet: check
+     disk space, download it (sha256 checked), build the venv with `uv pip sync
+     --require-hashes` from the lock, smoke-test it, and switch.
+   - If the current ComfyUI came from `local-ig update` and is the same or newer, keep it: an
+     installer never downgrades.
+6. Install the unit, launcher and `~/.local/bin` symlink. Run `systemctl --user daemon-reload`.
    **Never** `enable`.
-6. Point `current` at the new release, via the same staged path as update.
-7. Print next steps, including the laptop URL.
 
-**Updating** means running a newer installer. install.sh does the following whenever a
-different release is current:
-1. Build the new release dir alongside the running one (step 3 above).
-2. Smoke test: run the new ComfyUI briefly on a spare port bound to 127.0.0.1 → `/system_stats`
-   answers → `torch.cuda.is_available()` → stop.
-3. Only if that passes: stop the service if running, move `previous` → the old `current`, and
-   `current` → new. Restart the service if it was running.
-4. If it fails: leave `current` untouched and report.
-5. `local-ig rollback` flips back to the previous release. One previous release is kept; older
-   ones are pruned.
+**`local-ig update`** moves to ComfyUI's newest release without a new installer:
+1. Ask the GitHub API for `Comfy-Org/ComfyUI`'s latest release. Stop if it's not newer than the
+   current one.
+2. Download its source archive. GitHub publishes no checksum for it, so the sha256 is shown, not
+   verified.
+3. Resolve its `requirements.txt` **fresh** (not from the lock) with `uv pip compile
+   --generate-hashes --torch-backend <cu130>`, for the running Python.
+   `--exclude-newer-package` keeps torch, torchvision and torchaudio to releases at least 14
+   days old, as ComfyUI's README advises. The resulting lock is stored in the release dir.
+4. **Preview:** ComfyUI old → new (release date, link, sha256) and a package diff, installed vs
+   resolved, with key packages first. Then ask [y/N].
+   - `--check` stops after the preview.
+   - `--yes` skips the question.
+   - Without a terminal, it refuses unless given `--yes`.
+5. Build next to the running version and smoke-test it. Only if that passes: stop if running,
+   switch, and start again.
 
-**uninstall.sh** stops the service and removes the unit, launcher, symlink and all of
-`~/local-ig`, including `python/` and `cache/`. By default it **keeps** `~/local-ig-models`,
-`~/Pictures/local-ig` and `~/local-ig-user` (settings, saved workflows). Removing any of them is
-an explicit option: `--purge-models`, `--purge-images` or `--purge-user`. Each asks for a typed
-confirmation.
+**Building and switching** (`lib/release.sh`, shared by install.sh and update):
+1. Build the new release dir next to the running one: `releases/<tag>-<lock hash>`, with
+   `.release` recording its tag, source (installer or update) and build time.
+2. Smoke test: run the new ComfyUI briefly on a spare port bound to 127.0.0.1, with throwaway
+   dirs and an in-memory database. `/system_stats` must answer and `torch.cuda.is_available()`
+   must be true. Then stop it.
+3. Only if that passes: stop the service if running, back up `comfyui.db`, move `previous` → the
+   old `current` and `current` → new, and restart the service if it was running.
+4. If it fails: delete the new dir, leave `current` untouched, and report.
+5. `local-ig rollback` flips back to the previous release and restores its database backup. One
+   previous release is kept; older ones are pruned.
+
+**uninstall.sh** can also be run as `local-ig uninstall` or `bash local-ig-install-<v>.sh
+--uninstall`.
+- It stops the service and removes the unit, launcher, symlink and all of `~/local-ig`,
+  including `python/` and `cache/`.
+- By default it **keeps** `~/local-ig-models`, `~/Pictures/local-ig` and `~/local-ig-user`
+  (settings, saved workflows).
+- Removing any of those is an explicit option: `--purge-models`, `--purge-images` or
+  `--purge-user`. Each asks for a typed confirmation.
 
 ## 9. Repo layout
 
 ```
-bin/local-ig              control script
+bin/local-ig              control script (incl. update, rollback, uninstall, inspect, verify)
 install.sh uninstall.sh
 installer/stub.sh         self-extracting installer header
-lib/common.sh             shared helpers (paths, logging, uv env)
+lib/common.sh             shared helpers (paths, logging, uv env, release links, rollback)
+lib/release.sh            download, build, smoke test (install.sh and local-ig update)
 systemd/local-ig.service
 desktop/local-ig.desktop  desktop/local-ig.svg
 config/local-ig.conf.default  config/extra_model_paths.yaml.in
-versions.env              COMFY_TAG, COMFY_SHA256, TORCH_VERSION, CUDA_TAG, PYTHON_VERSION, UV_VERSION, UV_SHA256
+versions.env              tested pins: COMFY_TAG/URL/SHA256, TORCH_*, PYTHON_VERSION, UV_VERSION/URL/SHA256
 lock/requirements-<tag>.txt
 scripts/lock.sh           regenerate the lock (laptop)
-scripts/vendor.sh         put the pinned ComfyUI, uv and Python archives into a release tree (laptop)
 scripts/build-installer.sh  pack a release tree into local-ig-install-<version>.sh
-scripts/release.sh        lint + test + build installer + gh release create with the run command (laptop)
-scripts/e2e-cpu.sh        laptop end-to-end test: real installer (GitHub blocked) + systemd + ComfyUI on CPU torch
-tests/                    bats tests with stub nvidia-smi / systemctl / notify-send / curl
+scripts/release.sh        lint + test + build installer + gh release create with the commands (laptop)
+scripts/e2e-cpu.sh        laptop end-to-end test: real installer, update, rollback, systemd, ComfyUI on CPU torch
+tests/                    bats tests with stub nvidia-smi / systemctl / notify-send / curl / uv
 workflows/                (later phase) saved ComfyUI workflows
 ```
 
@@ -225,16 +253,23 @@ workflows/                (later phase) saved ComfyUI workflows
 1. ✅ Docs: PLAN.md, CLAUDE.md, README.md, SETUP.md.
 2. ✅ `versions.env` + `scripts/lock.sh` + lock file.
 3. ✅ `lib/common.sh`, `bin/local-ig`, unit file, desktop file, with bats tests using stubs.
-4. ✅ `install.sh`, `uninstall.sh` and the self-extracting installer, with bats tests against a
-   fake `$HOME` (52 tests in total).
+4. ✅ `install.sh`, `uninstall.sh`, the self-extracting installer and `local-ig update`, with bats
+   tests against a fake `$HOME` (68 tests in total).
 5. ✅ Laptop systemd checks:
-   - `scripts/e2e-cpu.sh`: the real self-extracting installer, run with GitHub unreachable
-     through a dead proxy, installs ComfyUI v0.37.0 with CPU torch. A re-run is a no-op. Then
-     real start/status/stop and uninstall.
+   - `scripts/e2e-cpu.sh`, with CPU torch:
+     - The real installer, pinned to ComfyUI's second-newest release, installs it. A re-run is a
+       no-op.
+     - Real start/status/stop.
+     - `local-ig update --check` then `--yes` moves to the newest release against real GitHub.
+     - Re-running the older installer keeps the newer ComfyUI, and rollback works.
+     - `--uninstall` keeps the data.
    - A kill test: a transient unit with a SIGTERM-ignoring child, a `setsid` daemon and a `nohup`
      child. `stop` killed all of them, using SIGKILL after the timeout.
-6. ✅ `scripts/release.sh`. v0.1.0 was a tarball pre-release; **v0.1.1** is the first
-   self-extracting installer, also a pre-release.
+6. ✅ `scripts/release.sh`. Releases so far:
+   - v0.1.1 bundled ComfyUI, uv and Python.
+   - **v0.1.2** is small (repo files only). It adds `local-ig update`, in-place upgrades and
+     `local-ig uninstall`, and is a pre-release.
+   - The v0.1.0 tarball release was deleted.
 7. ⏳ **On the rig (you):** install → `local-ig verify` → start/stop cycles with `nvidia-smi` →
    laptop access. Paste the output back, and fix anything it turns up.
 

@@ -15,6 +15,8 @@ if [[ $url == */system_stats ]]; then
   [[ -f $STUB_DIR/http_up.$port ]] || exit 7
   exit 0
 fi
-src="$STUB_DIR/downloads/$(basename "$url")"
+[[ -f $STUB_DIR/offline ]] && exit 6
+if [[ $url == https://api.github.com/*/releases/latest ]]; then src=$STUB_DIR/downloads/latest
+else src="$STUB_DIR/downloads/$(basename "$url")"; fi
 [[ -f $src ]] || exit 22
-cp "$src" "$out"
+if [[ -n $out ]]; then cp "$src" "$out"; else cat "$src"; fi

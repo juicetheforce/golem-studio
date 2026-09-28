@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# local-ig @VERSION@ — self-extracting installer. The whole release is packed inside this file.
+# local-ig @VERSION@ — self-extracting installer. This repo's files are packed inside this file.
 #
-#   bash local-ig-install-@VERSION@.sh           install, or update an existing install
-#   bash local-ig-install-@VERSION@.sh --check   only verify this file isn't damaged
+#   bash local-ig-install-@VERSION@.sh                 install, or upgrade an existing install
+#   bash local-ig-install-@VERSION@.sh --uninstall     remove local-ig (keeps models, images,
+#                                                      workflows, settings; add --purge-… to delete)
+#   bash local-ig-install-@VERSION@.sh --check         only verify this file isn't damaged
 #
 # It checks its packed contents against a SHA-256 checksum, unpacks them to a temporary folder,
-# runs install.sh from there, and deletes the temporary folder afterwards. Safe to re-run.
+# runs install.sh (or uninstall.sh) from there, and deletes the temporary folder afterwards.
 set -euo pipefail
 
 VERSION=@VERSION@
@@ -16,13 +18,15 @@ trap 'if [[ -n $TMP_DIR ]]; then rm -rf "$TMP_DIR"; fi' EXIT
 die() { printf 'local-ig installer: %s\n' "$*" >&2; exit 1; }
 
 main() {
-  local check=0
+  local mode=install
   case ${1:-} in
     "") ;;
-    --check) check=1 ;;
-    -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --check) mode=check ;;
+    --uninstall) mode=uninstall; shift ;;
+    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "unknown option: $1 (see --help)" ;;
   esac
+  [[ $mode == uninstall ]] || (( $# <= 1 )) || die "unexpected arguments: $* (see --help)"
   (( EUID != 0 )) || die "run this as your normal user, not as root or with sudo"
 
   local self line tmp
@@ -37,11 +41,15 @@ main() {
     die "checksum mismatch: this file is damaged or incomplete. Nothing was installed; download it again."
   fi
   echo "local-ig $VERSION installer: contents verified (sha256 ${PAYLOAD_SHA256:0:16}…)"
-  (( check )) && return 0
+  [[ $mode == check ]] && return 0
 
   tar -xzf "$tmp/payload.tar.gz" -C "$tmp"
   rm -f "$tmp/payload.tar.gz"
-  "$tmp/local-ig-$VERSION/install.sh"
+  if [[ $mode == uninstall ]]; then
+    "$tmp/local-ig-$VERSION/uninstall.sh" "$@"
+  else
+    "$tmp/local-ig-$VERSION/install.sh"
+  fi
 }
 
 main "$@"

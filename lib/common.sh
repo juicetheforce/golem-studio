@@ -73,19 +73,12 @@ uv_env() {
   export UV_PYTHON_INSTALL_DIR="$LIG_HOME/python"
   export UV_PYTHON_BIN_DIR="$LIG_HOME/python/bin"
   export UV_MANAGED_PYTHON=1
-  export UV_PYTHON_DOWNLOADS=manual   # only `uv python install` (from the bundled copy) may add a Python
+  export UV_PYTHON_DOWNLOADS=manual   # only an explicit `uv python install` adds a Python
   export UV_NO_CONFIG=1
   export UV_NO_MODIFY_PATH=1
 }
 
 release_target() { readlink "$LIG_HOME/$1" 2>/dev/null || true; }   # current|previous → releases/<id>
-
-# Release id: ComfyUI tag + short hash of the lock file, so a torch-only change gets a new dir.
-release_id() {  # <src dir>
-  local src=$1 h
-  h=$(sha256sum "$src/lock/requirements-$COMFY_TAG.txt" | cut -c1-8)
-  printf '%s-%s\n' "$COMFY_TAG" "$h"
-}
 
 set_link() {  # <name> <target> — atomic symlink replace
   ln -sfn "$2" "$LIG_HOME/.$1.tmp" && mv -T "$LIG_HOME/.$1.tmp" "$LIG_HOME/$1"

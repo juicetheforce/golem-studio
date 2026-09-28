@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pack a release tree (with vendor/ filled) into one self-extracting installer script.
+# Pack a release tree (this repo's files only) into one self-extracting installer script.
 #   scripts/build-installer.sh <release tree> <output .sh>
 # The tree is packed as local-ig-<version>/ and its SHA-256 is written into the installer header.
 set -euo pipefail
@@ -8,7 +8,6 @@ tree=${1:?usage: scripts/build-installer.sh <release tree> <output .sh>}
 out=${2:?usage: scripts/build-installer.sh <release tree> <output .sh>}
 # shellcheck source=versions.env
 source "$tree/versions.env"
-[[ -d $tree/vendor ]] || { echo "$tree/vendor is missing; run scripts/vendor.sh first" >&2; exit 1; }
 
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 name=local-ig-$LOCAL_IG_VERSION

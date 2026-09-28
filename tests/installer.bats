@@ -89,3 +89,30 @@ tmp_empty() { [ -z "$(ls -A "$TMPDIR")" ]; }
   grep -a -q '^VERSION=0.9.0$' "$INST"
   grep -a -qE '^PAYLOAD_SHA256=[0-9a-f]{64}$' "$INST"
 }
+
+@test "--uninstall removes an install and keeps the data" {
+  bash "$INST"
+  touch "$HOME/Pictures/local-ig/i.png"
+  run bash "$INST" --uninstall
+  [ "$status" -eq 0 ]
+  [ ! -e "$H" ]
+  [ -f "$HOME/Pictures/local-ig/i.png" ]
+  tmp_empty
+}
+
+@test "--uninstall --purge-images asks for the typed confirmation" {
+  bash "$INST"
+  touch "$HOME/Pictures/local-ig/i.png"
+  run "$REPO/tests/with-tty" "delete images" bash "$INST" --uninstall --purge-images
+  [ "$status" -eq 0 ]
+  [[ $output == *'Type "delete images" to confirm'* ]]
+  [ ! -e "$HOME/Pictures/local-ig" ]
+  [ -d "$HOME/local-ig-models" ]
+  tmp_empty
+}
+
+@test "unknown options are refused" {
+  run bash "$INST" --frobnicate
+  [ "$status" -eq 1 ]
+  [ ! -e "$H" ]
+}

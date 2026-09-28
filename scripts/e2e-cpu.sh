@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Laptop end-to-end test of the real self-extracting installer, systemd user manager and ComfyUI,
-# using CPU PyTorch. GitHub is made unreachable (dead proxy for everything except PyPI and
-# pytorch.org), so the install also proves the installer never fetches from GitHub.
+# Laptop end-to-end test of the real self-extracting installer, `local-ig update`, the systemd
+# user manager and ComfyUI, using CPU PyTorch. The installer is pinned to ComfyUI's
+# second-newest release, so `local-ig update` has a real newer release to move to.
 # Installs into a throwaway $HOME under the given work dir; the unit goes into $XDG_RUNTIME_DIR
 # (cleared at logout), so nothing lands in the real ~/.config. nvidia-smi and notify-send are stubbed.
-# Needs ~3 GB free in the work dir. Cleans up after itself, including on failure.
+# Needs ~5 GB free in the work dir and network access. Cleans up after itself, including on failure.
 #   scripts/e2e-cpu.sh <work dir>
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -23,15 +23,20 @@ trap cleanup EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 pass() { echo "PASS: $*"; }
 
-# A release tree (from the working copy) whose lock uses CPU wheels, packed into an installer.
+# A release tree (from the working copy) pinned to the second-newest ComfyUI, with CPU wheels.
+mapfile -t tags < <(gh release list -R Comfy-Org/ComfyUI -L 2 --exclude-pre-releases --json tagName --jq '.[].tagName')
+newest=${tags[0]} older=${tags[1]}
 mkdir -p "$work/rel"
 cp -r "$repo"/{install.sh,uninstall.sh,bin,lib,systemd,desktop,config,lock,scripts,versions.env,README.md,SETUP.md,PLAN.md} "$work/rel/"
-sed -i 's/^TORCH_BACKEND=.*/TORCH_BACKEND=cpu/' "$work/rel/versions.env"
+older_url=https://github.com/Comfy-Org/ComfyUI/archive/refs/tags/$older.tar.gz
+older_sha=$(curl -fsSL "$older_url" | sha256sum | cut -d' ' -f1)
+sed -i -e 's/^TORCH_BACKEND=.*/TORCH_BACKEND=cpu/' -e "s/^COMFY_TAG=.*/COMFY_TAG=$older/" \
+  -e "s|^COMFY_URL=.*|COMFY_URL=$older_url|" -e "s/^COMFY_SHA256=.*/COMFY_SHA256=$older_sha/" "$work/rel/versions.env"
 "$work/rel/scripts/lock.sh" >/dev/null
 rm -rf "$work/rel/scripts"
-"$repo/scripts/vendor.sh" "$work/rel" >/dev/null
 "$repo/scripts/build-installer.sh" "$work/rel" "$work/local-ig-install-e2e.sh" >/dev/null
 rm -rf "$work/rel"
+echo "installer pinned to ComfyUI $older; update target $newest"
 
 mkdir -p "$work/stub" "$work/stubbin" "$work/home/local-ig/config"
 cp "$repo/tests/stubs/nvidia-smi" "$repo/tests/stubs/notify-send" "$work/stubbin/"
@@ -40,17 +45,15 @@ printf 'PORT=%s\nEXTRA_ARGS="--cpu"\n' "${E2E_PORT:-8188}" > "$work/home/local-i
 
 export HOME=$work/home STUB_DIR=$work/stub PATH=$work/stubbin:$PATH
 export LOCAL_IG_UNIT_DIR=$run_dir LOCAL_IG_APPS_DIR=$work/apps LOCAL_IG_BIN_LINK=$work/bin/local-ig
-export LOCAL_IG_MIN_FREE_GB=3
+export LOCAL_IG_MIN_FREE_GB=4
 unset XDG_CONFIG_HOME XDG_DATA_HOME
 L=$HOME/local-ig/bin/local-ig
 
 export TMPDIR=$work/tmp; mkdir -p "$TMPDIR"
-dead=http://127.0.0.1:9 allow=pypi.org,.pypi.org,files.pythonhosted.org,.pytorch.org,127.0.0.1,localhost
-HTTPS_PROXY=$dead HTTP_PROXY=$dead https_proxy=$dead http_proxy=$dead NO_PROXY=$allow no_proxy=$allow \
-  bash "$work/local-ig-install-e2e.sh" > "$work/install.log" 2>&1 || { tail -30 "$work/install.log"; fail "installer"; }
+bash "$work/local-ig-install-e2e.sh" > "$work/install.log" 2>&1 || { tail -30 "$work/install.log"; fail "installer"; }
 left=$(find "$TMPDIR" -mindepth 1 -maxdepth 1 -printf '%f ')
 [[ -z $left ]] || fail "installer left files in \$TMPDIR: $left"
-pass "self-extracting installer: verified, installed with GitHub unreachable, cleaned up"
+pass "self-extracting installer: verified, installed ComfyUI $older, cleaned up"
 
 bash "$work/local-ig-install-e2e.sh" > "$work/install2.log" 2>&1 || fail "re-running the installer"
 grep -q "already the current release" "$work/install2.log" || fail "re-run rebuilt the release"
@@ -75,7 +78,35 @@ pids=$(cat "/sys/fs/cgroup$cg/cgroup.procs")
 for p in $pids; do ! kill -0 "$p" 2>/dev/null || fail "process $p survived stop"; done
 pass "stop leaves no processes"
 
-"$HOME/local-ig/uninstall.sh" >/dev/null
+# local-ig update: real GitHub lookup, fresh resolution, build beside, smoke test, switch.
+"$L" update --check > "$work/update-check.log" 2>&1 || { cat "$work/update-check.log"; fail "update --check"; }
+grep -q "$older → $newest" "$work/update-check.log" || { cat "$work/update-check.log"; fail "update preview"; }
+[[ $(readlink "$HOME/local-ig/current") == releases/$older-* ]] || fail "--check changed the current release"
+pass "update --check previews $older → $newest and changes nothing"
+sed -n '/Packages/,/What happens/p' "$work/update-check.log" | head -12
+
+"$L" start >/dev/null || fail "start before update"
+"$L" update --yes > "$work/update.log" 2>&1 || { tail -30 "$work/update.log"; fail "update --yes"; }
+[[ $(readlink "$HOME/local-ig/current") == releases/$newest-* ]] || fail "update did not switch"
+[[ $(readlink "$HOME/local-ig/previous") == releases/$older-* ]] || fail "previous not kept"
+[[ $("$L" status) == on ]] || fail "not running again after the update"
+v=$(curl -fsS "http://127.0.0.1:$port/system_stats" | grep -oE '"comfyui_version": *"[^"]+"' | cut -d'"' -f4)
+[[ v$v == "$newest" ]] || fail "running ComfyUI reports $v, expected $newest"
+pass "update --yes: built $newest beside $older, tested, switched, restarted (ComfyUI reports $v)"
+
+bash "$work/local-ig-install-e2e.sh" > "$work/install3.log" 2>&1 || fail "installer after update"
+grep -q "Keeping ComfyUI $newest" "$work/install3.log" || fail "installer downgraded the updated ComfyUI"
+[[ $("$L" status) == on ]] || fail "installer upgrade did not restart ComfyUI"
+pass "re-running the older installer keeps $newest and restarts ComfyUI"
+
+"$L" rollback >/dev/null || fail "rollback"
+[[ $(readlink "$HOME/local-ig/current") == releases/$older-* ]] || fail "rollback did not switch back"
+"$L" start >/dev/null || fail "start after rollback"
+"$L" stop >/dev/null
+pass "rollback returns to $older and it starts"
+
+bash "$work/local-ig-install-e2e.sh" --uninstall > "$work/uninstall.log" 2>&1 || fail "installer --uninstall"
+[[ -z $(find "$TMPDIR" -mindepth 1 -maxdepth 1) ]] || fail "--uninstall left files in \$TMPDIR"
 [[ ! -e $HOME/local-ig && ! -e $run_dir/local-ig.service ]] || fail "uninstall left files"
 [[ -d $HOME/local-ig-models && -d $HOME/local-ig-user && -d $HOME/Pictures/local-ig ]] || fail "uninstall removed data"
 [[ -z $(find "$HOME" -maxdepth 2 -name '.*') ]] || fail "stray hidden files in \$HOME: $(find "$HOME" -maxdepth 2 -name '.*')"

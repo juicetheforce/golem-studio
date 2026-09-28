@@ -15,13 +15,12 @@ source versions.env
 [[ -z $(git status --porcelain) ]] || { echo "working tree not clean" >&2; exit 1; }
 [[ -f lock/requirements-$COMFY_TAG.txt ]] || { echo "missing lock for $COMFY_TAG; run scripts/lock.sh" >&2; exit 1; }
 
-shellcheck -x bin/local-ig lib/common.sh install.sh uninstall.sh installer/stub.sh scripts/*.sh
+shellcheck -x bin/local-ig lib/*.sh install.sh uninstall.sh installer/stub.sh scripts/*.sh
 tests/bats/bin/bats tests/
 
 tree=$(mktemp -d); trap 'rm -rf "$tree"' EXIT
 git archive HEAD install.sh uninstall.sh bin lib systemd desktop config lock versions.env \
   README.md SETUP.md PLAN.md | tar -x -C "$tree"
-scripts/vendor.sh "$tree"
 file=local-ig-install-$LOCAL_IG_VERSION.sh
 scripts/build-installer.sh "$tree" "dist/$file"
 bash "dist/$file" --check
@@ -33,14 +32,28 @@ tag=v$LOCAL_IG_VERSION
 git rev-parse -q --verify "refs/tags/$tag" >/dev/null && { echo "tag $tag exists; bump LOCAL_IG_VERSION" >&2; exit 1; }
 sha=$(sha256sum "dist/$file" | cut -d' ' -f1)
 notes=$(cat <<EOF
-**Install or update:** download \`$file\` below, then run:
+Download \`$file\` below. It's the only file you need.
 
+**Install, or upgrade an existing install:**
 \`\`\`
 bash ~/Downloads/$file
 \`\`\`
 
-That's the only file you need. It installs a fresh rig or updates an existing install, is safe to
-re-run, and checks its own contents before touching anything. Details: SETUP.md.
+**Move to the newest ComfyUI release** (any time, no new installer needed; shows the changes and asks first):
+\`\`\`
+local-ig update
+\`\`\`
+Undo: \`local-ig rollback\`
+
+**Uninstall** (keeps models, images, workflows and settings unless you add \`--purge-models\`, \`--purge-images\` or \`--purge-user\`):
+\`\`\`
+local-ig uninstall
+\`\`\`
+or \`bash ~/Downloads/$file --uninstall\`
+
+The installer checks its own contents before touching anything and is safe to re-run. An upgrade
+stops ComfyUI first if it's running and never touches your config, models, images, workflows or
+settings. Details: README.md and SETUP.md.
 
 ComfyUI $COMFY_TAG · PyTorch $TORCH_VERSION ($TORCH_BACKEND) · Python $PYTHON_VERSION · uv $UV_VERSION
 

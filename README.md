@@ -3,7 +3,7 @@
 Local image generation on the gaming rig. ComfyUI runs as an on/off service: it runs when you
 turn it on, and when you turn it off it leaves no VRAM, RAM or processes behind.
 
-> **Status: v0.1.1 pre-release.** Tested on the laptop; not yet run on the rig. The design is
+> **Status: v0.1.2 pre-release.** Tested on the laptop; not yet run on the rig. The design is
 > in [PLAN.md](PLAN.md).
 
 To rebuild from scratch after a reformat, see [SETUP.md](SETUP.md).
@@ -230,30 +230,56 @@ shapes. Stay on these shapes:
 - Some newer Illustrious versions claim good results up to about 1536 pixels. Try it only if the
   page says so.
 
-## Installing, updating and rolling back
+## Install, update, uninstall
 
-Each GitHub release has exactly one file, **`local-ig-install-<version>.sh`**: a self-extracting
-installer with the whole release packed inside. Its release page shows the exact command to run.
+Each GitHub release has exactly one file, **`local-ig-install-<version>.sh`**: a small
+self-extracting installer containing this repo's files. Download it from the release page in the
+browser on the rig (the repo is private, so be logged in to GitHub). The same commands are in
+the release notes, next to the download.
 
-1. On the rig, download it from the release page in the browser. The repo is private, so be
-   logged in to GitHub.
-2. Run it, copying the command from the release notes:
-   ```bash
-   bash ~/Downloads/local-ig-install-0.1.1.sh
-   ```
+| To… | Run |
+|---|---|
+| **Install**, or **upgrade** an existing install to a newer local-ig | `bash ~/Downloads/local-ig-install-0.1.2.sh` |
+| **Update ComfyUI** to its newest release (no new installer needed) | `local-ig update` |
+| Undo the last ComfyUI update or upgrade | `local-ig rollback` |
+| **Uninstall** (keeps models, images, workflows and settings) | `local-ig uninstall`, or `bash ~/Downloads/local-ig-install-0.1.2.sh --uninstall` |
+| Also delete models / images / workflows and settings | add `--purge-models`, `--purge-images`, `--purge-user` (each asks you to type a confirmation) |
+| Check a downloaded installer isn't damaged | `bash ~/Downloads/local-ig-install-0.1.2.sh --check` |
 
-The same command does a fresh install and an update. It's safe to re-run, and it deletes its
-temporary files afterwards.
+**Installing** sets up the ComfyUI version this release was tested with (v0.37.0). It downloads
+three things:
+- ComfyUI's source and uv from their public GitHub releases, checksum-verified against the values
+  in `versions.env`.
+- Python 3.13 through uv, which checks its own built-in checksums.
+- The Python packages from the release's lock file, with hashes (PyPI and download.pytorch.org;
+  several GB the first time).
 
-- **It checks itself first:** it verifies its packed contents against a SHA-256 checksum and
-  refuses to install anything if the download is damaged or incomplete. To check a download
-  without installing, add `--check`.
-- **Nothing comes from GitHub:** ComfyUI, uv and Python are packed inside the installer. Only the
-  Python packages (PyTorch and ComfyUI's dependencies) are downloaded, from PyPI and
-  download.pytorch.org.
-- **Updates are tested before the switch:** the new version is built alongside the current one
-  and smoke-tested, so a failed update changes nothing.
-- **Rolling back:** if something is wrong after an update, run `local-ig rollback`.
+It's safe to re-run, and it removes its temporary files afterwards. It checks its own contents
+against a SHA-256 checksum first, and refuses if the download is damaged.
+
+**Upgrading** means running a newer installer over an existing install. There's no uninstall
+first, and this includes future versions such as a UI.
+- If ComfyUI is running, it stops it first and starts it again at the end.
+- It updates local-ig's own files and never touches your config, models, images, workflows or
+  settings.
+- If the installer's tested ComfyUI is newer than yours, it's built next to the current one,
+  smoke-tested and switched to. The previous one is kept for `local-ig rollback`.
+- It never downgrades a newer ComfyUI that `local-ig update` installed.
+
+**`local-ig update`** moves to ComfyUI's newest release between installers:
+1. It asks GitHub for the latest release. If you're already on it, it stops there.
+2. It resolves that release's Python packages fresh, not from the lock. PyTorch is the newest
+   version that's at least two weeks old, as ComfyUI's README recommends.
+3. **It shows what would change** (ComfyUI version, release date and link, every package that
+   changes) and asks before doing anything. `local-ig update --check` shows the preview and
+   stops; `--yes` applies without asking.
+4. It builds the new version next to the running one and smoke-tests it on a spare port. It
+   switches only if the test passes, stopping ComfyUI briefly if it's running and starting it
+   again afterwards.
+5. The previous version stays installed: `local-ig rollback` switches back.
+
+GitHub publishes no checksums for ComfyUI's source archives, so an update's download can't be
+verified. The preview shows its sha256 for the record.
 
 ## Troubleshooting
 

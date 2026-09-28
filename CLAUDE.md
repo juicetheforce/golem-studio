@@ -20,6 +20,9 @@ read it before changing anything.
 - **README.md and SETUP.md are written for the owner rebuilding after a reformat.** Update them
   together, in the same commit, whenever behaviour, paths, versions or steps change.
 - **No containers, no distrobox, no SwarmUI.** Plain ComfyUI in a uv-managed venv.
+- **Upgrades are in place.** A newer installer stops ComfyUI if it's running, upgrades, and
+  starts it again. It never needs an uninstall, including for future UI versions, and it never
+  downgrades a ComfyUI that `local-ig update` installed.
 - **Never delete models, generated images or ComfyUI settings/workflows** (`~/local-ig-user`)
   in install, update or uninstall. They go only on an explicit `--purge-*` flag with a typed
   confirmation.
@@ -28,9 +31,13 @@ read it before changing anything.
 
 Nobara 44, RTX 4090 24 GB, driver 615.x. It's a gaming machine and is shut down nightly. It has
 no dev tools, no git clones and no GitHub token. Scripts may rely only on bash, coreutils, curl,
-tar, gzip, systemd, notify-send, xdg-open and nvidia-smi. **Nothing on the rig may fetch from
-GitHub**: ComfyUI, uv and Python are packed inside the installer. Only Python wheels are
-downloaded, from PyPI and download.pytorch.org.
+tar, gzip, systemd, notify-send, xdg-open and nvidia-smi.
+- **Nothing on the rig may fetch from this private repo**; everything it needs from the repo is
+  inside the installer.
+- Public downloads are fine: ComfyUI and uv from their GitHub releases, Python via uv, and wheels
+  from PyPI and download.pytorch.org.
+- Verify checksums wherever the source publishes them.
+- The installer stays small: this repo's files only.
 
 ## Laptop constraints
 
@@ -59,6 +66,6 @@ Single source of truth: `versions.env`. Don't pick versions from memory. Check u
 - Releases: cut them only with `scripts/release.sh`. Tags are `vMAJOR.MINOR.PATCH`.
   - **Every release publishes exactly one asset**, the self-extracting
     `local-ig-install-<version>.sh`.
-  - **Its release notes show the exact run command** (`bash ~/Downloads/local-ig-install-<version>.sh`)
-    next to the download.
+  - **Its release notes show the install, update and uninstall commands** next to the download:
+    `bash ~/Downloads/local-ig-install-<version>.sh`, `local-ig update`, `local-ig uninstall`.
   - Run `scripts/e2e-cpu.sh` before releasing.

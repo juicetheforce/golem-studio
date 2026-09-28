@@ -3,6 +3,14 @@
 echo "uv $*" >> "$STUB_DIR/calls.log"
 case $1 in
   --version) echo "uv 9.9.9 (fake)" ;;
+  pip)
+    case $2 in
+      compile)  # fresh resolution: torch 1.0 plus a new package; honours -o
+        out=""; prev=""; for a in "$@"; do [[ $prev == -o ]] && out=$a; prev=$a; done
+        [[ -f $STUB_DIR/compile_fails ]] && exit 1
+        printf 'torch==1.0+cu130 \\\n    --hash=sha256:aa\nnewpkg==2.0 \\\n    --hash=sha256:bb\n' > "$out" ;;
+      freeze) echo "torch==0.0+cu130" ;;
+    esac ;;
   venv)
     dir=${!#}; mkdir -p "$dir/bin"
     cat > "$dir/bin/python" <<'PY'

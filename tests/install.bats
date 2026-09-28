@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# install.sh / uninstall.sh against a fake $HOME, with fake uv and bundled (vendor/) fixtures.
+# install.sh / uninstall.sh against a fake $HOME, with fake uv and download fixtures.
 
 load helper
 
@@ -28,10 +28,13 @@ setup() {
   grep -q "^Exec=$H/bin/local-ig toggle --open$" "$HOME/.local/share/applications/local-ig.desktop"
 }
 
-@test "nothing is fetched from GitHub: bundled uv, ComfyUI and Python only" {
+@test "downloads the pinned ComfyUI and uv; Python comes via uv" {
   "$REL1/install.sh"
-  ! grep "^curl" "$STUB_DIR/calls.log" | grep -v "127.0.0.1"
-  called "uv python install --no-bin --mirror file://$REL1/vendor/python 3.13.15"
+  called "curl .*https://github.com/Comfy-Org/ComfyUI/archive/refs/tags/v1.0.0.tar.gz"
+  called "curl .*https://github.com/astral-sh/uv/releases/download/9.9.9/uv-x86_64-unknown-linux-gnu.tar.gz"
+  called "uv python install --no-bin 3.13.15"
+  called "uv pip sync --require-hashes --torch-backend cu130 .*requirements-v1.0.0.txt"
+  grep -q "^SOURCE=installer" "$H/current/.release"
 }
 
 @test "unit: absolute paths filled in, listens on the LAN, never enableable" {
@@ -150,8 +153,8 @@ setup() {
   [ ! -e "$H" ]
 }
 
-@test "install refuses a damaged bundled file" {
-  echo tampered >> "$REL1/vendor/ComfyUI-v1.0.0.tar.gz"
+@test "install refuses a download with the wrong checksum" {
+  echo tampered >> "$STUB_DIR/downloads/v1.0.0.tar.gz"
   run "$REL1/install.sh"
   [ "$status" -eq 1 ]
   [[ $output == *"checksum mismatch"* ]]
@@ -209,4 +212,47 @@ setup() {
   run "$REL1/uninstall.sh"
   [ "$status" -eq 0 ]
   [ -f "$H/precious" ]
+}
+
+@test "upgrade in place: stops a running ComfyUI first, keeps config and data, starts it again" {
+  "$REL1/install.sh"
+  echo 'PORT=8190' >> "$H/config/local-ig.conf"
+  mkdir -p "$HOME/local-ig-user/default/workflows"; echo w > "$HOME/local-ig-user/default/workflows/w.json"
+  touch "$HOME/local-ig-models/loras/l.safetensors" "$HOME/Pictures/local-ig/i.png"
+  touch "$STUB_DIR/active.local-ig.service" "$STUB_DIR/http_up.8190"
+  make_release "$BATS_TEST_TMPDIR/rel2" v1.0.0 0.0.2
+  : > "$STUB_DIR/calls.log"
+  echo 1 > "$STUB_DIR/up_after"
+  run "$BATS_TEST_TMPDIR/rel2/install.sh"
+  [ "$status" -eq 0 ]
+  [[ $output == *"Stopping ComfyUI for the upgrade"* ]]
+  [[ $output == *"Upgrading local-ig 0.0.1 → 0.0.2"* ]]
+  # stop happens before anything is rebuilt or rewritten
+  [ "$(grep -n 'systemctl --user stop local-ig.service' "$STUB_DIR/calls.log" | head -1 | cut -d: -f1)" -lt \
+    "$(grep -n 'systemctl --user daemon-reload' "$STUB_DIR/calls.log" | head -1 | cut -d: -f1)" ]
+  [ "$(cat "$H/VERSION")" = 0.0.2 ]
+  grep -q 'PORT=8190' "$H/config/local-ig.conf"
+  [ -f "$HOME/local-ig-user/default/workflows/w.json" ]
+  [ -f "$HOME/local-ig-models/loras/l.safetensors" ]
+  [ -f "$HOME/Pictures/local-ig/i.png" ]
+  is_on
+}
+
+@test "an installer never downgrades a ComfyUI that local-ig update installed" {
+  make_release "$BATS_TEST_TMPDIR/rel2" v2.0.0
+  "$BATS_TEST_TMPDIR/rel2/install.sh"
+  echo "SOURCE=update" >> "$H/current/.release"
+  local cur; cur=$(readlink "$H/current")
+  run "$REL1/install.sh"
+  [ "$status" -eq 0 ]
+  [[ $output == *"Keeping ComfyUI v2.0.0"* ]]
+  [ "$(readlink "$H/current")" = "$cur" ]
+}
+
+@test "local-ig uninstall runs the installed uninstaller" {
+  "$REL1/install.sh"
+  run "$H/bin/local-ig" uninstall
+  [ "$status" -eq 0 ]
+  [ ! -e "$H" ]
+  [ -d "$HOME/local-ig-models" ]
 }
