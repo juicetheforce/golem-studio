@@ -1,0 +1,319 @@
+"""The app's own tests: stdlib unittest, Qt offscreen, a fake `local-ig` (fake_local_ig.py).
+
+    scripts/test-app.sh            (laptop; builds the dev venv from lock/admin.txt if needed)
+
+They check what the app asks local-ig to do, not what local-ig does (the bats tests cover that):
+the close and quit rules, graceful stops, jobs, single-instance handover, and that every screen
+loads without a QML warning.
+"""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+TMP = Path(tempfile.mkdtemp(prefix="lig-app-", dir=os.environ.get("XDG_RUNTIME_DIR") or None))
+os.environ.update({
+    "QT_QPA_PLATFORM": "offscreen",
+    "LOCAL_IG_CLI": str(HERE / "fake_local_ig.py"),
+    "LOCAL_IG_ADMIN_SETTINGS": str(TMP / "admin.ini"),
+    "LOCAL_IG_ADMIN_FONTS": str(HERE.parent.parent / ".venv-admin" / "fonts"),
+    "XDG_RUNTIME_DIR": str(TMP),
+})
+sys.path[:0] = [str(HERE.parent), str(HERE)]
+SCEN = TMP / "scenarios"
+import fake_local_ig  # noqa: E402
+
+fake_local_ig.main(["--write", str(SCEN)])
+
+from PySide6.QtCore import QCoreApplication, QEventLoop, QTimer, QUrl, qInstallMessageHandler  # noqa: E402
+from PySide6.QtQml import QQmlApplicationEngine  # noqa: E402
+from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+QQuickStyle.setStyle("Basic")
+APP = QApplication.instance() or QApplication(["test"])
+
+from local_ig_admin import instance, main as appmain, paths  # noqa: E402
+from local_ig_admin.cli import Cli  # noqa: E402
+from local_ig_admin.jobs import Job  # noqa: E402
+from local_ig_admin.state import AppState  # noqa: E402
+from local_ig_admin.tray import Tray  # noqa: E402
+
+appmain.load_icon_fonts()
+
+
+def spin(ms=300, until=None, limit=8000):
+    """Run the event loop for ms, or until until() is true (at most limit ms)."""
+    end = time.monotonic() + limit / 1000
+    while True:
+        loop = QEventLoop()
+        QTimer.singleShot(min(ms, 100), loop.quit)
+        loop.exec()
+        if until is None:
+            ms -= 100
+            if ms <= 0:
+                return
+        elif until() or time.monotonic() > end:
+            return
+
+
+def use(scenario, **extra):
+    """Point the fake at a scenario (a copy, so calls are logged per test); returns its calls file."""
+    sc = json.loads((SCEN / f"{scenario}.json").read_text())
+    sc.update(extra)
+    f = TMP / f"{scenario}-{time.monotonic_ns()}.json"
+    f.write_text(json.dumps(sc))
+    os.environ["FAKE_LIG_SCENARIO"] = str(f)
+    return Path(str(f) + ".calls")
+
+
+def calls(path):
+    return path.read_text().splitlines() if path.exists() else []
+
+
+class Harness:
+    """The app's objects as main() wires them, without a window unless asked."""
+
+    def __init__(self, scenario, window=False, **extra):
+        self.calls = use(scenario, **extra)
+        self.cli = Cli()
+        self.state = AppState(self.cli)
+        self.tray = Tray()
+        self.notes = []
+        self.tray.notify = lambda title, body, clicked=None: self.notes.append(title)
+        from PySide6.QtCore import QSettings
+        (TMP / "admin.ini").unlink(missing_ok=True)
+        self.settings = QSettings(str(TMP / "admin.ini"), QSettings.IniFormat)
+        self.quit_called = []
+
+        class FakeApp:
+            def quit(inner):
+                self.quit_called.append(True)
+
+        self.ctl = appmain.Controller(FakeApp(), self.state, self.tray, self.settings)
+        self.ctl.tray_ok = True
+        self.engine = None
+        if window:
+            self.engine = QQmlApplicationEngine()
+            self.engine.addImportPath(str(paths.APP_DIR / "qml"))
+            ctx = self.engine.rootContext()
+            ctx.setContextProperty("app", self.state)
+            ctx.setContextProperty("ctl", self.ctl)
+            ctx.setContextProperty("uiFont", "Noto Sans")
+            ctx.setContextProperty("monoFont", "Noto Sans Mono")
+            self.engine.load(QUrl.fromLocalFile(str(paths.APP_DIR / "qml" / "Main.qml")))
+            self.window = self.engine.rootObjects()[0]
+            self.ctl.attach(self.window)
+        self.state.refresh()
+        spin(until=lambda: bool(self.state.status))
+
+    def close(self):
+        self.state.shutdown()
+        self.tray.icon.hide()
+        if self.engine:
+            self.window.hide()
+            self.engine.deleteLater()
+        spin(100)
+
+
+class CloseAndQuit(unittest.TestCase):
+    def test_x_hides_to_the_tray_and_says_so_once(self):
+        h = Harness("running", window=True)
+        h.ctl.show()
+        h.ctl.windowClosing()
+        self.assertFalse(h.window.isVisible())
+        h.ctl.show()
+        h.ctl.windowClosing()
+        self.assertEqual(h.notes, ["Local IG is still in the tray"])
+        self.assertEqual(h.quit_called, [])
+        self.assertFalse(any(c.startswith(("stop", "job run stop")) for c in calls(h.calls)))
+        h.close()
+
+    def test_quit_when_off_quits_without_asking(self):
+        h = Harness("off")
+        asked = []
+        h.ctl.quitAsked.connect(asked.append)
+        h.ctl.show = lambda *a: None
+        h.ctl.requestQuit()
+        self.assertEqual((asked, h.quit_called), ([], [True]))
+        h.close()
+
+    def test_quit_while_running_asks_and_leave_running_never_stops(self):
+        h = Harness("running")
+        asked = []
+        h.ctl.quitAsked.connect(asked.append)
+        h.ctl.show = lambda *a: None
+        h.ctl.requestQuit()
+        self.assertEqual(asked, [True])
+        self.assertEqual(h.quit_called, [])
+        h.ctl.quitLeaveRunning()
+        self.assertEqual(h.quit_called, [True])
+        spin(300)
+        self.assertFalse(any("stop" in c for c in calls(h.calls)), calls(h.calls))
+        h.close()
+
+    def test_stop_and_quit_runs_a_stop_job_then_quits(self):
+        h = Harness("running")
+        h.ctl.quitStopping()
+        spin(until=lambda: h.quit_called)
+        self.assertEqual(h.quit_called, [True])
+        self.assertIn("job run stop", calls(h.calls))
+        h.close()
+
+    def test_stop_and_quit_while_generating_asks_first(self):
+        h = Harness("generating")
+        asked = []
+        h.ctl.stopAsked.connect(asked.append)
+        h.ctl.show = lambda *a: None
+        h.ctl.quitStopping()
+        self.assertEqual(asked[0]["in_progress"], 1)
+        self.assertEqual(h.quit_called, [])
+        h.ctl.stopChosen("cancel")
+        spin(until=lambda: h.quit_called)
+        self.assertIn("job run stop --cancel-queue", calls(h.calls))
+        self.assertEqual(h.quit_called, [True])
+        h.close()
+
+
+class Stops(unittest.TestCase):
+    def test_stop_when_idle_goes_straight_to_a_plain_stop(self):
+        h = Harness("running")
+        h.state.requestStop()
+        spin(until=lambda: "job run stop" in calls(h.calls))
+        self.assertIn("job run stop", calls(h.calls))
+        h.close()
+
+    def test_stop_while_generating_asks_wait_or_cancel(self):
+        h = Harness("generating")
+        asked = []
+        h.state.stopChoiceNeeded.connect(asked.append)
+        h.state.requestStop()
+        self.assertEqual(len(asked), 1)
+        h.state.stop("idle")
+        spin(until=lambda: "job run stop --when-idle" in calls(h.calls))
+        self.assertIn("job run stop --when-idle", calls(h.calls))
+        h.close()
+
+    def test_cancel_while_a_stop_waits_is_a_request_not_a_new_job(self):
+        h = Harness("waiting")
+        h.state.stop("cancel")
+        h.state.abortWait()
+        spin(until=lambda: "stop --abort-wait" in calls(h.calls))
+        c = calls(h.calls)
+        self.assertIn("stop --cancel-queue", c)
+        self.assertIn("stop --abort-wait", c)
+        self.assertFalse(any(x.startswith("job run stop") for x in c), c)
+        h.close()
+
+    def test_update_and_rollback_stop_gracefully(self):
+        h = Harness("running")
+        h.state.applyUpdate()
+        spin(until=lambda: any(c.startswith("job run update") for c in calls(h.calls)))
+        self.assertIn("job run update --yes --when-idle", calls(h.calls))
+        spin(1200)   # the fake job finishes
+        h.state.rollback()
+        spin(until=lambda: any(c.startswith("job run rollback") for c in calls(h.calls)))
+        self.assertIn("job run rollback --when-idle", calls(h.calls))
+        h.close()
+
+    def test_uninstall_passes_the_typed_phrases(self):
+        h = Harness("running")
+        h.state.uninstall(["--purge-images"], ["delete images"])
+        spin(until=lambda: any(c.startswith("job run uninstall") for c in calls(h.calls)))
+        self.assertIn("job run uninstall --when-idle --purge-images --confirm delete images", calls(h.calls))
+        h.close()
+
+
+class Crash(unittest.TestCase):
+    def test_a_crash_while_on_notifies(self):
+        h = Harness("running")
+        use("failed")
+        h.state.refresh()
+        spin(until=lambda: h.notes)
+        self.assertEqual(h.notes, ["Invoke stopped unexpectedly"])
+        h.close()
+
+
+class Jobs(unittest.TestCase):
+    def test_job_reads_events_as_they_arrive_and_finishes_on_done(self):
+        f = TMP / "job.jsonl"
+        f.write_text('{"event":"step","id":"lock","n":1,"of":5,"text":"x"}\n{"event":"li')
+        j = Job("id", "update --yes", str(f))
+        seen, done = [], []
+        j.event.connect(seen.append)
+        j.finished.connect(lambda c, m: done.append((c, m)))
+        spin(400)
+        self.assertEqual([e["event"] for e in seen], ["step"])
+        with open(f, "a") as fh:
+            fh.write('ne","text":"half a line, then the rest"}\n{"event":"done","exit":0,"message":""}\n')
+        spin(until=lambda: done)
+        self.assertEqual([e["event"] for e in seen], ["step", "line", "done"])
+        self.assertEqual(seen[1]["text"], "half a line, then the rest")
+        self.assertEqual(done, [(0, "")])
+
+    def test_a_restarted_app_reattaches_to_a_running_job(self):
+        ev = TMP / "running-job.jsonl"
+        ev.write_text('{"event":"step","id":"build","n":2,"of":5,"text":"Building"}\n')
+        h = Harness("running", job_list=[{"id": "x-update-1", "command": "update --yes --when-idle", "state": "running",
+                                          "exit": None, "events": str(ev), "started": 1}])
+        h.state.jobs.reattach()
+        spin(until=lambda: (h.state.job or {}).get("step") == 2)
+        self.assertEqual((h.state.job["kind"], h.state.job["step"]), ("update", 2))
+        h.close()
+
+
+class SingleInstance(unittest.TestCase):
+    def test_a_second_launch_hands_over_its_activation_token(self):
+        paths.SOCKET.unlink(missing_ok=True)
+        first = instance.Instance()
+        got = []
+        first.show_requested.connect(got.append)
+        os.environ["XDG_ACTIVATION_TOKEN"] = "tok-123"
+        self.assertTrue(instance.hand_over(["local-ig-admin"]))
+        spin(until=lambda: got)
+        self.assertEqual(got, ["tok-123"])
+        self.assertEqual(paths.PID_FILE.read_text().strip(), str(os.getpid()))
+        self.assertTrue(instance.hand_over(["local-ig-admin", "--hidden"]))   # the installer's relaunch
+        spin(300)
+        self.assertEqual(got, ["tok-123"])
+        first.close()
+        self.assertFalse(paths.PID_FILE.exists())
+        self.assertFalse(instance.hand_over(["local-ig-admin"]))
+
+
+class Screens(unittest.TestCase):
+    """Every page in every scenario loads without a QML warning or error."""
+
+    def test_every_screen_loads_cleanly(self):
+        problems = []
+
+        def handler(mode, ctx, msg):
+            if "qml" in (ctx.file or "") or ".qml" in msg:
+                problems.append(msg)
+
+        old = qInstallMessageHandler(handler)
+        try:
+            for scenario in ("running", "generating", "waiting", "off", "busy", "starting", "stopping",
+                             "failed", "driver-old", "up-to-date", "no-notes"):
+                h = Harness(scenario, window=True)
+                h.ctl.show()
+                for page in ("overview", "logs", "updates", "verify", "models", "rollback", "uninstall"):
+                    h.window.setProperty("page", page)
+                    spin(250)
+                h.close()
+        finally:
+            qInstallMessageHandler(old)
+        self.assertEqual(problems, [])
+
+
+def tearDownModule():
+    shutil.rmtree(TMP, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""A stand-in `local-ig` for the app's tests and for looking at every screen on the laptop.
+
+Answers the commands the app runs from a scenario (JSON): what `status --json` and the other
+queries print, and how jobs behave. LOCAL_IG_CLI points the app at this file;
+FAKE_LIG_SCENARIO names the scenario file (see scenarios() below for the built-in ones:
+`fake_local_ig.py --write <dir>` writes them all). Every call is appended to <scenario>.calls.
+"""
+import copy
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "local-ig" / "jobs"
+
+GPU = {"name": "NVIDIA GeForce RTX 4090", "vram_used_mb": 9728, "vram_total_mb": 24564, "util": 2,
+       "temp_c": 43, "invoke_vram_mb": 7676, "busy": False, "max_vram_mb": 8192, "max_util": 50}
+BASE = {"state": "on", "operation": None, "stop_waiting": False, "since": int(time.time()) - 8040,
+        "uptime_s": 8040, "port": 8188, "lan_ip": "10.10.51.45", "invoke_version": "6.14.2",
+        "local_ig_version": "0.3.0", "gpu": GPU,
+        "queue": {"pending": 0, "in_progress": 0, "waiting": 0, "item_id": None, "started_at": None},
+        "failure": None}
+LOGS = [
+    (8040, "systemd", "INFO", "Started local-ig.service - local-ig (InvokeAI)."),
+    (8030, "InvokeAI", "INFO", "Invoke running on http://0.0.0.0:8188 (Press CTRL+C to quit)"),
+    (260, "InvokeAI", "INFO", "Queue item 41 finished · 1024×1344 · 28 steps · 6.1 s"),
+    (250, "ModelManagerService", "INFO", "Loaded model 'waiIllustriousSDXL_v150' (SDXL) onto cuda in 2.3s"),
+]
+PREVIEW = {
+    "update": True, "current": "6.14.2", "latest": "6.14.3", "published": "2026-10-12T10:00:00Z",
+    "url": "https://github.com/invoke-ai/InvokeAI/releases/tag/v6.14.3",
+    "python": {"old": "3.12.14", "new": "3.12"},
+    "driver": {"installed": "595.99", "cuda": "cu128", "needs": 525, "ok": True,
+               "text": "595.99 installed; PyTorch cu128 needs >= 525. OK"},
+    "packages": {"key": [{"name": "invokeai", "old": "6.14.2", "new": "6.14.3"}],
+                 "other": [{"name": "diffusers", "old": "0.35.1", "new": "0.35.2"},
+                           {"name": "safetensors", "old": "0.6.1", "new": "0.6.2"}],
+                 "unchanged_key": {"torch": "2.7.1+cu128"}},
+    "notes": {"sections": [
+        {"title": "New Features", "kind": "feature", "items": ["You can now import custom fonts for the Canvas text tool"]},
+        {"title": "Bug fixes", "kind": "fix", "items": [
+            "Make room in VRAM for the quantized Qwen2.5-VL encoder", "Make I hotkey work in Canvas, Gallery and Viewer",
+            "Reject path traversal in object-serializer names", "Accept epoch-changing token refreshes"]}]},
+}
+RELEASES = {
+    "current": {"id": "invokeai-6.14.3-bbbb", "version": "6.14.3", "source": "update", "python": "3.12.14",
+                "built": "2026-10-12T14:02:00+02:00", "size_mb": 7900, "db_copy_at": None},
+    "previous": {"id": "invokeai-6.14.2-aaaa", "version": "6.14.2", "source": "installer", "python": "3.12.14",
+                 "built": "2026-09-28T10:00:00+02:00", "size_mb": 7800, "db_copy_at": "2026-10-12T14:02:00+02:00"},
+}
+VERIFY = {"at": "2026-10-12T14:10:00+02:00", "checks": [
+    {"id": "service", "status": "ok", "label": "Service installed, never starts on its own", "detail": "static · active"},
+    {"id": "invoke", "status": "ok", "label": "InvokeAI 6.14.2 answers on port 8188", "detail": "local and 10.10.51.45"},
+    {"id": "models", "status": "ok", "label": "Models registered with InvokeAI", "detail": "23"},
+    {"id": "torch", "status": "ok", "label": "PyTorch sees the GPU", "detail": "2.7.1+cu128 · RTX 4090"},
+    {"id": "driver", "status": "ok", "label": "NVIDIA driver", "detail": "595.99 · PyTorch cu128 needs >= 525"},
+    {"id": "folders", "status": "ok", "label": "Folders present", "detail": "models, invoke/, user, images"},
+    {"id": "disk", "status": "warn", "label": "Disk space: 18 GB free in ~/local-ig", "detail": "updates need 20 GB"},
+    {"id": "rollback", "status": "ok", "label": "Previous version kept for rollback", "detail": "6.14.1"}]}
+MODELS = {"registered": [
+    {"path": "/home/r/local-ig-models/checkpoints/noobaiXLNAIXL_vPred10Version.safetensors",
+     "name": "noobaiXLNAIXL_vPred10Version", "type": "main", "base": "sdxl", "vpred": True},
+    {"path": "/home/r/local-ig-models/loras/sdxl_detail_slider.safetensors", "name": "sdxl_detail_slider",
+     "type": "lora", "base": "sdxl", "vpred": False}],
+    "already_known": 21, "duplicates": [], "failed": [],
+    "missing": [{"name": "old_test_lora", "path": "/home/r/local-ig-models/loras/old_test_lora.safetensors"}],
+    "total": 23, "at": "2026-10-12T12:38:00+0200"}
+PLAN = {"remove": [{"path": "/home/r/local-ig", "exists": True, "size_mb": 8100, "purge": None, "phrase": None}],
+        "keep": [{"path": "/home/r/local-ig-models", "exists": True, "size_mb": 62464, "purge": "--purge-models", "phrase": "delete models"},
+                 {"path": "/home/r/Pictures/local-ig", "exists": True, "size_mb": 4300, "purge": "--purge-images", "phrase": "delete images"},
+                 {"path": "/home/r/local-ig-user", "exists": True, "size_mb": 210, "purge": "--purge-user", "phrase": "delete settings"}]}
+
+
+def status(**over):
+    s = copy.deepcopy(BASE)
+    for k, v in over.items():
+        if k == "gpu":
+            s["gpu"].update(v)
+        else:
+            s[k] = v
+    return s
+
+
+def scenarios():
+    off_gpu = {"vram_used_mb": 1766, "util": 1, "temp_c": 38, "invoke_vram_mb": 0}
+    return {
+        "running": {"status": status()},
+        "generating": {"status": status(queue={"pending": 2, "in_progress": 1, "waiting": 0, "item_id": 7,
+                                               "started_at": "2026-09-28 12:52:09"},
+                                        gpu={"util": 97, "temp_c": 66, "vram_used_mb": 11366, "invoke_vram_mb": 9318})},
+        "waiting": {"status": status(stop_waiting=True, operation="stop",
+                                     queue={"pending": 1, "in_progress": 1, "waiting": 0, "item_id": 7, "started_at": None},
+                                     gpu={"util": 97, "temp_c": 66})},
+        "off": {"status": status(state="off", uptime_s=None, queue=None, gpu=off_gpu)},
+        "busy": {"status": status(state="off", uptime_s=None, queue=None,
+                                  gpu={"vram_used_mb": 19046, "util": 94, "temp_c": 71, "invoke_vram_mb": 0, "busy": True})},
+        "starting": {"status": status(state="starting", operation="start", uptime_s=None, queue=None,
+                                      gpu={"vram_used_mb": 4403, "util": 9, "temp_c": 41, "invoke_vram_mb": 2662})},
+        "stopping": {"status": status(state="stopping", operation="stop", uptime_s=None, queue=None,
+                                      gpu={"vram_used_mb": 5324, "util": 1, "temp_c": 42})},
+        "failed": {"status": status(state="failed", uptime_s=None, queue=None, gpu=off_gpu,
+                                    failure={"exit_code": 1, "at": int(time.time()) - 600,
+                                             "last_error": "torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 3.50 GiB. GPU 0 has a total capacity of 23.52 GiB of which 1.21 GiB is free"})},
+        "driver-old": {"status": status(), "preview": dict(PREVIEW, latest="6.15.0",
+                       python={"old": "3.12.14", "new": "3.13"},
+                       driver={"installed": "575.64", "cuda": "cu130", "needs": 580, "ok": False,
+                               "text": "575.64 installed, but PyTorch cu130 needs >= 580. Update the NVIDIA driver first."},
+                       packages={"key": [{"name": "invokeai", "old": "6.14.2", "new": "6.15.0"},
+                                         {"name": "torch", "old": "2.7.1+cu128", "new": "2.9.1+cu130"}],
+                                 "other": [{"name": "x%d" % i, "old": "1", "new": "2"} for i in range(31)],
+                                 "unchanged_key": {}})},
+        "up-to-date": {"status": status(), "preview": {"update": False, "current": "6.14.2", "latest": "6.14.2"}},
+        "no-notes": {"status": status(), "preview": dict(PREVIEW, notes=None)},
+    }
+
+
+def load():
+    path = os.environ.get("FAKE_LIG_SCENARIO")
+    sc = json.loads(Path(path).read_text()) if path else scenarios()["running"]
+    return sc, path
+
+
+def job_run(sc, args):
+    RUN.mkdir(parents=True, exist_ok=True)
+    jid = f"{time.strftime('%Y%m%d-%H%M%S')}-{args[0]}-{os.getpid()}"
+    (RUN / f"{jid}.cmd").write_text(" ".join(args) + "\n")
+    events = RUN / f"{jid}.jsonl"
+    script = sc.get("jobs", {}).get(args[0], [{"event": "done", "exit": 0, "message": ""}])
+    pid = os.fork()
+    if pid == 0:        # the "unit": write the events slowly, detached from the app
+        os.setsid()
+        with open(events, "a") as f:
+            for ev in script:
+                time.sleep(float(ev.pop("delay", 0.3)) if isinstance(ev, dict) else 0.3)
+                f.write(json.dumps(ev) + "\n")
+                f.flush()
+                if ev.get("event") == "done":
+                    (RUN / f"{jid}.exit").write_text(f"{ev.get('exit', 0)}\n")
+        os._exit(0)
+    print(json.dumps({"id": jid, "events": str(events)}))
+
+
+def main(argv):
+    if argv[:1] == ["--write"]:
+        out = Path(argv[1])
+        out.mkdir(parents=True, exist_ok=True)
+        for name, sc in scenarios().items():
+            (out / f"{name}.json").write_text(json.dumps(sc, indent=1))
+        return 0
+    sc, path = load()
+    if path:
+        with open(path + ".calls", "a") as f:
+            f.write(" ".join(argv) + "\n")
+    cmd = argv[:3]
+    if argv[:2] == ["status", "--json"]:
+        print(json.dumps(sc.get("status", status())))
+    elif argv[:1] == ["update"] and "--quick" in argv:
+        p = sc.get("preview", PREVIEW)
+        print(json.dumps({k: p.get(k) for k in ("update", "current", "latest", "published", "url")}))
+    elif argv[:1] == ["update"]:
+        print(json.dumps(sc.get("preview", PREVIEW)))
+    elif argv[:2] == ["releases", "--json"]:
+        print(json.dumps(sc.get("releases", RELEASES)))
+    elif argv[:2] == ["verify", "--json"]:
+        print(json.dumps(sc.get("verify", VERIFY)))
+    elif argv[:1] == ["verify"]:
+        print("== local-ig verify (fake)\nunit:      static / active\nport:      8188")
+    elif cmd == ["models", "last", "--json"]:
+        print(json.dumps(sc.get("models_last", MODELS)))
+    elif argv[:3] == ["uninstall", "--plan", "--json"]:
+        print(json.dumps(sc.get("plan", PLAN)))
+    elif argv[:1] == ["logs"]:
+        now = time.time()
+        for age, src, lvl, msg in sc.get("logs", LOGS):
+            print(json.dumps({"t": now - age, "level": lvl, "source": src, "msg": msg}), flush=True)
+        if "--follow" in argv:
+            time.sleep(3600)
+    elif argv[:2] == ["job", "run"]:
+        job_run(sc, argv[2:])
+    elif argv[:2] == ["job", "list"]:
+        print(json.dumps(sc.get("job_list", [])))
+    elif argv[:1] in (["open"], ["stop"]):
+        pass
+    else:
+        print(f"fake local-ig: unhandled {argv}", file=sys.stderr)
+        return 64
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

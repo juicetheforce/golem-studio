@@ -1,0 +1,17 @@
+module LocalIg
+singleton Theme 1.0 Theme.qml
+Icon 1.0 Icon.qml
+NButton 1.0 NButton.qml
+RailItem 1.0 RailItem.qml
+ArcGauge 1.0 ArcGauge.qml
+Card 1.0 Card.qml
+FadeRule 1.0 FadeRule.qml
+StatusDot 1.0 StatusDot.qml
+Kicker 1.0 Kicker.qml
+Bar 1.0 Bar.qml
+ModalDialog 1.0 ModalDialog.qml
+StepRow 1.0 StepRow.qml
+CheckRow 1.0 CheckRow.qml
+Tag 1.0 Tag.qml
+TitleBar 1.0 TitleBar.qml
+Link 1.0 Link.qml

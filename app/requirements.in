@@ -1,0 +1,3 @@
+# The admin app's packages. Locked with hashes into lock/admin.txt by scripts/lock.sh --admin.
+# Essentials only: it has QtQuick, Shapes, Controls, QtDBus (tray) and the Wayland plugin.
+pyside6-essentials==6.11.2
