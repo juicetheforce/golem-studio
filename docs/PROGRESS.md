@@ -39,7 +39,10 @@ Last updated 2026-09-28. The full design is in [PLAN.md](../PLAN.md); how to use
 A PySide6 desktop app with a tray icon, for managing local-ig without a terminal. It runs the
 `local-ig` commands and never duplicates their logic.
 
-- **Start with the detailed plan**, reviewed by the owner. Don't build before approval.
+- **Plan approved 2026-09-28: [ADMIN-PLAN.md](ADMIN-PLAN.md)** (decisions in its §11), with the
+  design in [design/admin/](../design/admin/MOCKUPS.md) (artboards 1a–1l, derived states s1–s19).
+  Building in the order of its §10. The title bar (§3) waits for the owner's OK on what carries over
+  from Deckhand and Fleuron (Electron).
 - It needs `--json` and non-interactive modes added to the CLI first, with tests. That includes
   the update preview with its driver check, `uninstall --plan`, and typed purge confirmations
   passed from the app's dialog.

@@ -1,7 +1,7 @@
 # local-ig — Plan
 
 Status: **v0.2.0 (InvokeAI) released and proven on the rig and from the laptop (2026-09-28).
-Next: the admin app (§16), detailed plan first.** Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
+Now building: the admin app (§16), to the approved plan in [docs/ADMIN-PLAN.md](docs/ADMIN-PLAN.md).** Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; every version below was checked against upstream that day.
 
 ## 1. Goal
@@ -356,6 +356,11 @@ when the phase starts.
 - The rig's NVIDIA driver is **595.99**. Nobara lags upstream, so updates check the driver
   before offering a new CUDA build.
 - The **admin app** is the next phase, after v0.2.0 passes on the rig (§16).
+- **Admin app plan approved** (docs/ADMIN-PLAN.md §11): the app is the one interface; the toggle
+  launcher and `local-ig toggle` are removed and the Stream Deck launches the app; the tray exists
+  only while the app is open; stopping while generating offers to wait for the queue or cancel the
+  whole queue; update checks at app start for the badge only; Google Sans Flex/Code fonts; the
+  design's custom title bar, following Deckhand and Fleuron.
 
 ## 14. Roadmap
 
@@ -400,6 +405,10 @@ These facts, checked in InvokeAI 6.14.2's docs and source, shaped the design in 
   - SDXL prompts use the penultimate CLIP layer (CLIP skip 2).
 
 ## 16. Admin app (next phase; outline only)
+
+> **Superseded by the approved plan, [docs/ADMIN-PLAN.md](docs/ADMIN-PLAN.md) (2026-09-28).** Design:
+> [design/admin/MOCKUPS.md](design/admin/MOCKUPS.md). The outline below is the original request; where
+> they differ, ADMIN-PLAN.md wins (for example, the tray menu no longer toggles and `toggle` is removed).
 
 Requested 2026-09-28. **Don't build this until v0.2.0 has passed on the rig.** The detailed plan
 is written then, reviewed, and only then built.

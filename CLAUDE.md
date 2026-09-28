@@ -1,7 +1,7 @@
 # CLAUDE.md — local-ig
 
-InvokeAI on the owner's gaming rig as an on/off systemd **user** service. It replaced ComfyUI in
-v0.2.0. Development happens on the laptop, and the rig installs only from a GitHub release
+InvokeAI on the owner's gaming rig as an on/off systemd **user** service, run from a desktop app
+(Local IG). InvokeAI replaced ComfyUI in v0.2.0. Development happens on the laptop, and the rig installs only from a GitHub release
 download: one self-extracting installer script. PLAN.md is the design; read it before changing
 anything.
 
@@ -67,12 +67,18 @@ Single source of truth: `versions.env`. Don't pick versions from memory. Check u
 
 - Bash with `set -euo pipefail`. Everything must pass shellcheck. Shared code goes in `lib/common.sh`.
 - Install and update are idempotent. Config files are written only if absent.
-- `local-ig status` prints exactly `on`/`off` and exits 0/1. Don't change that contract; Stream
-  Deck buttons depend on it.
+- **The app is the one interface** (docs/ADMIN-PLAN.md): starting, stopping, updating, verifying,
+  syncing models, uninstalling. The `local-ig` commands are the engine it drives, documented
+  briefly as an internal and troubleshooting reference. The Stream Deck launches the app like any
+  desktop app; nothing local-ig-specific goes into Deckhand. There is no toggle command or toggle
+  launcher.
+- Plain `local-ig status` still prints exactly `on`/`off` and exits 0/1.
 - Test with bats plus stubs (`tests/stubs/`) for nvidia-smi, systemctl, notify-send and curl,
   plus `tests/fake-invoke-api.py` for Invoke's model API, against a temporary `$HOME`.
-- The admin app (PLAN.md §16) is a later phase. It must only call `local-ig` commands; any logic
-  it needs goes into the CLI first.
+- The admin app (docs/ADMIN-PLAN.md) must only call `local-ig` commands; any logic it needs goes
+  into the CLI first. It never stops the service as a side effect of quitting or crashing, and
+  every stop it causes is graceful (`local-ig stop`, queue-aware). It's single-instance, and the
+  tray exists only while it's open.
 - Anything that can only be verified on the rig goes into `local-ig verify`, so the owner can
   run it and paste the output back.
 - Releases: cut them only with `scripts/release.sh`. Tags are `vMAJOR.MINOR.PATCH`.
