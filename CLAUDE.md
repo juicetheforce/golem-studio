@@ -1,9 +1,9 @@
 # CLAUDE.md — local-ig
 
-ComfyUI on the owner's gaming rig as an on/off systemd **user** service. Development happens on
-the laptop, and the rig installs only from a GitHub release download: one self-extracting
-installer script. PLAN.md is the design;
-read it before changing anything.
+InvokeAI on the owner's gaming rig as an on/off systemd **user** service. It replaced ComfyUI in
+v0.2.0. Development happens on the laptop, and the rig installs only from a GitHub release
+download: one self-extracting installer script. PLAN.md is the design; read it before changing
+anything.
 
 ## Hard rules
 
@@ -16,27 +16,34 @@ read it before changing anything.
   `~/.local/share/applications`, `~/.local/bin`.
 - **Never add, change or propose firewall rules on any of the owner's machines** unless the
   owner explicitly asks. The owner runs many servers on the home network, and restricting ports
-  risks breaking access between machines. ComfyUI listens on `0.0.0.0` from the start.
+  risks breaking access between machines. InvokeAI listens on `0.0.0.0` from the start.
 - **README.md and SETUP.md are written for the owner rebuilding after a reformat.** Update them
   together, in the same commit, whenever behaviour, paths, versions or steps change.
-- **No containers, no distrobox, no SwarmUI.** Plain ComfyUI in a uv-managed venv.
-- **Upgrades are in place.** A newer installer stops ComfyUI if it's running, upgrades, and
-  starts it again. It never needs an uninstall, including for future UI versions, and it never
-  downgrades a ComfyUI that `local-ig update` installed.
-- **Never delete models, generated images or ComfyUI settings/workflows** (`~/local-ig-user`)
-  in install, update or uninstall. They go only on an explicit `--purge-*` flag with a typed
-  confirmation.
+- **No containers, no distrobox, no SwarmUI, no ComfyUI node graphs, no Invoke launcher app.**
+  Plain InvokeAI in a uv-managed venv; the systemd service is the launcher.
+- **Upgrades are in place.** A newer installer stops the service if it's running, upgrades, and
+  starts it again. It never needs an uninstall, including for the future admin app, and it never
+  downgrades an InvokeAI that `local-ig update` installed.
+- **Never delete models, generated images or user data** (`~/local-ig-user`: Invoke's settings and
+  database, plus `comfyui-legacy/`) in install, update or uninstall. They go only on an explicit
+  `--purge-*` flag with a typed confirmation.
+- **Invoke's own models folder is `~/local-ig-models/invoke/`, never `~/local-ig-models`
+  itself.** Invoke deletes model files that are inside its models folder when a model is deleted
+  in its UI. The owner's files are registered in place (`inplace=true`) and must stay outside
+  that folder, so Invoke can only unregister them.
 
 ## Rig constraints
 
 Nobara 44, RTX 4090 24 GB, NVIDIA driver 595.99. Nobara lags upstream drivers on purpose, so
 never assume a new CUDA build is supported: check its minimum driver. It's a gaming machine and
-is shut down nightly. It has no dev tools, no git clones and no GitHub token. Scripts may rely only on bash, coreutils, curl,
-tar, gzip, systemd, notify-send, xdg-open and nvidia-smi.
+is shut down nightly. It has no dev tools, no git clones and no GitHub token. Scripts may rely
+only on bash, coreutils, curl, tar, gzip, systemd, notify-send, xdg-open and nvidia-smi. Anything
+needing JSON or HTTP beyond curl runs with the current release's own Python (e.g.
+`lib/models_sync.py`), never the system Python.
 - **Nothing on the rig may fetch from this private repo**; everything it needs from the repo is
   inside the installer.
-- Public downloads are fine: ComfyUI and uv from their GitHub releases, Python via uv, and wheels
-  from PyPI and download.pytorch.org.
+- Public downloads are fine: uv from its GitHub release, Python via uv, Invoke's lock files from
+  raw.githubusercontent.com, and wheels from PyPI and download.pytorch.org.
 - Verify checksums wherever the source publishes them.
 - The installer stays small: this repo's files only.
 
@@ -50,9 +57,11 @@ afterwards.
 ## Versions
 
 Single source of truth: `versions.env`. Don't pick versions from memory. Check upstream first:
-- ComfyUI releases: `gh release list -R Comfy-Org/ComfyUI`
-- PyTorch build: the ComfyUI README's Linux NVIDIA section, currently cu130
-- Regenerate `lock/` with `scripts/lock.sh` after any pin change
+- InvokeAI releases: `gh release list -R invoke-ai/InvokeAI`
+- Python: the release's `pins.json`.
+- PyTorch build: Invoke's Linux install docs and its launcher, currently the `cuda` extra
+  (torch 2.7.1+cu128) of Invoke's own `uv.lock`. Never resolve Invoke's packages fresh.
+- Regenerate `lock/` with `scripts/lock.sh` after any pin change.
 
 ## Conventions
 
@@ -61,7 +70,9 @@ Single source of truth: `versions.env`. Don't pick versions from memory. Check u
 - `local-ig status` prints exactly `on`/`off` and exits 0/1. Don't change that contract; Stream
   Deck buttons depend on it.
 - Test with bats plus stubs (`tests/stubs/`) for nvidia-smi, systemctl, notify-send and curl,
-  against a temporary `$HOME`.
+  plus `tests/fake-invoke-api.py` for Invoke's model API, against a temporary `$HOME`.
+- The admin app (PLAN.md §16) is a later phase. It must only call `local-ig` commands; any logic
+  it needs goes into the CLI first.
 - Anything that can only be verified on the rig goes into `local-ig verify`, so the owner can
   run it and paste the output back.
 - Releases: cut them only with `scripts/release.sh`. Tags are `vMAJOR.MINOR.PATCH`.

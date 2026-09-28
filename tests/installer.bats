@@ -7,7 +7,7 @@ setup() {
   common_setup
   export LOCAL_IG_MIN_FREE_GB=0
   export TMPDIR=$BATS_TEST_TMPDIR/tmp; mkdir -p "$TMPDIR"
-  make_release "$BATS_TEST_TMPDIR/tree" v1.0.0 0.9.0
+  make_release "$BATS_TEST_TMPDIR/tree" 1.0.0 0.9.0
   INST=$BATS_TEST_TMPDIR/out/local-ig-install-0.9.0.sh
   "$REPO/scripts/build-installer.sh" "$BATS_TEST_TMPDIR/tree" "$INST" >/dev/null
   H=$HOME/local-ig
@@ -20,7 +20,7 @@ tmp_empty() { [ -z "$(ls -A "$TMPDIR")" ]; }
   echo "$output"
   [ "$status" -eq 0 ]
   [[ $output == *"contents verified"* ]]
-  [[ $(readlink "$H/current") == releases/v1.0.0-* ]]
+  [[ $(readlink "$H/current") == releases/invokeai-1.0.0-* ]]
   [ "$(cat "$H/VERSION")" = 0.9.0 ]
   [ -x "$H/uninstall.sh" ]
   tmp_empty
@@ -41,11 +41,11 @@ tmp_empty() { [ -z "$(ls -A "$TMPDIR")" ]; }
 @test "a newer installer updates an existing install" {
   bash "$INST"
   local old; old=$(readlink "$H/current")
-  make_release "$BATS_TEST_TMPDIR/tree2" v2.0.0 0.9.1
+  make_release "$BATS_TEST_TMPDIR/tree2" 2.0.0 0.9.1
   "$REPO/scripts/build-installer.sh" "$BATS_TEST_TMPDIR/tree2" "$BATS_TEST_TMPDIR/out/new.sh" >/dev/null
   run bash "$BATS_TEST_TMPDIR/out/new.sh"
   [ "$status" -eq 0 ]
-  [[ $(readlink "$H/current") == releases/v2.0.0-* ]]
+  [[ $(readlink "$H/current") == releases/invokeai-2.0.0-* ]]
   [ "$(readlink "$H/previous")" = "$old" ]
   tmp_empty
 }
@@ -78,7 +78,7 @@ tmp_empty() { [ -z "$(ls -A "$TMPDIR")" ]; }
 }
 
 @test "temp dir is cleaned up even when install.sh fails" {
-  echo 570.10 > "$STUB_DIR/driver"
+  echo 565.77 > "$STUB_DIR/driver"
   run bash "$INST"
   [ "$status" -eq 1 ]
   [[ $output == *"too old"* ]]

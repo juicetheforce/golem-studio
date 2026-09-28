@@ -6,7 +6,7 @@ load helper
 setup() {
   common_setup
   export LOCAL_IG_MIN_FREE_GB=0
-  REL1=$BATS_TEST_TMPDIR/rel1; make_release "$REL1" v1.0.0
+  REL1=$BATS_TEST_TMPDIR/rel1; make_release "$REL1" 1.0.0
   H=$HOME/local-ig
 }
 
@@ -15,54 +15,64 @@ setup() {
   echo "$output"
   [ "$status" -eq 0 ]
   [ -f "$H/.local-ig-install" ]
-  [[ $(readlink "$H/current") == releases/v1.0.0-* ]]
+  [[ $(readlink "$H/current") == releases/invokeai-1.0.0-* ]]
   [ -f "$H/current/.complete" ]
-  [ -f "$H/current/ComfyUI/main.py" ]
+  grep -q '^ENGINE=invokeai' "$H/current/.release"
+  grep -q '^VERSION=1.0.0' "$H/current/.release"
+  grep -q '^SOURCE=installer' "$H/current/.release"
   [ -x "$H/bin/uv" ]
+  [ -f "$H/lib/models_sync.py" ]
+  [ -x "$H/lib/invoke-lock.sh" ]
   [ -f "$H/config/local-ig.conf" ]
-  grep -q "base_path: $HOME/local-ig-models" "$H/config/extra_model_paths.yaml"
+  grep -q '^PORT=8188' "$H/config/local-ig.conf"
+  grep -q '^schema_version:' "$HOME/local-ig-user/invokeai/invokeai.yaml"
+  grep -q '^hashing_algorithm: blake3_multi' "$HOME/local-ig-user/invokeai/invokeai.yaml"
   [ -d "$HOME/local-ig-models/checkpoints" ]
-  [ -d "$HOME/local-ig-user" ]
+  [ -d "$HOME/local-ig-models/loras" ]
+  [ -d "$HOME/local-ig-models/invoke" ]
   [ -d "$HOME/Pictures/local-ig" ]
   [ "$(readlink "$HOME/.local/bin/local-ig")" = "$H/bin/local-ig" ]
   grep -q "^Exec=$H/bin/local-ig toggle --open$" "$HOME/.local/share/applications/local-ig.desktop"
 }
 
-@test "downloads the pinned ComfyUI and uv; Python comes via uv" {
+@test "downloads uv (checksum) and installs InvokeAI from the lock with the cu128 backend" {
   "$REL1/install.sh"
-  called "curl .*https://github.com/Comfy-Org/ComfyUI/archive/refs/tags/v1.0.0.tar.gz"
   called "curl .*https://github.com/astral-sh/uv/releases/download/9.9.9/uv-x86_64-unknown-linux-gnu.tar.gz"
-  called "uv python install --no-bin 3.13.15"
-  called "uv pip sync --require-hashes --torch-backend cu130 .*requirements-v1.0.0.txt"
-  grep -q "^SOURCE=installer" "$H/current/.release"
+  called "uv python install --no-bin 3.12.14"
+  called "uv pip sync --require-hashes --torch-backend cu128 .*lock/invokeai-1.0.0.txt"
+  ! called "juicetheforce"
 }
 
-@test "unit: absolute paths filled in, listens on the LAN, never enableable" {
+@test "unit: runs invokeai-web with the right root, paths and port; never enableable" {
   "$REL1/install.sh"
   local unit=$HOME/.config/systemd/user/local-ig.service
   ! grep -q '@' "$unit"
   ! grep -q '^\[Install\]' "$unit"
-  grep -q -- "--listen 0.0.0.0" "$unit"
-  grep -q "TORCHINDUCTOR_CACHE_DIR=$HOME/local-ig/cache/torchinductor" "$unit"
-  grep -q -- "--user-directory $HOME/local-ig-user" "$unit"
-  grep -q -- "--output-directory $HOME/Pictures/local-ig" "$unit"
+  grep -qF "ExecStart=/usr/bin/env INVOKEAI_PORT=\${PORT} $H/current/.venv/bin/invokeai-web --root $HOME/local-ig-user/invokeai" "$unit"
+  grep -q "INVOKEAI_HOST=0.0.0.0" "$unit"
+  grep -q "INVOKEAI_OUTPUTS_DIR=$HOME/Pictures/local-ig" "$unit"
+  grep -q "INVOKEAI_MODELS_DIR=$HOME/local-ig-models/invoke" "$unit"
+  grep -q "TORCHINDUCTOR_CACHE_DIR=$H/cache/torchinductor" "$unit"
   grep -q "^KillMode=control-group" "$unit"
   ! called "systemctl --user enable"
   ! called "sudo"
 }
 
-@test "smoke test uses throwaway dirs and an in-memory database" {
+@test "smoke test uses a throwaway root, outputs, models and an in-memory database" {
   "$REL1/install.sh"
-  called "systemd-run --user .*--unit=local-ig-smoke.service"
-  grep "systemd-run" "$STUB_DIR/calls.log" | grep -q -- "--database-url sqlite:///:memory:"
-  ! grep "systemd-run" "$STUB_DIR/calls.log" | grep -q -- "local-ig-user"
-  ! grep "systemd-run" "$STUB_DIR/calls.log" | grep -q -- "Pictures"
+  local run; run=$(grep "systemd-run" "$STUB_DIR/calls.log")
+  [[ $run == *"--unit=local-ig-smoke.service"* ]]
+  [[ $run == *"INVOKEAI_USE_MEMORY_DB=true"* ]]
+  [[ $run == *"INVOKEAI_HOST=127.0.0.1 INVOKEAI_PORT=18188"* ]]
+  [[ $run != *"local-ig-user"* ]]
+  [[ $run != *"Pictures"* ]]
+  [[ $run != *"local-ig-models"* ]]
 }
 
 @test "re-run is idempotent: nothing rebuilt, config edits kept" {
   "$REL1/install.sh"
   echo "PORT=9999" >> "$H/config/local-ig.conf"
-  echo "# mine" >> "$H/config/extra_model_paths.yaml"
+  echo "# mine" >> "$HOME/local-ig-user/invokeai/invokeai.yaml"
   : > "$STUB_DIR/calls.log"
   run "$REL1/install.sh"
   [ "$status" -eq 0 ]
@@ -70,7 +80,7 @@ setup() {
   ! called "uv venv"
   ! called "systemd-run"
   grep -q "PORT=9999" "$H/config/local-ig.conf"
-  grep -q "# mine" "$H/config/extra_model_paths.yaml"
+  grep -q "# mine" "$HOME/local-ig-user/invokeai/invokeai.yaml"
 }
 
 @test "interrupted build is redone on re-run" {
@@ -82,45 +92,48 @@ setup() {
   [ -f "$H/current/.complete" ]
 }
 
-@test "update: new release built next to the old one; previous kept; db backed up" {
+@test "newer installer: new release built beside the old one; previous kept; database backed up" {
   "$REL1/install.sh"
   local old; old=$(readlink "$H/current")
-  mkdir -p "$HOME/local-ig-user"; echo db-v1 > "$HOME/local-ig-user/comfyui.db"
-  make_release "$BATS_TEST_TMPDIR/rel2" v2.0.0
+  mkdir -p "$HOME/local-ig-user/invokeai/databases"; echo db-v1 > "$HOME/local-ig-user/invokeai/databases/invokeai.db"
+  make_release "$BATS_TEST_TMPDIR/rel2" 2.0.0
   run "$BATS_TEST_TMPDIR/rel2/install.sh"
   [ "$status" -eq 0 ]
-  [[ $(readlink "$H/current") == releases/v2.0.0-* ]]
+  [[ $(readlink "$H/current") == releases/invokeai-2.0.0-* ]]
   [ "$(readlink "$H/previous")" = "$old" ]
-  [ "$(cat "$H/backups/comfyui.db.$(basename "$old")")" = db-v1 ]
+  [ "$(cat "$H/backups/invokeai.db.$(basename "$old")")" = db-v1 ]
 }
 
-@test "update while running: stops, switches, starts again" {
+@test "newer installer while running: stops first, switches, starts again" {
   "$REL1/install.sh"
   unit_on
-  make_release "$BATS_TEST_TMPDIR/rel2" v2.0.0
+  make_release "$BATS_TEST_TMPDIR/rel2" 2.0.0
+  : > "$STUB_DIR/calls.log"
   echo 1 > "$STUB_DIR/up_after"
   run "$BATS_TEST_TMPDIR/rel2/install.sh"
   [ "$status" -eq 0 ]
-  called "systemctl --user stop local-ig.service"
+  [[ $output == *"Stopping the running service for the upgrade"* ]]
+  [ "$(grep -n 'systemctl --user stop local-ig.service' "$STUB_DIR/calls.log" | head -1 | cut -d: -f1)" -lt \
+    "$(grep -n 'uv venv' "$STUB_DIR/calls.log" | head -1 | cut -d: -f1)" ]
   is_on
 }
 
-@test "update: failed smoke test leaves the current release untouched" {
+@test "a failed smoke test leaves the current release untouched" {
   "$REL1/install.sh"
   local old; old=$(readlink "$H/current")
-  make_release "$BATS_TEST_TMPDIR/rel2" v2.0.0
+  make_release "$BATS_TEST_TMPDIR/rel2" 2.0.0
   touch "$STUB_DIR/torch_fails"
   run "$BATS_TEST_TMPDIR/rel2/install.sh"
   [ "$status" -eq 1 ]
   [[ $output == *"nothing was switched"* ]]
   [ "$(readlink "$H/current")" = "$old" ]
-  ! ls -d "$H"/releases/v2.0.0-* 2>/dev/null
+  ! ls -d "$H"/releases/invokeai-2.0.0-* 2>/dev/null
 }
 
-@test "update: ComfyUI not answering in the smoke test leaves current untouched" {
+@test "InvokeAI not answering in the smoke test leaves current untouched" {
   "$REL1/install.sh"
   local old; old=$(readlink "$H/current")
-  make_release "$BATS_TEST_TMPDIR/rel2" v2.0.0
+  make_release "$BATS_TEST_TMPDIR/rel2" 2.0.0
   echo "START_TIMEOUT=2" >> "$H/config/local-ig.conf"
   touch "$STUB_DIR/smoke_fails"
   run "$BATS_TEST_TMPDIR/rel2/install.sh"
@@ -130,41 +143,121 @@ setup() {
 
 @test "a third release prunes the oldest" {
   "$REL1/install.sh"
-  make_release "$BATS_TEST_TMPDIR/rel2" v2.0.0; "$BATS_TEST_TMPDIR/rel2/install.sh"
-  make_release "$BATS_TEST_TMPDIR/rel3" v3.0.0; "$BATS_TEST_TMPDIR/rel3/install.sh"
+  make_release "$BATS_TEST_TMPDIR/rel2" 2.0.0; "$BATS_TEST_TMPDIR/rel2/install.sh"
+  make_release "$BATS_TEST_TMPDIR/rel3" 3.0.0; "$BATS_TEST_TMPDIR/rel3/install.sh"
   [ "$(ls "$H/releases" | wc -l)" -eq 2 ]
-  ! ls -d "$H"/releases/v1.0.0-* 2>/dev/null
+  ! ls -d "$H"/releases/invokeai-1.0.0-* 2>/dev/null
 }
 
-@test "local-ig rollback after an update switches back" {
+@test "local-ig rollback after an upgrade switches back and restores the database" {
   "$REL1/install.sh"
   local old; old=$(readlink "$H/current")
-  make_release "$BATS_TEST_TMPDIR/rel2" v2.0.0; "$BATS_TEST_TMPDIR/rel2/install.sh"
+  mkdir -p "$HOME/local-ig-user/invokeai/databases"; echo db-v1 > "$HOME/local-ig-user/invokeai/databases/invokeai.db"
+  make_release "$BATS_TEST_TMPDIR/rel2" 2.0.0; "$BATS_TEST_TMPDIR/rel2/install.sh"
+  echo db-v2-migrated > "$HOME/local-ig-user/invokeai/databases/invokeai.db"
   run "$H/bin/local-ig" rollback
   [ "$status" -eq 0 ]
   [ "$(readlink "$H/current")" = "$old" ]
+  [ "$(cat "$HOME/local-ig-user/invokeai/databases/invokeai.db")" = db-v1 ]
 }
 
-@test "install refuses an old NVIDIA driver" {
-  echo 570.10 > "$STUB_DIR/driver"
+@test "an installer never downgrades an InvokeAI that local-ig update installed" {
+  make_release "$BATS_TEST_TMPDIR/rel2" 2.0.0
+  "$BATS_TEST_TMPDIR/rel2/install.sh"
+  sed -i 's/^SOURCE=.*/SOURCE=update/' "$H/current/.release"
+  local cur; cur=$(readlink "$H/current")
+  run "$REL1/install.sh"
+  [ "$status" -eq 0 ]
+  [[ $output == *"Keeping InvokeAI 2.0.0"* ]]
+  [ "$(readlink "$H/current")" = "$cur" ]
+}
+
+@test "install refuses an NVIDIA driver older than 570" {
+  echo 565.77 > "$STUB_DIR/driver"
   run "$REL1/install.sh"
   [ "$status" -eq 1 ]
   [[ $output == *"too old"* ]]
   [ ! -e "$H" ]
 }
 
-@test "install refuses a download with the wrong checksum" {
-  echo tampered >> "$STUB_DIR/downloads/v1.0.0.tar.gz"
+@test "install accepts the rig's driver 595.99" {
+  echo 595.99 > "$STUB_DIR/driver"
+  run "$REL1/install.sh"
+  [ "$status" -eq 0 ]
+  [[ $output == *"NVIDIA driver 595.99 ok"* ]]
+}
+
+@test "install refuses a uv download with the wrong checksum" {
+  echo tampered >> "$STUB_DIR/downloads/uv-x86_64-unknown-linux-gnu.tar.gz"
   run "$REL1/install.sh"
   [ "$status" -eq 1 ]
   [[ $output == *"checksum mismatch"* ]]
   [ ! -e "$H/current" ]
 }
 
-@test "uninstall keeps models, images and workflows by default" {
+# --- migration from 0.1.x (ComfyUI) ------------------------------------------------------------
+
+@test "migration: ComfyUI engine removed, InvokeAI current, no rollback to ComfyUI" {
+  comfy_install
+  run "$REL1/install.sh"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ $output == *"Upgrading local-ig 0.1.2 → 0.0.1"* ]]
+  [[ $output == *"Migrating from ComfyUI"* ]]
+  [[ $(readlink "$H/current") == releases/invokeai-1.0.0-* ]]
+  [ ! -e "$H/previous" ] && [ ! -L "$H/previous" ]
+  ! ls -d "$H"/releases/v0.* 2>/dev/null
+  [ ! -e "$H/config/extra_model_paths.yaml" ]
+  [ ! -e "$H/input" ] && [ ! -e "$H/temp" ]
+  ! ls "$H"/backups/comfyui.db.* 2>/dev/null
+  called "uv python uninstall 3.13"
+}
+
+@test "migration: ComfyUI's settings, workflows and database move to comfyui-legacy/" {
+  comfy_install
+  "$REL1/install.sh"
+  [ -f "$HOME/local-ig-user/comfyui-legacy/comfyui.db" ]
+  [ -f "$HOME/local-ig-user/comfyui-legacy/default/workflows/wallpaper.json" ]
+  [ ! -e "$HOME/local-ig-user/comfyui.db" ]
+  [ -f "$HOME/local-ig-user/invokeai/invokeai.yaml" ]
+}
+
+@test "migration: models, images and config are kept" {
+  comfy_install
+  "$REL1/install.sh"
+  [ "$(cat "$HOME/local-ig-models/checkpoints/noob.safetensors")" = model ]
+  [ "$(cat "$HOME/Pictures/local-ig/ComfyUI_00001_.png")" = png ]
+  grep -q '^PORT=8188' "$H/config/local-ig.conf"
+  grep -q '^GPU_MAX_VRAM_MB=8192' "$H/config/local-ig.conf"
+}
+
+@test "migration: a running ComfyUI is stopped first and InvokeAI started afterwards" {
+  comfy_install
+  unit_on
+  echo 1 > "$STUB_DIR/up_after"
+  run "$REL1/install.sh"
+  [ "$status" -eq 0 ]
+  [[ $output == *"Stopping the running service for the upgrade"* ]]
+  [[ $output == *"Starting InvokeAI again"* ]]
+  is_on
+}
+
+@test "migration: re-running the installer afterwards changes nothing and keeps the legacy data" {
+  comfy_install
+  "$REL1/install.sh"
+  run "$REL1/install.sh"
+  [ "$status" -eq 0 ]
+  [[ $output == *"already the current release"* ]]
+  [[ $output != *"Migrating"* ]]
+  [ -f "$HOME/local-ig-user/comfyui-legacy/comfyui.db" ]
+}
+
+# --- uninstall -------------------------------------------------------------------------------
+
+@test "uninstall keeps models, images and Invoke's settings and database by default" {
   "$REL1/install.sh"
   touch "$HOME/local-ig-models/checkpoints/model.safetensors" "$HOME/Pictures/local-ig/img.png"
-  mkdir -p "$HOME/local-ig-user/default/workflows"; touch "$HOME/local-ig-user/default/workflows/w.json"
+  mkdir -p "$HOME/local-ig-user/invokeai/databases"; echo db > "$HOME/local-ig-user/invokeai/databases/invokeai.db"
   run "$H/uninstall.sh"
   [ "$status" -eq 0 ]
   [ ! -e "$H" ]
@@ -173,7 +266,8 @@ setup() {
   [ ! -e "$HOME/.local/bin/local-ig" ]
   [ -f "$HOME/local-ig-models/checkpoints/model.safetensors" ]
   [ -f "$HOME/Pictures/local-ig/img.png" ]
-  [ -f "$HOME/local-ig-user/default/workflows/w.json" ]
+  [ -f "$HOME/local-ig-user/invokeai/databases/invokeai.db" ]
+  [ -f "$HOME/local-ig-user/invokeai/invokeai.yaml" ]
 }
 
 @test "uninstall stops a running service first" {
@@ -207,46 +301,22 @@ setup() {
   [ -d "$HOME/local-ig-user" ]
 }
 
+@test "uninstall --purge-user explains what goes (incl. ComfyUI leftovers) and removes it" {
+  comfy_install
+  "$REL1/install.sh"
+  run "$REPO/tests/with-tty" "delete settings" "$H/uninstall.sh" --purge-user
+  [ "$status" -eq 0 ]
+  [[ $output == *"InvokeAI's settings and database"*"old ComfyUI data"* ]]
+  [ ! -e "$HOME/local-ig-user" ]
+  [ -f "$HOME/Pictures/local-ig/ComfyUI_00001_.png" ]
+  [ -f "$HOME/local-ig-models/checkpoints/noob.safetensors" ]
+}
+
 @test "uninstall leaves a folder without the install marker alone" {
   mkdir -p "$H"; touch "$H/precious"
   run "$REL1/uninstall.sh"
   [ "$status" -eq 0 ]
   [ -f "$H/precious" ]
-}
-
-@test "upgrade in place: stops a running ComfyUI first, keeps config and data, starts it again" {
-  "$REL1/install.sh"
-  echo 'PORT=8190' >> "$H/config/local-ig.conf"
-  mkdir -p "$HOME/local-ig-user/default/workflows"; echo w > "$HOME/local-ig-user/default/workflows/w.json"
-  touch "$HOME/local-ig-models/loras/l.safetensors" "$HOME/Pictures/local-ig/i.png"
-  touch "$STUB_DIR/active.local-ig.service" "$STUB_DIR/http_up.8190"
-  make_release "$BATS_TEST_TMPDIR/rel2" v1.0.0 0.0.2
-  : > "$STUB_DIR/calls.log"
-  echo 1 > "$STUB_DIR/up_after"
-  run "$BATS_TEST_TMPDIR/rel2/install.sh"
-  [ "$status" -eq 0 ]
-  [[ $output == *"Stopping ComfyUI for the upgrade"* ]]
-  [[ $output == *"Upgrading local-ig 0.0.1 → 0.0.2"* ]]
-  # stop happens before anything is rebuilt or rewritten
-  [ "$(grep -n 'systemctl --user stop local-ig.service' "$STUB_DIR/calls.log" | head -1 | cut -d: -f1)" -lt \
-    "$(grep -n 'systemctl --user daemon-reload' "$STUB_DIR/calls.log" | head -1 | cut -d: -f1)" ]
-  [ "$(cat "$H/VERSION")" = 0.0.2 ]
-  grep -q 'PORT=8190' "$H/config/local-ig.conf"
-  [ -f "$HOME/local-ig-user/default/workflows/w.json" ]
-  [ -f "$HOME/local-ig-models/loras/l.safetensors" ]
-  [ -f "$HOME/Pictures/local-ig/i.png" ]
-  is_on
-}
-
-@test "an installer never downgrades a ComfyUI that local-ig update installed" {
-  make_release "$BATS_TEST_TMPDIR/rel2" v2.0.0
-  "$BATS_TEST_TMPDIR/rel2/install.sh"
-  echo "SOURCE=update" >> "$H/current/.release"
-  local cur; cur=$(readlink "$H/current")
-  run "$REL1/install.sh"
-  [ "$status" -eq 0 ]
-  [[ $output == *"Keeping ComfyUI v2.0.0"* ]]
-  [ "$(readlink "$H/current")" = "$cur" ]
 }
 
 @test "local-ig uninstall runs the installed uninstaller" {

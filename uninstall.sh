@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Remove local-ig. By default keeps models, generated images, and ComfyUI settings/saved workflows.
-#   --purge-models   also delete ~/local-ig-models
+# Remove local-ig. By default keeps models, generated images, and InvokeAI's settings and database.
+#   --purge-models   also delete ~/local-ig-models (your model files and Invoke's downloads)
 #   --purge-images   also delete ~/Pictures/local-ig
-#   --purge-user     also delete ~/local-ig-user (settings, saved workflows)
+#   --purge-user     also delete ~/local-ig-user (InvokeAI's settings, database with the gallery,
+#                    boards and model list, workflows, and the old ComfyUI data in comfyui-legacy/)
 # Each purge asks you to type a confirmation.
 set -euo pipefail
 
@@ -22,13 +23,15 @@ for arg in "$@"; do
 done
 (( EUID != 0 )) || die "run uninstall.sh as your normal user, not as root or with sudo"
 
-# confirm_purge <dir> <phrase> — returns 0 only if the user types the phrase.
+# confirm_purge <dir> <phrase> [what it contains] — returns 0 only if the user types the phrase.
 confirm_purge() {
-  local dir=$1 phrase=$2 size answer
+  local dir=$1 phrase=$2 what=${3:-} size answer
   [[ -d $dir ]] || { log "$dir does not exist; nothing to purge"; return 1; }
   [[ -t 0 ]] || die "refusing to purge $dir without a terminal to confirm on"
   size=$(du -sh "$dir" 2>/dev/null | cut -f1)
-  printf 'This permanently deletes %s (%s).\nType "%s" to confirm: ' "$dir" "$size" "$phrase"
+  printf 'This permanently deletes %s (%s).\n' "$dir" "$size"
+  [[ -n $what ]] && printf '%s\n' "$what"
+  printf 'Type "%s" to confirm: ' "$phrase"
   read -r answer
   [[ $answer == "$phrase" ]] || { log "not confirmed; keeping $dir"; return 1; }
 }
@@ -36,7 +39,9 @@ confirm_purge() {
 # Ask for all confirmations first, so nothing is removed if you change your mind halfway.
 (( purge_models )) && { confirm_purge "$LIG_MODELS" "delete models" || purge_models=0; }
 (( purge_images )) && { confirm_purge "$LIG_OUTPUT" "delete images" || purge_images=0; }
-(( purge_user ))   && { confirm_purge "$LIG_USER" "delete workflows" || purge_user=0; }
+(( purge_user ))   && { confirm_purge "$LIG_USER" "delete settings" \
+  "That is InvokeAI's settings and database (gallery, boards, model list), your workflows, and the old ComfyUI data. Image files in ~/Pictures/local-ig stay unless you purge those too." \
+  || purge_user=0; }
 
 log "Stopping local-ig"
 if systemctl --user is-active --quiet "$LIG_UNIT" 2>/dev/null; then

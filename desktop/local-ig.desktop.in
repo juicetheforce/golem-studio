@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=local-ig
-GenericName=ComfyUI on/off
-Comment=Start or stop ComfyUI (opens it in the browser when starting)
+GenericName=InvokeAI on/off
+Comment=Start or stop InvokeAI (opens it in the browser when starting)
 Exec=@LIG_HOME@/bin/local-ig toggle --open
 Icon=@LIG_HOME@/share/local-ig.svg
 Terminal=false
 Categories=Graphics;
-Keywords=comfyui;stable diffusion;image;
+Keywords=invokeai;invoke;stable diffusion;image;

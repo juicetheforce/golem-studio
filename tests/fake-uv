@@ -5,12 +5,16 @@ case $1 in
   --version) echo "uv 9.9.9 (fake)" ;;
   pip)
     case $2 in
-      compile)  # fresh resolution: torch 1.0 plus a new package; honours -o
-        out=""; prev=""; for a in "$@"; do [[ $prev == -o ]] && out=$a; prev=$a; done
-        [[ -f $STUB_DIR/compile_fails ]] && exit 1
-        printf 'torch==1.0+cu130 \\\n    --hash=sha256:aa\nnewpkg==2.0 \\\n    --hash=sha256:bb\n' > "$out" ;;
-      freeze) echo "torch==0.0+cu130" ;;
+      freeze) echo "torch==0.0+cu128" ;;
     esac ;;
+  export)  # Invoke's uv.lock exported: torch 1.0 (cu130 if asked for) plus a new package
+    # Like real uv: a project inside the cache dir is refused.
+    if [[ -n ${UV_CACHE_DIR:-} && $PWD/ == "$UV_CACHE_DIR"/* ]]; then
+      echo "error: The project directory \`.\` is inside the cache directory \`$UV_CACHE_DIR\`" >&2; exit 2
+    fi
+    [[ -f $STUB_DIR/export_fails ]] && exit 1
+    cu=cu128; [[ -f $STUB_DIR/export_cu130 ]] && cu=cu130
+    printf 'torch==1.0+%s ; sys_platform == '"'"'linux'"'"' \\\n    --hash=sha256:aa\nnewpkg==2.0 \\\n    --hash=sha256:bb\npywin32==9 ; sys_platform == '"'"'win32'"'"' \\\n    --hash=sha256:cc\n' "$cu" ;;
   venv)
     dir=${!#}; mkdir -p "$dir/bin"
     cat > "$dir/bin/python" <<'PY'

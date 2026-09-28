@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# Laptop end-to-end test of the real self-extracting installer, `local-ig update`, the systemd
-# user manager and ComfyUI, using CPU PyTorch. The installer is pinned to ComfyUI's
-# second-newest release, so `local-ig update` has a real newer release to move to.
-# Installs into a throwaway $HOME under the given work dir; the unit goes into $XDG_RUNTIME_DIR
-# (cleared at logout), so nothing lands in the real ~/.config. nvidia-smi and notify-send are stubbed.
-# Needs ~5 GB free in the work dir and network access. Cleans up after itself, including on failure.
+# Laptop end-to-end test with the real systemd user manager, real installers, real ComfyUI and
+# InvokeAI, using CPU PyTorch:
+#   1. install local-ig v0.1.2 (ComfyUI) from its git tag, run it once so it has real user data;
+#   2. run this working copy's installer, pinned to the second-newest InvokeAI: migration;
+#   3. start, LAN access, `models sync` with a real SDXL LoRA (in place), stop leaves no processes;
+#   4. `local-ig update` to the newest InvokeAI, re-run the older installer (no downgrade), rollback;
+#   5. `--uninstall` keeps models, images and user data, and leaves nothing else behind.
+# Installs into a throwaway $HOME under <work dir> (use a real disk: ~8 GB); the unit goes into
+# $XDG_RUNTIME_DIR (cleared at logout). nvidia-smi and notify-send are stubbed. Needs network.
+# Cleans up after itself, including on failure.
 #   scripts/e2e-cpu.sh <work dir>
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -22,92 +26,131 @@ cleanup() {
 trap cleanup EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 pass() { echo "PASS: $*"; }
+api() { curl -fsS -m 10 "http://127.0.0.1:$port$1"; }
 
-# A release tree (from the working copy) pinned to the second-newest ComfyUI, with CPU wheels.
-mapfile -t tags < <(gh release list -R Comfy-Org/ComfyUI -L 2 --exclude-pre-releases --json tagName --jq '.[].tagName')
-newest=${tags[0]} older=${tags[1]}
-mkdir -p "$work/rel"
-cp -r "$repo"/{install.sh,uninstall.sh,bin,lib,systemd,desktop,config,lock,scripts,versions.env,README.md,SETUP.md,PLAN.md} "$work/rel/"
-older_url=https://github.com/Comfy-Org/ComfyUI/archive/refs/tags/$older.tar.gz
-older_sha=$(curl -fsSL "$older_url" | sha256sum | cut -d' ' -f1)
-sed -i -e 's/^TORCH_BACKEND=.*/TORCH_BACKEND=cpu/' -e "s/^COMFY_TAG=.*/COMFY_TAG=$older/" \
-  -e "s|^COMFY_URL=.*|COMFY_URL=$older_url|" -e "s/^COMFY_SHA256=.*/COMFY_SHA256=$older_sha/" "$work/rel/versions.env"
-"$work/rel/scripts/lock.sh" >/dev/null
-rm -rf "$work/rel/scripts"
-"$repo/scripts/build-installer.sh" "$work/rel" "$work/local-ig-install-e2e.sh" >/dev/null
-rm -rf "$work/rel"
-echo "installer pinned to ComfyUI $older; update target $newest"
+# --- build both installers ---------------------------------------------------------------------
+mapfile -t inv < <(gh release list -R invoke-ai/InvokeAI -L 10 --exclude-pre-releases --json tagName --jq '.[].tagName' | head -2)
+newest=${inv[0]#v} older=${inv[1]#v}
 
-mkdir -p "$work/stub" "$work/stubbin" "$work/home/local-ig/config"
+mkdir -p "$work/old" "$work/new"
+git -C "$repo" archive v0.1.2 | tar -x -C "$work/old"
+sed -i 's/^TORCH_BACKEND=.*/TORCH_BACKEND=cpu/' "$work/old/versions.env"
+"$work/old/scripts/lock.sh" >/dev/null
+"$work/old/scripts/build-installer.sh" "$work/old" "$work/local-ig-install-0.1.2.sh" >/dev/null
+
+cp -r "$repo"/{install.sh,uninstall.sh,bin,lib,systemd,desktop,config,scripts,versions.env,README.md,SETUP.md,PLAN.md} "$work/new/"
+rm -rf "$work/new/lib/__pycache__"
+mkdir -p "$work/new/lock"
+sed -i -e "s/^INVOKE_VERSION=.*/INVOKE_VERSION=$older/" -e 's/^TORCH_EXTRA=.*/TORCH_EXTRA=cpu/' \
+  -e 's/^TORCH_BACKEND=.*/TORCH_BACKEND=cpu/' "$work/new/versions.env"
+"$work/new/scripts/lock.sh" >/dev/null
+rm -rf "$work/new/scripts"
+"$repo/scripts/build-installer.sh" "$work/new" "$work/local-ig-install-new.sh" >/dev/null
+rm -rf "$work/old" "$work/new"
+echo "old installer: local-ig 0.1.2 (ComfyUI); new installer pinned to InvokeAI $older; update target $newest"
+
+# --- environment -------------------------------------------------------------------------------
+mkdir -p "$work/stub" "$work/stubbin" "$work/home/local-ig/config" "$work/tmp"
 cp "$repo/tests/stubs/nvidia-smi" "$repo/tests/stubs/notify-send" "$work/stubbin/"
-echo "600 8000 0" > "$work/stub/vram"
-printf 'PORT=%s\nEXTRA_ARGS="--cpu"\n' "${E2E_PORT:-8188}" > "$work/home/local-ig/config/local-ig.conf"
-
-export HOME=$work/home STUB_DIR=$work/stub PATH=$work/stubbin:$PATH
+echo "600 8000 0" > "$work/stub/vram"; : > "$work/stub/notify.log"
+port=${E2E_PORT:-8188}
+printf 'PORT=%s\nEXTRA_ARGS="--cpu"\n' "$port" > "$work/home/local-ig/config/local-ig.conf"
+export HOME=$work/home STUB_DIR=$work/stub PATH=$work/stubbin:$PATH TMPDIR=$work/tmp
 export LOCAL_IG_UNIT_DIR=$run_dir LOCAL_IG_APPS_DIR=$work/apps LOCAL_IG_BIN_LINK=$work/bin/local-ig
 export LOCAL_IG_MIN_FREE_GB=4
 unset XDG_CONFIG_HOME XDG_DATA_HOME
 L=$HOME/local-ig/bin/local-ig
 
-export TMPDIR=$work/tmp; mkdir -p "$TMPDIR"
-bash "$work/local-ig-install-e2e.sh" > "$work/install.log" 2>&1 || { tail -30 "$work/install.log"; fail "installer"; }
-left=$(find "$TMPDIR" -mindepth 1 -maxdepth 1 -printf '%f ')
-[[ -z $left ]] || fail "installer left files in \$TMPDIR: $left"
-pass "self-extracting installer: verified, installed ComfyUI $older, cleaned up"
+# --- 1. the 0.1.2 ComfyUI install, used once ------------------------------------------------------
+bash "$work/local-ig-install-0.1.2.sh" > "$work/install-old.log" 2>&1 || { tail -30 "$work/install-old.log"; fail "0.1.2 installer"; }
+"$L" start >/dev/null || fail "ComfyUI start"
+mkdir -p "$HOME/local-ig-user/default/workflows"; echo '{"nodes": []}' > "$HOME/local-ig-user/default/workflows/mine.json"
+echo png > "$HOME/Pictures/local-ig/ComfyUI_00001_.png"
+"$L" stop >/dev/null || fail "ComfyUI stop"
+[[ -f $HOME/local-ig-user/comfyui.db ]] || fail "ComfyUI did not create its database"
+pass "local-ig 0.1.2 (ComfyUI) installed and used once"
 
-bash "$work/local-ig-install-e2e.sh" > "$work/install2.log" 2>&1 || fail "re-running the installer"
-grep -q "already the current release" "$work/install2.log" || fail "re-run rebuilt the release"
-pass "re-running the installer is a no-op"
+# A real SDXL LoRA in your models folder, checked against the sha256 Hugging Face publishes.
+lora=$HOME/local-ig-models/loras/anime-slider.safetensors
+lora_sha=$(curl -fsS https://huggingface.co/api/models/ntc-ai/SDXL-LoRA-slider.anime/tree/main \
+  | python3 -c 'import json,sys; print([f["lfs"]["oid"] for f in json.load(sys.stdin) if f["path"]=="anime.safetensors"][0])') \
+  || fail "could not read the LoRA's sha256 from Hugging Face"
+curl -fsSL -o "$lora" https://huggingface.co/ntc-ai/SDXL-LoRA-slider.anime/resolve/main/anime.safetensors
+echo "$lora_sha  $lora" | sha256sum -c --quiet || fail "LoRA download checksum"
 
-[[ $(systemctl --user is-enabled local-ig.service) == static ]] || fail "unit should be static"
-pass "unit is static (cannot be enabled)"
+# --- 2. migration --------------------------------------------------------------------------------
+"$L" start >/dev/null || fail "ComfyUI start before migration"
+bash "$work/local-ig-install-new.sh" > "$work/install.log" 2>&1 || { tail -40 "$work/install.log"; fail "new installer (migration)"; }
+[[ -z $(find "$TMPDIR" -mindepth 1 -maxdepth 1) ]] || fail "installer left files in \$TMPDIR: $(ls "$TMPDIR")"
+[[ $(readlink "$HOME/local-ig/current") == releases/invokeai-$older-* ]] || fail "current is not InvokeAI $older"
+if compgen -G "$HOME/local-ig/releases/v0.*" >/dev/null; then fail "ComfyUI release left behind"; fi
+[[ -f $HOME/local-ig-user/comfyui-legacy/comfyui.db && -f $HOME/local-ig-user/comfyui-legacy/default/workflows/mine.json ]] \
+  || fail "ComfyUI user data not moved to comfyui-legacy/"
+[[ -f $HOME/Pictures/local-ig/ComfyUI_00001_.png && -f $lora ]] || fail "images or models touched"
+[[ $("$L" status) == on ]] || fail "InvokeAI not running after migrating a running install"
+pass "migration: ComfyUI stopped and removed, InvokeAI $older installed and started, data kept"
 
-! "$L" status >/dev/null || fail "status should be off"
-"$L" start >/dev/null || fail "start"
-[[ $("$L" status) == on ]] || fail "status should be on"
-pass "start waits for ComfyUI; status on/off with exit codes"
-
-port=$(sed -n 's/^PORT=//p' "$HOME/local-ig/config/local-ig.conf")
+# --- 3. InvokeAI running: version, LAN, models sync, stop ----------------------------------------
+v=$(api /api/v1/app/version | grep -oE '"version": *"[^"]+"' | cut -d'"' -f4)
+[[ $v == "$older" ]] || fail "InvokeAI reports $v, expected $older"
 ip=$(ip -4 route get 1.1.1.1 | awk '{for (i=1;i<NF;i++) if ($i=="src") print $(i+1)}')
-curl -fsS -m 3 -o /dev/null "http://$ip:$port/system_stats" || fail "not reachable on $ip:$port"
-pass "reachable on the LAN address $ip:$port"
+curl -fsS -m 5 -o /dev/null "http://$ip:$port/api/v1/app/version" || fail "not reachable on $ip:$port"
+pass "InvokeAI $v answers on 127.0.0.1 and the LAN address $ip:$port"
 
+# The background sync after start registers the LoRA in place.
+for _ in $(seq 60); do api /api/v2/models/ | grep -q anime-slider && break; sleep 2; done
+models=$(api /api/v2/models/)
+grep -q "\"path\": *\"$lora\"" <<<"$models" || { echo "$models" | head -c 800; fail "LoRA not registered in place by the background sync"; }
+grep -q '"base": *"sdxl"' <<<"$models" || fail "LoRA not identified as SDXL"
+"$L" models sync > "$work/sync.log" 2>&1 || { cat "$work/sync.log"; fail "models sync"; }
+grep -q "Registered 0 new model(s) in place; 1 already known" "$work/sync.log" || { cat "$work/sync.log"; fail "second sync"; }
+[[ -z $(find "$HOME/local-ig-models/invoke" -name '*.safetensors') ]] || fail "model was copied into Invoke's folder"
+pass "models sync: real SDXL LoRA registered in place (not copied); a second sync finds nothing new"
+
+grep -q "INVOKEAI_OUTPUTS_DIR=$HOME/Pictures/local-ig" "$run_dir/local-ig.service" || fail "outputs dir"
+[[ -f $HOME/local-ig-user/invokeai/databases/invokeai.db ]] || fail "Invoke database not in ~/local-ig-user/invokeai"
 cg=$(systemctl --user show -p ControlGroup --value local-ig.service)
 pids=$(cat "/sys/fs/cgroup$cg/cgroup.procs")
 "$L" stop >/dev/null || fail "stop"
 for p in $pids; do ! kill -0 "$p" 2>/dev/null || fail "process $p survived stop"; done
-pass "stop leaves no processes"
+pass "stop leaves no processes; database in ~/local-ig-user/invokeai"
 
-# local-ig update: real GitHub lookup, fresh resolution, build beside, smoke test, switch.
+# --- 4. update, no-downgrade, rollback -----------------------------------------------------------
 "$L" update --check > "$work/update-check.log" 2>&1 || { cat "$work/update-check.log"; fail "update --check"; }
-grep -q "$older → $newest" "$work/update-check.log" || { cat "$work/update-check.log"; fail "update preview"; }
-[[ $(readlink "$HOME/local-ig/current") == releases/$older-* ]] || fail "--check changed the current release"
-pass "update --check previews $older → $newest and changes nothing"
-sed -n '/Packages/,/What happens/p' "$work/update-check.log" | head -12
-
+grep -q "InvokeAI:  $older → $newest" "$work/update-check.log" || { cat "$work/update-check.log"; fail "update preview"; }
+grep -q "Driver:    no CUDA build in this lock (cpu)" "$work/update-check.log" || { cat "$work/update-check.log"; fail "driver line"; }
+sed -n '/Packages/,/What happens/p' "$work/update-check.log" | head -8
 "$L" start >/dev/null || fail "start before update"
 "$L" update --yes > "$work/update.log" 2>&1 || { tail -30 "$work/update.log"; fail "update --yes"; }
-[[ $(readlink "$HOME/local-ig/current") == releases/$newest-* ]] || fail "update did not switch"
-[[ $(readlink "$HOME/local-ig/previous") == releases/$older-* ]] || fail "previous not kept"
+[[ $(readlink "$HOME/local-ig/current") == releases/invokeai-$newest-* ]] || fail "update did not switch"
+[[ $(readlink "$HOME/local-ig/previous") == releases/invokeai-$older-* ]] || fail "previous not kept"
 [[ $("$L" status) == on ]] || fail "not running again after the update"
-v=$(curl -fsS "http://127.0.0.1:$port/system_stats" | grep -oE '"comfyui_version": *"[^"]+"' | cut -d'"' -f4)
-[[ v$v == "$newest" ]] || fail "running ComfyUI reports $v, expected $newest"
-pass "update --yes: built $newest beside $older, tested, switched, restarted (ComfyUI reports $v)"
+v=$(api /api/v1/app/version | grep -oE '"version": *"[^"]+"' | cut -d'"' -f4)
+[[ $v == "$newest" ]] || fail "after update InvokeAI reports $v"
+api /api/v2/models/ | grep -q anime-slider || fail "model registration lost in the update"
+pass "update --yes: $older → $newest from Invoke's own lock, tested, switched, restarted; models kept"
 
-bash "$work/local-ig-install-e2e.sh" > "$work/install3.log" 2>&1 || fail "installer after update"
-grep -q "Keeping ComfyUI $newest" "$work/install3.log" || fail "installer downgraded the updated ComfyUI"
-[[ $("$L" status) == on ]] || fail "installer upgrade did not restart ComfyUI"
-pass "re-running the older installer keeps $newest and restarts ComfyUI"
+bash "$work/local-ig-install-new.sh" > "$work/install3.log" 2>&1 || fail "installer after update"
+grep -q "Keeping InvokeAI $newest" "$work/install3.log" || fail "the older installer downgraded InvokeAI"
+[[ $("$L" status) == on ]] || fail "installer upgrade did not restart InvokeAI"
+pass "re-running the older installer keeps $newest and restarts InvokeAI"
 
 "$L" rollback >/dev/null || fail "rollback"
-[[ $(readlink "$HOME/local-ig/current") == releases/$older-* ]] || fail "rollback did not switch back"
+[[ $(readlink "$HOME/local-ig/current") == releases/invokeai-$older-* ]] || fail "rollback did not switch back"
 "$L" start >/dev/null || fail "start after rollback"
+v=$(api /api/v1/app/version | grep -oE '"version": *"[^"]+"' | cut -d'"' -f4)
+[[ $v == "$older" ]] || fail "after rollback InvokeAI reports $v"
+api /api/v2/models/ | grep -q anime-slider || fail "model registration lost in the rollback"
 "$L" stop >/dev/null
-pass "rollback returns to $older and it starts"
+pass "rollback returns to $older with its database; it starts and still knows the LoRA"
 
-bash "$work/local-ig-install-e2e.sh" --uninstall > "$work/uninstall.log" 2>&1 || fail "installer --uninstall"
-[[ -z $(find "$TMPDIR" -mindepth 1 -maxdepth 1) ]] || fail "--uninstall left files in \$TMPDIR"
+# --- 5. uninstall --------------------------------------------------------------------------------
+bash "$work/local-ig-install-new.sh" --uninstall > "$work/uninstall.log" 2>&1 || fail "installer --uninstall"
 [[ ! -e $HOME/local-ig && ! -e $run_dir/local-ig.service ]] || fail "uninstall left files"
-[[ -d $HOME/local-ig-models && -d $HOME/local-ig-user && -d $HOME/Pictures/local-ig ]] || fail "uninstall removed data"
-[[ -z $(find "$HOME" -maxdepth 2 -name '.*') ]] || fail "stray hidden files in \$HOME: $(find "$HOME" -maxdepth 2 -name '.*')"
-pass "uninstall removes everything except models, images and user data"
+[[ -f $lora && -f $HOME/Pictures/local-ig/ComfyUI_00001_.png \
+   && -f $HOME/local-ig-user/invokeai/databases/invokeai.db && -d $HOME/local-ig-user/comfyui-legacy ]] \
+  || fail "uninstall removed data"
+stray=$(find "$HOME" -maxdepth 2 -name '.*' -printf '%P ')
+[[ -z $stray ]] || fail "stray hidden files in \$HOME: $stray"
+[[ -z $(find "$TMPDIR" -mindepth 1 -maxdepth 1) ]] || fail "files left in \$TMPDIR"
+pass "uninstall removes everything except models, images and user data (incl. comfyui-legacy)"

@@ -36,26 +36,21 @@ open(f, "wb").write(struct.pack("<Q", len(raw)) + raw + b"\0\0")
 PY
 }
 
-# comfy_fixture <tag> — a fake ComfyUI source tarball, served by the curl stub at
-# github.com/Comfy-Org/ComfyUI/archive/refs/tags/<tag>.tar.gz. Prints its sha256.
-comfy_fixture() {
-  local tag=$1 d=$BATS_TEST_TMPDIR/comfy-$1
-  mkdir -p "$d/ComfyUI-$tag" "$STUB_DIR/downloads"
-  echo "print('fake comfy $tag')" > "$d/ComfyUI-$tag/main.py"
-  echo "comfyui-frontend-package==1.0" > "$d/ComfyUI-$tag/requirements.txt"
-  tar -czf "$STUB_DIR/downloads/$tag.tar.gz" -C "$d" "ComfyUI-$tag"
-  sha256sum "$STUB_DIR/downloads/$tag.tar.gz" | cut -d' ' -f1
-}
-
-# latest_release <tag> — what the GitHub API stub reports as ComfyUI's latest release.
+# latest_release <version> — what the GitHub API stub reports as InvokeAI's latest release, and
+# the files lib/invoke-lock.sh fetches for it (pyproject.toml, uv.lock, pins.json, PyPI index).
 latest_release() {
-  printf '{"url": "x", "html_url": "https://github.com/Comfy-Org/ComfyUI/releases/tag/%s", "tag_name": "%s", "published_at": "2026-10-01T10:00:00Z"}\n' "$1" "$1" \
-    > "$STUB_DIR/downloads/latest"
+  local v=$1 dl=$STUB_DIR/downloads
+  mkdir -p "$dl"
+  printf '{"url": "x", "html_url": "https://github.com/invoke-ai/InvokeAI/releases/tag/v%s", "tag_name": "v%s", "published_at": "2026-10-01T10:00:00Z"}\n' "$v" "$v" > "$dl/latest"
+  echo "[project]" > "$dl/pyproject.toml"
+  echo "# fake uv.lock for $v" > "$dl/uv.lock"
+  echo '{ "python": "3.12" }' > "$dl/pins.json"
+  printf '<a href="https://files/invokeai-%s-py3-none-any.whl#sha256=%064d">x</a>\n' "$v" 7 > "$dl/invokeai"
 }
 
-# make_release <dir> <comfy tag> [local-ig version] — a release tree like the installer unpacks.
+# make_release <dir> <invoke version> [local-ig version] — a release tree like the installer unpacks.
 make_release() {
-  local rel=$1 tag=$2 ver=${3:-0.0.1} f sha
+  local rel=$1 inv=$2 ver=${3:-0.0.1} f
   mkdir -p "$rel/lock" "$STUB_DIR/downloads"
   for f in bin lib systemd desktop config install.sh uninstall.sh README.md SETUP.md; do
     cp -r "$REPO/$f" "$rel/"
@@ -63,19 +58,50 @@ make_release() {
   mkdir -p "$BATS_TEST_TMPDIR/uvpkg/uv-x86_64-unknown-linux-gnu"
   cp "$REPO/tests/fake-uv" "$BATS_TEST_TMPDIR/uvpkg/uv-x86_64-unknown-linux-gnu/uv"
   tar -czf "$STUB_DIR/downloads/uv-x86_64-unknown-linux-gnu.tar.gz" -C "$BATS_TEST_TMPDIR/uvpkg" uv-x86_64-unknown-linux-gnu
-  sha=$(comfy_fixture "$tag")
-  printf 'torch==0.0+cu130 \\\n    --hash=sha256:%s\n' "$tag" > "$rel/lock/requirements-$tag.txt"
+  printf 'torch==0.0+cu128 ; sys_platform == '"'"'linux'"'"' \\\n    --hash=sha256:aa\ninvokeai==%s \\\n    --hash=sha256:%s\n' \
+    "$inv" "$(printf '%064d' 1)" > "$rel/lock/invokeai-$inv.txt"
   cat > "$rel/versions.env" <<EOF
 LOCAL_IG_VERSION=$ver
-COMFY_TAG=$tag
-COMFY_URL=https://github.com/Comfy-Org/ComfyUI/archive/refs/tags/$tag.tar.gz
-COMFY_SHA256=$sha
-TORCH_VERSION=0.0
-TORCH_BACKEND=cu130
-MIN_DRIVER_MAJOR=580
-PYTHON_VERSION=3.13.15
+ENGINE=invokeai
+INVOKE_VERSION=$inv
+TORCH_EXTRA=cuda
+TORCH_BACKEND=cu128
+MIN_DRIVER_MAJOR=570
+PYTHON_VERSION=3.12.14
 UV_VERSION=9.9.9
 UV_URL=https://github.com/astral-sh/uv/releases/download/9.9.9/uv-x86_64-unknown-linux-gnu.tar.gz
 UV_SHA256=$(sha256sum "$STUB_DIR/downloads/uv-x86_64-unknown-linux-gnu.tar.gz" | cut -d' ' -f1)
 EOF
+}
+
+# comfy_install — a local-ig 0.1.x (ComfyUI) install as v0.1.2 left it, with user data.
+comfy_install() {
+  local h=$HOME/local-ig
+  mkdir -p "$h"/{bin,config,input,temp,backups,cache,python/cpython-3.13.15-linux-x86_64-gnu} \
+    "$h/releases/v0.37.0-aaaa1111/.venv/bin" "$h/releases/v0.36.0-bbbb2222" \
+    "$HOME/local-ig-user/default/workflows" "$HOME/local-ig-models/checkpoints" "$HOME/Pictures/local-ig"
+  touch "$h/.local-ig-install" "$h/config/extra_model_paths.yaml" "$h/backups/comfyui.db.v0.36.0-bbbb2222"
+  echo 0.1.2 > "$h/VERSION"
+  printf 'COMFY_TAG=v0.37.0\nSOURCE=installer\n' > "$h/releases/v0.37.0-aaaa1111/.release"
+  ln -s releases/v0.37.0-aaaa1111 "$h/current"; ln -s releases/v0.36.0-bbbb2222 "$h/previous"
+  printf 'PORT=8188\nEXTRA_ARGS=\nGPU_MAX_VRAM_MB=8192\n' > "$h/config/local-ig.conf"
+  cp "$REPO/bin/local-ig" "$h/bin/local-ig"; mkdir -p "$h/lib"; cp "$REPO/lib/"*.sh "$h/lib/"
+  echo db > "$HOME/local-ig-user/comfyui.db"
+  echo '{}' > "$HOME/local-ig-user/default/workflows/wallpaper.json"
+  echo model > "$HOME/local-ig-models/checkpoints/noob.safetensors"
+  echo png > "$HOME/Pictures/local-ig/ComfyUI_00001_.png"
+}
+
+# fake_invoke_api — start a fake InvokeAI model-manager API on a free port; sets PORT in the config.
+fake_invoke_api() {
+  export FAKE_API_STATE=$BATS_TEST_TMPDIR/api
+  mkdir -p "$FAKE_API_STATE"
+  [[ -f $FAKE_API_STATE/models.json ]] || echo '[]' > "$FAKE_API_STATE/models.json"
+  python3 "$REPO/tests/fake-invoke-api.py" "$FAKE_API_STATE" > "$FAKE_API_STATE/port" 2>"$FAKE_API_STATE/log" &
+  FAKE_API_PID=$!
+  local i; for i in $(seq 50); do [[ -s $FAKE_API_STATE/port ]] && break; sleep 0.1; done
+  API_PORT=$(cat "$FAKE_API_STATE/port")
+  mkdir -p "$HOME/local-ig/config"
+  echo "PORT=$API_PORT" >> "$HOME/local-ig/config/local-ig.conf"
+  touch "$STUB_DIR/active.local-ig.service" "$STUB_DIR/http_up.$API_PORT"
 }

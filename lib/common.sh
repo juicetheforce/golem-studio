@@ -13,8 +13,12 @@ LIG_APPS_DIR=${LOCAL_IG_APPS_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/applicati
 LIG_BIN_LINK=${LOCAL_IG_BIN_LINK:-$HOME/.local/bin/local-ig}
 LIG_CGROUP_ROOT=${LOCAL_IG_CGROUP_ROOT:-/sys/fs/cgroup}
 LIG_MARKER=.local-ig-install   # present in $LIG_HOME; uninstall refuses to delete a dir without it
+LIG_INVOKE_ROOT=$LIG_USER/invokeai     # InvokeAI's root: invokeai.yaml, databases/, presets, …
+LIG_INVOKE_MODELS=$LIG_MODELS/invoke   # Invoke-managed models dir (downloads through Invoke's UI)
+LIG_INVOKE_DB=$LIG_INVOKE_ROOT/databases/invokeai.db
 
-# Model folders created under $LIG_MODELS (same names as ComfyUI's models/ folder).
+# Folders for your own model files under $LIG_MODELS, sorted by Civitai's Type field. They are
+# registered with InvokeAI in place by `local-ig models sync`; Invoke never deletes files here.
 LIG_MODEL_DIRS=(checkpoints clip_vision configs controlnet diffusion_models embeddings loras
   latent_upscale_models model_patches style_models text_encoders upscale_models vae vae_approx)
 
@@ -23,6 +27,7 @@ PORT=8188
 GPU_MAX_VRAM_MB=8192
 GPU_MAX_UTIL=50
 START_TIMEOUT=180
+AUTO_SYNC_MODELS=1   # `local-ig start` registers new model files in the background
 STOP_VERIFY_SECS=${LOCAL_IG_STOP_VERIFY_SECS:-10}   # how long stop waits for the driver to release VRAM
 
 log()  { printf '%s\n' "$*"; }
@@ -45,7 +50,7 @@ notify() {
   notify-send --app-name=local-ig --urgency="$urgency" --icon="$icon" "$summary" "$body" >/dev/null 2>&1 || true
 }
 
-http_ok() { curl -fsS -o /dev/null -m 2 "http://127.0.0.1:$1/system_stats" 2>/dev/null; }
+http_ok() { curl -fsS -o /dev/null -m 2 "http://127.0.0.1:$1/api/v1/app/version" 2>/dev/null; }
 
 unit_active() { systemctl --user is-active --quiet "$LIG_UNIT"; }
 
@@ -84,16 +89,26 @@ set_link() {  # <name> <target> — atomic symlink replace
   ln -sfn "$2" "$LIG_HOME/.$1.tmp" && mv -T "$LIG_HOME/.$1.tmp" "$LIG_HOME/$1"
 }
 
-# Snapshot ComfyUI's database before a version switch; a newer ComfyUI may migrate it.
+# Snapshot InvokeAI's database before a version switch: a newer Invoke migrates it on first start,
+# and an older one may not open the migrated file. Only called while the service is stopped.
 backup_db() {  # <release id the db currently belongs to>
-  [[ -f $LIG_USER/comfyui.db ]] || return 0
+  [[ -f $LIG_INVOKE_DB ]] || return 0
   mkdir -p "$LIG_HOME/backups"
-  cp -p "$LIG_USER/comfyui.db" "$LIG_HOME/backups/comfyui.db.$1"
+  local f
+  for f in "$LIG_INVOKE_DB" "$LIG_INVOKE_DB-wal" "$LIG_INVOKE_DB-shm"; do
+    rm -f "$LIG_HOME/backups/$(basename "$f").$1"
+    [[ -f $f ]] && cp -p "$f" "$LIG_HOME/backups/$(basename "$f").$1"
+  done
+  return 0
 }
 
 restore_db() {  # <release id>
-  local b="$LIG_HOME/backups/comfyui.db.$1"
-  [[ -f $b ]] && cp -p "$b" "$LIG_USER/comfyui.db"
+  local b=$LIG_HOME/backups/invokeai.db.$1 f
+  [[ -f $b ]] || return 0
+  for f in "$LIG_INVOKE_DB" "$LIG_INVOKE_DB-wal" "$LIG_INVOKE_DB-shm"; do
+    rm -f "$f"
+    [[ -f $LIG_HOME/backups/$(basename "$f").$1 ]] && cp -p "$LIG_HOME/backups/$(basename "$f").$1" "$f"
+  done
   return 0
 }
 
@@ -129,6 +144,6 @@ prune_releases() {
     d=releases/$(basename "$d")
     [[ $d == "$cur" || $d == "$prev" ]] && continue
     rm -rf "${LIG_HOME:?}/$d"
-    rm -f "$LIG_HOME/backups/comfyui.db.$(basename "$d")"
+    rm -f "$LIG_HOME/backups/"*".$(basename "$d")"
   done
 }

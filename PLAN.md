@@ -1,13 +1,15 @@
 # local-ig — Plan
 
-Status: **built and tested on the laptop (2026-09-27); v0.1.2 awaiting first run on the rig.**
+Status: **v0.2.0 (InvokeAI) built and tested on the laptop (2026-09-28); awaiting first run on the rig.**
 Researched 2026-09-27; every version below was checked against upstream that day.
 
 ## 1. Goal
 
-Run ComfyUI on the gaming rig as an on/off service. You turn it on only when you want it.
+Run **InvokeAI** on the gaming rig as an on/off service. You turn it on only when you want it.
 When it's off, it leaves no VRAM, RAM or processes behind. You control it from a desktop
-launcher or a Stream Deck button on the rig, and use it from the laptop over the home LAN.
+launcher or a Stream Deck button on the rig, and use it in a browser on the rig or on the laptop
+over the home LAN. InvokeAI replaced ComfyUI in v0.2.0, because the owner doesn't want to work
+in a node graph.
 
 ## 2. Machines
 
@@ -15,62 +17,61 @@ launcher or a Stream Deck button on the rig, and use it from the laptop over the
 |---|---|---|
 | OS | Nobara 44, Plasma 6.7.4 | Fedora 44 KDE |
 | GPU | RTX 4090 24 GB, driver 595.99 (Nobara's packaged driver; it lags upstream on purpose, for stability) | – |
-| Role | Runs ComfyUI; installs **only from GitHub release downloads** | Development, tests, cutting releases; uses ComfyUI in a browser |
+| Role | Runs InvokeAI; installs **only from GitHub release downloads** | Development, tests, cutting releases; uses InvokeAI in a browser |
 | Dev tools | None; none will be installed | Only what's needed to develop and test this repo (see §11) |
 | Address | **10.10.51.45** (DHCP reservation) | DHCP; only needs to reach the rig |
 
-## 3. Pinned versions (verified 2026-09-27)
+## 3. Pinned versions (verified 2026-09-28)
 
 | Component | Pin | Source / reason |
 |---|---|---|
-| ComfyUI | **v0.37.0** (released 2026-09-21) | `gh release list -R Comfy-Org/ComfyUI`. The repo moved from `comfyanonymous/ComfyUI` to `Comfy-Org/ComfyUI`. |
-| PyTorch | **torch 2.14.0 + cu130** (released 2026-09-02) | ComfyUI README, Linux NVIDIA section: `pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu130`. The README says to use the latest stable torch unless it's less than 2 weeks old. 2.14.0 is 25 days old. Nightly cu132 is also offered; we won't use it. |
-| CUDA runtime | 13.0, bundled in the torch wheels | CUDA 13.0 needs Linux driver ≥ 580.65.06. The rig's 595.99 meets that. No system CUDA toolkit needed. The 4090 (Ada, sm_89) is supported by CUDA 13. |
-| Python | **3.13**, uv-managed | The ComfyUI README calls 3.13 "very well supported". 3.14 works, but some custom nodes may break. |
-| uv | Latest release at build time, pinned by version + sha256 | A single static binary downloaded to `~/local-ig/bin/uv`. Nothing is installed system-wide. |
-| Frontend etc. | Whatever ComfyUI v0.37.0's `requirements.txt` pins (`comfyui-frontend-package==1.52.7`, …) | Frozen into our lock file. |
+| InvokeAI | **6.14.2** (released 2026-09-27) | `gh release list -R invoke-ai/InvokeAI`. A bug-fix release, including a path-traversal security fix. |
+| Python | **3.12.14**, uv-managed | Invoke requires 3.11–3.12 and its `pins.json` says 3.12. 3.12.14 is the newest patch uv offers. |
+| PyTorch | **torch 2.7.1+cu128**, torchvision 0.22.1+cu128 | Invoke's Linux install docs say to use `--torch-backend=cu128` for NVIDIA. Invoke's own launcher installs `invokeai[cuda]` from the release's frozen `uv.lock`, and that's this set. The docs' plain `invokeai` + cu128 route would resolve torch 2.11, which Invoke doesn't ship. |
+| Driver | ≥ 570 (`MIN_DRIVER_MAJOR`) | CUDA 12.8 wheels. The rig's 595.99 is fine. |
+| uv | 0.12.19, sha256 pinned | Downloaded from its GitHub release at install time. |
 
-**Reproducibility:** on the laptop, `uv pip compile` resolves ComfyUI's `requirements.txt` plus
-torch cu130 for `x86_64-manylinux_2_28` / Python 3.13 into `lock/requirements-<comfy-tag>.txt`,
-with hashes. The rig installs with `uv pip sync --require-hashes`, so it gets exactly what was
-tested, byte for byte. ComfyUI's source (the tag's GitHub tarball) and uv are downloaded from
-their public GitHub releases at install time and checked against the sha256s in
-`versions.env`. The rig never contacts this private repo. Later, `local-ig update` (§8) moves
-to newer ComfyUI releases with a fresh resolution.
+**The lock:** `scripts/lock.sh` (laptop) and `local-ig update` (rig) share `lib/invoke-lock.sh`.
+It works like this:
+1. Fetch the release's `pyproject.toml`, `uv.lock` and `pins.json` from
+   raw.githubusercontent.com.
+2. Run `uv export --frozen --no-dev --extra cuda --no-emit-project`, which gives 149 hashed
+   packages.
+3. Append `invokeai==<version>` with the wheel's sha256, taken from PyPI's simple index.
+
+The rig installs with `uv pip sync --require-hashes --torch-backend cu128`. That sync was tested
+on the laptop on 2026-09-28: every hash verified, and it gave torch 2.7.1+cu128 (CUDA 12.8) with
+invokeai 6.14.2, a 7.8 GB venv.
 
 ## 4. Layout on the rig
 
 ```
 ~/local-ig/                          ← install folder; everything here is disposable
-  bin/local-ig                       control script (symlinked from ~/.local/bin/local-ig)
-  bin/uv                             pinned uv binary
-  python/                            uv-managed CPython 3.13 (UV_PYTHON_INSTALL_DIR)
-  cache/                             uv cache (UV_CACHE_DIR), kept here so uninstall leaves nothing behind
-  releases/<comfy-tag>/ComfyUI/      unpacked ComfyUI source
-  releases/<comfy-tag>/.venv/        venv for that release
-  current  -> releases/v0.37.0       what the service runs
-  previous -> releases/<older>       rollback target (only one previous kept)
-  config/local-ig.conf               port, GPU thresholds
-  config/extra_model_paths.yaml      points ComfyUI at the models folder
-  input/  temp/                      ComfyUI input/temp dirs, kept outside the release so they survive updates
+  bin/local-ig  bin/uv               control script (symlinked from ~/.local/bin/local-ig), pinned uv
+  lib/                               common.sh, release.sh, invoke-lock.sh, models_sync.py
+  python/                            uv-managed CPython 3.12 (UV_PYTHON_INSTALL_DIR)
+  cache/                             uv cache, downloads, torchinductor/triton caches
+  releases/invokeai-<ver>-<lockhash>/.venv   one venv per release; .release, requirements.lock
+  current  -> releases/…             what the service runs
+  previous -> releases/…             rollback target (only one previous kept)
+  backups/invokeai.db.<release>      database snapshot taken before each switch
+  config/local-ig.conf               port, GPU thresholds, AUTO_SYNC_MODELS
 
-~/local-ig-user/                     ← ComfyUI user dir: settings, saved workflows, comfyui.db;
-                                       kept by uninstall unless --purge-user
+~/local-ig-user/                     ← kept by uninstall unless --purge-user
+  invokeai/                          InvokeAI root: invokeai.yaml, databases/invokeai.db, style
+                                     presets, workflow thumbnails, fonts, nodes
+  comfyui-legacy/                    ComfyUI's settings, workflows and database from 0.1.x
 
-~/local-ig-models/                   ← models; NEVER touched by install/update/uninstall
-  checkpoints/ diffusion_models/ text_encoders/ vae/ loras/ upscale_models/ controlnet/ …
+~/local-ig-models/                   ← your model files; never touched by install/update/uninstall
+  checkpoints/ loras/ vae/ embeddings/ controlnet/ upscale_models/ …   registered in place
+  invoke/                            Invoke's own models folder (INVOKEAI_MODELS_DIR): starter
+                                     models and URL downloads. Invoke deletes files only in here.
 
-~/Pictures/local-ig/                 ← generated images (--output-directory); NEVER touched unless asked
+~/Pictures/local-ig/                 ← INVOKEAI_OUTPUTS_DIR; never touched unless asked
+  images/<uuid>.png  images/thumbnails/   Invoke's images (UUID names; gallery lives in the DB)
+  tensors/ conditioning/             Invoke's ephemeral caches (it cleans them itself)
+  ComfyUI_*.png                      images from the ComfyUI days
 ```
-
-ComfyUI is launched with `--extra-model-paths-config ~/local-ig/config/extra_model_paths.yaml`,
-`--output-directory ~/Pictures/local-ig`, `--user-directory ~/local-ig-user`,
-`--input-directory`, `--temp-directory` and `--disable-auto-launch`. All of these flags are
-confirmed in v0.37.0's `comfy/cli_args.py`. The YAML marks `~/local-ig-models` with
-`is_default: true`, so downloads land there and not inside the release.
-
-Venvs are per release. uv's cache hardlinks files on the same filesystem, so a second venv costs
-little disk space. This makes rollback a symlink flip that can't be hurt by dependency drift.
 
 ## 5. systemd user service
 
@@ -78,220 +79,222 @@ little disk space. This makes rollback a symlink flip that can't be hurt by depe
 in the absolute paths):
 
 ```ini
-[Unit]
-Description=local-ig (ComfyUI)
-# Deliberately NO [Install] section: `systemctl --user enable` has nothing to hook into,
-# so the service can never start at boot or login.
-
 [Service]
 Type=exec
-Environment=PORT=8188 EXTRA_ARGS=
+Environment=PORT=8188
 EnvironmentFile=-~/local-ig/config/local-ig.conf
-ExecStart=~/local-ig/current/.venv/bin/python ~/local-ig/current/ComfyUI/main.py \
-  --listen 0.0.0.0 --port ${PORT} --disable-auto-launch \
-  --extra-model-paths-config ~/local-ig/config/extra_model_paths.yaml \
-  --output-directory ~/Pictures/local-ig --user-directory ~/local-ig-user \
-  --input-directory ~/local-ig/input --temp-directory ~/local-ig/temp $EXTRA_ARGS
+Environment=TORCHINDUCTOR_CACHE_DIR=… TRITON_CACHE_DIR=…
+Environment=INVOKEAI_HOST=0.0.0.0 INVOKEAI_OUTPUTS_DIR=~/Pictures/local-ig INVOKEAI_MODELS_DIR=~/local-ig-models/invoke
+Environment=INVOKEAI_LOG_FORMAT=plain
+ExecStart=/usr/bin/env INVOKEAI_PORT=${PORT} ~/local-ig/current/.venv/bin/invokeai-web --root ~/local-ig-user/invokeai
 KillMode=control-group      # SIGTERM then SIGKILL to EVERY process in the cgroup
 TimeoutStopSec=20
 SendSIGKILL=yes
 Restart=no                  # a crash stays stopped; no surprise VRAM use mid-game
+# Deliberately NO [Install] section: it can never be enabled.
 ```
 
-`EXTRA_ARGS` in `local-ig.conf` passes extra ComfyUI flags. The laptop end-to-end test uses it
-for `--cpu`.
+- The `INVOKEAI_*` environment variables override `invokeai.yaml`. That way LAN access, the
+  image folder and Invoke's models folder can't be changed by accident from Invoke's settings.
+- `invokeai.yaml` is written once and then left to the owner. It sets:
+  - `hashing_algorithm: blake3_multi`, for fast hashing on NVMe;
+  - `patchmatch: false`: PatchMatch needs system OpenCV to build, so outpainting uses the LaMa
+    infill;
+  - commented-out `remote_api_tokens` lines for a Civitai key.
 
-Why this should work where the distrobox attempt didn't: ComfyUI runs as a plain child of the
-user manager, so everything it spawns lands in the unit's cgroup. When the unit stops, systemd
-kills the whole cgroup, and there is no container runtime left holding the GPU.
-
-**Stop verification**, done by `local-ig stop` every time:
-1. Before stopping, record the cgroup's PIDs and the VRAM in use.
-2. Run `systemctl --user stop local-ig`.
-3. Check that the cgroup is empty (`systemctl --user show -p ControlGroup` → `cgroup.procs`) and
-   that none of the recorded PIDs appear in `nvidia-smi --query-compute-apps=pid`.
-4. Read VRAM again. The notification says how much was freed. A leftover process gives a
-   critical notification and a non-zero exit.
+**Stop verification** works the same as with ComfyUI:
+1. Record the cgroup's PIDs and the VRAM in use.
+2. `systemctl --user stop`.
+3. Check that none of those PIDs are still alive or listed by `nvidia-smi --query-compute-apps`.
+4. Report the VRAM freed in a notification.
 
 ## 6. Control script: `local-ig`
 
-Bash, one file, used by the launcher, a Stream Deck and a terminal alike. Commands are
-serialized with `flock`, so a double-press can't race.
-
 | Command | Behaviour | Exit |
 |---|---|---|
-| `start [--open] [--force]` | GPU check (below) → `systemctl --user start` → poll `http://127.0.0.1:$PORT/system_stats` until it answers (timeout 180 s). If the unit dies meanwhile, fail at once with the journal tail. Then a notification, plus `xdg-open` if `--open`. | 0 ok / 1 failed / 2 refused (GPU busy) |
-| `stop` | Stop + verification (§5) → notification "Stopped — freed X GB VRAM". | 0 ok / 1 leftovers found |
+| `start [--open] [--force]` | GPU check → `systemctl --user start` → poll `/api/v1/app/version` until it answers (180 s) → notification, `xdg-open` if `--open` → background `models sync --notify` if `AUTO_SYNC_MODELS=1` | 0 / 1 failed / 2 GPU busy |
+| `stop` | Stop + verification (§5) → "InvokeAI is off. Freed X GB VRAM". | 0 / 1 leftovers |
 | `toggle [--open]` | `start` if off, `stop` if on. | as above |
-| `status` | Prints exactly `on` or `off`. `on` = unit active. | **0 = on, 1 = off** |
-| `update [--check] [--yes]` | Newest ComfyUI release with freshly resolved packages: preview → confirm → build beside → smoke test → switch (§8). | 0 ok or nothing to do / 1 failed or refused |
-| `rollback` | Stop if running, swap `current`/`previous`, report. | |
-| `uninstall [--purge-…]` | Runs `~/local-ig/uninstall.sh` (§8). | |
-| `inspect <file>` | Reads a `.safetensors` header (coreutils only): checkpoint/LoRA/VAE, SDXL or not, target folder, and whether it carries ComfyUI's `v_pred`/`ztsnr` markers. | 0 / 1 not safetensors |
-| `verify` | Rig self-check: unit not enabled, paths, torch sees the GPU, VRAM after stop. Output to paste back into a Claude session. | |
+| `status` | Prints exactly `on` or `off`. | **0 = on, 1 = off** |
+| `models sync [--json] [--notify]` | Registers files in `~/local-ig-models` (not `invoke/`) that Invoke doesn't know, in place, via Invoke's API. Files with the `v_pred` marker get `prediction_type: v_prediction`. Reports registered, known, duplicates, failures and missing files; never removes anything. Runs `lib/models_sync.py` with the release's Python. | 0 / 1 failures / needs Invoke running |
+| `update [--check] [--yes]` | Newest InvokeAI from **its own lock** (§8): preview with a driver check, confirm, build beside, smoke test, switch. | 0 / 1 |
+| `rollback` | Stop if running, swap `current`/`previous`, restore that release's database backup. | |
+| `uninstall [--purge-…]` | Runs `~/local-ig/uninstall.sh`. | |
+| `inspect <file>` | Reads a `.safetensors` header: type, SDXL or not, target folder, `v_pred`/`ztsnr` markers, and what Invoke will do with it. | 0 / 1 |
+| `verify` | Self-check to paste back: unit, paths, driver, torch/CUDA, InvokeAI version, LAN, models registered. | |
 
-**GPU busy check:** `nvidia-smi --query-gpu=memory.used,memory.total,utilization.gpu`, sampled 3
-times over ~1.5 s. Games are graphics clients, so they don't show in `--query-compute-apps`, but
-they do count in `memory.used`. By default it refuses, with a warning notification, if **VRAM
-used > 8 GB or GPU utilization > 50 %**. A Plasma desktop idles around 1–2 GB. Both thresholds
-can be changed in `local-ig.conf`, and `--force` overrides the check.
-
-Notifications use `notify-send` (libnotify, present on Plasma). **Desktop launcher:**
-`~/.local/share/applications/local-ig.desktop` runs `local-ig toggle --open`, with a bundled icon.
-**Stream Deck:** the README will cover StreamController (Flatpak). A Flatpak must call
-`flatpak-spawn --host ~/.local/bin/local-ig toggle`. For the state display, run `local-ig status`
-and use its exit code.
+The GPU-busy check, the lock (`flock`), the notifications, the desktop launcher (`toggle --open`)
+and the Stream Deck setup are unchanged from 0.1.x.
 
 ## 7. Laptop access
 
-ComfyUI listens on the network from the first start (`--listen 0.0.0.0`, IPv4). There's no
-localhost-only stage. The laptop connects to **http://10.10.51.45:8188**, the rig's DHCP
-reservation.
-
-**No firewall changes.** The project adds, changes and proposes no firewall rules, and it makes
-no system-wide changes of any kind. The rig's existing network access is relied on as-is.
-`local-ig verify` reports whether ComfyUI answers on the rig's LAN address, for diagnosis only.
+InvokeAI listens on `0.0.0.0:8188` from the first start; the port stayed the same as with
+ComfyUI. The laptop uses **http://10.10.51.45:8188**. There are **no firewall changes**, and
+nothing system-wide. Invoke's optional login (`multiuser`) stays off.
 
 ## 8. Installer, install.sh, `local-ig update`, uninstall
 
-**Release format:** each GitHub release publishes exactly one asset, the self-extracting installer
-**`local-ig-install-<version>.sh`**. It's small, because it contains only this repo's files. Its
-release notes carry the install, update and uninstall commands (`scripts/release.sh`). How it
-works:
-- It's a short bash header (`installer/stub.sh`) followed by a gzipped tar of `install.sh`,
-  `uninstall.sh`, `bin/`, `lib/`, `systemd/`, `desktop/`, `config/`, `lock/`, `versions.env` and
-  the docs.
-- The header holds the payload's SHA-256. The installer extracts the payload to a `mktemp` dir,
-  verifies it (refusing on any mismatch), unpacks it, and runs `install.sh`, or `uninstall.sh`
-  with `--uninstall`. It removes the temp dir on exit, including on failure. `--check` verifies
-  only.
-- The private repo is never contacted. Downloads at install time:
-  - ComfyUI's source and uv, from their public GitHub releases, checked against the sha256s in
-    `versions.env`. GitHub publishes no checksum for tag archives, so `COMFY_SHA256` is the one
-    recorded when the pin was tested; uv's is from its published `.sha256`.
-  - Python via `uv python install`, which checks uv's built-in checksums.
-  - Wheels from PyPI and download.pytorch.org, with hashes from the lock.
-- PyTorch/Triton compile caches go to `~/local-ig/cache/`, not `/tmp` or `~/.triton`.
+**Release format:**
+- Each GitHub release publishes one asset, the small self-extracting installer
+  **`local-ig-install-<version>.sh`**. It's a bash header (`installer/stub.sh`) plus a gzipped tar
+  of this repo's files.
+- The installer checks the payload's SHA-256, unpacks it to a `mktemp` dir, and runs
+  `install.sh`, or `uninstall.sh` with `--uninstall`. It removes the temp dir on exit.
+  `--check` verifies only.
+- The release notes carry the install, update and uninstall commands.
+- The private repo is never contacted from the rig.
 
 **install.sh** is idempotent, safe to re-run, and upgrades in place:
-1. Preflight: `nvidia-smi` works, the driver is ≥ 580, and it's not run as root.
-2. On an existing install: stop ComfyUI first if it's running, and start it again at the end. No
-   uninstall is ever needed, including for later versions such as a UI.
-3. Install local-ig's own files. Config files are written **only if absent**; models, images,
-   workflows and settings are never touched.
-4. Ensure the pinned uv (downloaded, sha256 checked) and the Python 3.13 it manages.
-5. Decide on the ComfyUI release:
-   - If the installer's tested ComfyUI is newer than the current one, or there's none yet: check
-     disk space, download it (sha256 checked), build the venv with `uv pip sync
-     --require-hashes` from the lock, smoke-test it, and switch.
-   - If the current ComfyUI came from `local-ig update` and is the same or newer, keep it: an
+1. Preflight: the required commands exist, the NVIDIA driver is ≥ 570, and it's not run as root.
+2. On an existing install, stop the service if it's running; start it again at the end.
+3. Install local-ig's own files. `local-ig.conf` and `invokeai.yaml` are written **only if
+   absent**. Create the model folders, `invoke/` and the images folder.
+4. Ensure uv (downloaded, sha256 checked) and the Python it manages.
+5. Decide on the InvokeAI release:
+   - Build it if there's none yet, the current one is ComfyUI, or the installer's tested version
+     is newer.
+   - Keep the current one if it came from `local-ig update` and is the same or newer; an
      installer never downgrades.
-6. Install the unit, launcher and `~/.local/bin` symlink. Run `systemctl --user daemon-reload`.
-   **Never** `enable`.
+   - Building means: `uv venv` with Python 3.12, `uv pip sync --require-hashes` from the lock, a
+     smoke test, then the switch.
+6. **Migrating from 0.1.x (ComfyUI)**, only after InvokeAI is current:
+   - Delete the ComfyUI releases and the dangling `previous` link. There's no cross-engine
+     rollback.
+   - Delete `backups/comfyui.db.*`, `extra_model_paths.yaml`, `input/`, `temp/`, and Python 3.13
+     (`uv python uninstall`).
+   - Move everything in `~/local-ig-user/` except `invokeai/` into `comfyui-legacy/`. Name
+     clashes get a timestamp suffix.
+   - Models, images and `local-ig.conf` are kept. `EXTRA_ARGS` is now ignored.
+7. Install the unit (never enabled), the launcher and the `~/.local/bin` symlink.
 
-**`local-ig update`** moves to ComfyUI's newest release without a new installer:
-1. Ask the GitHub API for `Comfy-Org/ComfyUI`'s latest release. Stop if it's not newer than the
-   current one.
-2. Download its source archive. GitHub publishes no checksum for it, so the sha256 is shown, not
-   verified.
-3. Resolve its `requirements.txt` **fresh** (not from the lock) with `uv pip compile
-   --generate-hashes --torch-backend <cu130>`, for the running Python.
-   `--exclude-newer-package` keeps torch, torchvision and torchaudio to releases at least 14
-   days old, as ComfyUI's README advises. The resulting lock is stored in the release dir.
-4. **Preview:** ComfyUI old → new (release date, link, sha256) and a package diff, installed vs
-   resolved, with key packages first. Then ask [y/N].
-   - `--check` stops after the preview.
-   - `--yes` skips the question.
-   - Without a terminal, it refuses unless given `--yes`.
-5. Build next to the running version and smoke-test it. Only if that passes: stop if running,
+**`local-ig update`** moves to InvokeAI's newest release without a new installer:
+1. It refuses on a ComfyUI install; the 0.2 installer migrates those. Otherwise it asks the
+   GitHub API for `invoke-ai/InvokeAI`'s latest release, and stops if that isn't newer.
+2. `lib/invoke-lock.sh` builds the new lock from **that release's own `uv.lock`**, the set Invoke
+   tested and its launcher installs, plus the wheel hash from PyPI. It also reads the release's
+   Python version from `pins.json`.
+3. **Driver check:** the lock's CUDA build tag determines the driver it needs (cu12x → ≥ 525 through
+   CUDA minor-version compatibility, cu13x → ≥ 580). That's compared with `nvidia-smi`. If the
+   driver is too old, the update is refused even with `--yes`, because Nobara lags upstream.
+4. **Preview:**
+   - InvokeAI old → new, with release date and link;
+   - the Python version;
+   - the driver line;
+   - the package diff for Linux x86_64 (the current release's lock vs the new one), with key
+     packages first.
+
+   Then ask [y/N]. `--check` stops after the preview, `--yes` skips the question, and without a
+   terminal it refuses unless given `--yes`.
+5. Build next to the running version, smoke-test it, and only if that passes: stop if running,
    switch, and start again.
 
-**Building and switching** (`lib/release.sh`, shared by install.sh and update):
-1. Build the new release dir next to the running one: `releases/<tag>-<lock hash>`, with
-   `.release` recording its tag, source (installer or update) and build time.
-2. Smoke test: run the new ComfyUI briefly on a spare port bound to 127.0.0.1, with throwaway
-   dirs and an in-memory database. `/system_stats` must answer and `torch.cuda.is_available()`
-   must be true. Then stop it.
-3. Only if that passes: stop the service if running, back up `comfyui.db`, move `previous` → the
-   old `current` and `current` → new, and restart the service if it was running.
-4. If it fails: delete the new dir, leave `current` untouched, and report.
-5. `local-ig rollback` flips back to the previous release and restores its database backup. One
-   previous release is kept; older ones are pruned.
+**Building and switching** (`lib/release.sh`, shared):
+- **Release dir:** `releases/invokeai-<ver>-<lockhash>`. Its `.release` file records `ENGINE`,
+  `VERSION`, `SOURCE` (installer or update), `PYTHON` and `BUILT`. A copy of the lock is kept as
+  `requirements.lock`.
+- **Smoke test:** a transient unit runs `invokeai-web` on 127.0.0.1:18188 with a throwaway root,
+  outputs and models dir, and `INVOKEAI_USE_MEMORY_DB=true`.
+  - It must answer `/api/v1/app/version` within 180 s.
+  - `torch.cuda.is_available()` must be true on the rig.
+- **Switch:**
+  1. Back up `invokeai.db` (+ `-wal`/`-shm`) for the outgoing release. The service is stopped
+     at this point, and a newer Invoke migrates the database on its first start.
+  2. Point `previous` at the old release and `current` at the new one, then prune the rest.
+- **Rollback** swaps the links back and restores that release's database backup.
 
-**uninstall.sh** can also be run as `local-ig uninstall` or `bash local-ig-install-<v>.sh
---uninstall`.
-- It stops the service and removes the unit, launcher, symlink and all of `~/local-ig`,
-  including `python/` and `cache/`.
-- By default it **keeps** `~/local-ig-models`, `~/Pictures/local-ig` and `~/local-ig-user`
-  (settings, saved workflows).
-- Removing any of those is an explicit option: `--purge-models`, `--purge-images` or
-  `--purge-user`. Each asks for a typed confirmation.
+**uninstall.sh** is also available as `local-ig uninstall` and
+`bash local-ig-install-<v>.sh --uninstall`.
+- It removes `~/local-ig`, the unit, the launcher and the symlink.
+- It keeps `~/local-ig-models`, `~/Pictures/local-ig` and `~/local-ig-user`, including
+  `comfyui-legacy/`.
+- `--purge-models`, `--purge-images` and `--purge-user` each need a typed confirmation. The
+  `--purge-user` prompt explains that it removes Invoke's settings and database (gallery, boards,
+  model list), the workflows, and the ComfyUI leftovers.
 
 ## 9. Repo layout
 
 ```
-bin/local-ig              control script (incl. update, rollback, uninstall, inspect, verify)
+bin/local-ig              control script (start/stop/toggle/status, models sync, update, rollback,
+                          uninstall, inspect, verify)
 install.sh uninstall.sh
 installer/stub.sh         self-extracting installer header
-lib/common.sh             shared helpers (paths, logging, uv env, release links, rollback)
-lib/release.sh            download, build, smoke test (install.sh and local-ig update)
+lib/common.sh             paths, logging, config, uv env, GPU helpers, release links, DB backup, rollback
+lib/release.sh            download, build, smoke test, driver check (install.sh and update)
+lib/invoke-lock.sh        Invoke's uv.lock → hashed requirements + invokeai wheel hash (laptop and rig)
+lib/models_sync.py        in-place model registration through Invoke's API (stdlib only)
 systemd/local-ig.service
-desktop/local-ig.desktop  desktop/local-ig.svg
-config/local-ig.conf.default  config/extra_model_paths.yaml.in
-versions.env              tested pins: COMFY_TAG/URL/SHA256, TORCH_*, PYTHON_VERSION, UV_VERSION/URL/SHA256
-lock/requirements-<tag>.txt
+desktop/local-ig.desktop.in  desktop/local-ig.svg
+config/local-ig.conf.default  config/invokeai.yaml.in
+versions.env              INVOKE_VERSION, TORCH_EXTRA/BACKEND, MIN_DRIVER_MAJOR, PYTHON_VERSION, UV_*
+lock/invokeai-<version>.txt
 scripts/lock.sh           regenerate the lock (laptop)
 scripts/build-installer.sh  pack a release tree into local-ig-install-<version>.sh
 scripts/release.sh        lint + test + build installer + gh release create with the commands (laptop)
-scripts/e2e-cpu.sh        laptop end-to-end test: real installer, update, rollback, systemd, ComfyUI on CPU torch
-tests/                    bats tests with stub nvidia-smi / systemctl / notify-send / curl / uv
-workflows/                (later phase) saved ComfyUI workflows
+scripts/e2e-cpu.sh        laptop end-to-end test (§11)
+tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send/curl/uv; a fake Invoke API
 ```
 
 ## 10. Build order and progress
 
-1. ✅ Docs: PLAN.md, CLAUDE.md, README.md, SETUP.md.
-2. ✅ `versions.env` + `scripts/lock.sh` + lock file.
-3. ✅ `lib/common.sh`, `bin/local-ig`, unit file, desktop file, with bats tests using stubs.
-4. ✅ `install.sh`, `uninstall.sh`, the self-extracting installer and `local-ig update`, with bats
-   tests against a fake `$HOME` (68 tests in total).
-5. ✅ Laptop systemd checks:
-   - `scripts/e2e-cpu.sh`, with CPU torch:
-     - The real installer, pinned to ComfyUI's second-newest release, installs it. A re-run is a
-       no-op.
-     - Real start/status/stop.
-     - `local-ig update --check` then `--yes` moves to the newest release against real GitHub.
-     - Re-running the older installer keeps the newer ComfyUI, and rollback works.
-     - `--uninstall` keeps the data.
-   - A kill test: a transient unit with a SIGTERM-ignoring child, a `setsid` daemon and a `nohup`
-     child. `stop` killed all of them, using SIGKILL after the timeout.
-6. ✅ `scripts/release.sh`. Releases so far:
-   - v0.1.1 bundled ComfyUI, uv and Python.
-   - **v0.1.2** is small (repo files only). It adds `local-ig update`, in-place upgrades and
-     `local-ig uninstall`, and is a pre-release.
-   - The obsolete v0.1.0 (tarball) and v0.1.1 (bundled installer) releases were deleted;
-     their git tags remain.
-7. ⏳ **On the rig (you):** install → `local-ig verify` → start/stop cycles with `nvidia-smi` →
-   laptop access. Paste the output back, and fix anything it turns up.
+1. ✅ **v0.1.x (ComfyUI)**:
+   - service, control script, installer, update/rollback and uninstall;
+   - the self-extracting installer;
+   - laptop end-to-end tests, and a kill test for SIGTERM-ignoring children, `setsid` daemons
+     and `nohup` children.
+2. ✅ **v0.2.0 (InvokeAI)**, built 2026-09-28:
+   - the Invoke lock and a cu128 sync check;
+   - the unit, `invokeai.yaml`;
+   - `models sync` with v-pred handling;
+   - `update` from Invoke's own lock, with the driver check;
+   - database backup/restore;
+   - the ComfyUI migration;
+   - docs.
+   - Tests: 86 bats tests and the end-to-end test (§11).
+3. ⏳ **On the rig (you):**
+   1. Install v0.2.0 over v0.1.2, or fresh.
+   2. `local-ig verify`.
+   3. Start/stop cycles with `nvidia-smi`.
+   4. `models sync` with your real checkpoints, including v-pred ones.
+   5. A first image, a reference image, an outpaint.
+   6. Laptop access.
 
-## 11. Testing — what can and can't be proven on the laptop
+   Paste the output back.
+4. Then the admin app (§16): detailed plan first.
+
+## 11. Testing: what can and can't be proven on the laptop
 
 | On the laptop | Only on the rig |
 |---|---|
-| shellcheck on every script; bats tests of each command's logic, exit codes and notifications via stubs; install/uninstall/update/rollback against a temp `$HOME`; the lock resolves for the cu130/py3.13 target; cgroup kill semantics with a dummy unit | Real CUDA init; real VRAM freed after stop (`nvidia-smi`); GPU-busy threshold against an actual game; laptop → rig access |
+| shellcheck on everything | Real CUDA with torch cu128 on driver 595.99 |
+| 86 bats tests: control script, installer, upgrade and migration, update with the driver check, rollback with DB restore, uninstall, models sync against a fake Invoke API | VRAM freed after stop (`nvidia-smi`) |
+| The cu128 lock syncs with every hash verified | GPU-busy threshold against a real game |
+| `scripts/e2e-cpu.sh`, with CPU torch and real systemd (below) | Your real checkpoints: identification, v-pred, generation quality |
+| | Reference images and outpainting |
+| | Laptop → rig access |
 
-Known: torchaudio stopped releasing at 2.11, so the lock pairs torch 2.14.0 with torchaudio
-2.11.0. Its native libraries use torch's stable ABI (`abi3`). `import torchaudio` works with torch
-2.14 in the laptop test, and install's smoke test repeats that import on the rig. Only ComfyUI's
-audio nodes use torchaudio.
+`scripts/e2e-cpu.sh` runs these steps in order:
+1. Install **v0.1.2 (ComfyUI)** from its git tag and use it once.
+2. The **0.2 installer migrates it while it's running**.
+3. InvokeAI answers on the LAN.
+4. A real 8.8 MB SDXL LoRA is registered **in place** by the background sync.
+5. `stop` leaves no processes.
+6. `update` 6.14.1 → 6.14.2 from Invoke's lock.
+7. The older installer doesn't downgrade.
+8. `rollback` restores the database.
+9. `--uninstall` keeps the data.
 
-Laptop dev tools, all user-local and removable: **uv** in `~/.local/bin`, **shellcheck** via
-`uv tool install shellcheck-py`, and **bats-core** as a git submodule under `tests/`. Nothing
-from dnf, no sudo.
+Laptop dev tools, all user-local: **uv** in `~/.local/bin`, **shellcheck** via uv, **bats-core**
+as a submodule.
 
 ## 12. Later phase (not now): ultrawide wallpaper workflow
 
-The pipeline is a saved workflow in `workflows/`:
+> **Written for ComfyUI; to be reworked for InvokeAI** when the phase starts. The steps below
+> become a Canvas procedure: generate at 1344×768, widen the bbox with LaMa infill (as in the
+> README's "Extending an image sideways"), then use the Upscaling tab. The starter models include
+> 2x-AnimeSharpV4 and RealESRGAN. Candidate models and licences below still need re-checking,
+> and your existing Illustrious/NoobAI checkpoints come first.
+
+The original ComfyUI pipeline was a saved workflow in `workflows/`:
 1. Generate at 16:9, around 1920×1080 up to 2560×1440 depending on the model.
 2. Outpaint each side separately to 32:9 with *Pad Image for Outpainting* + a fill model.
 3. Upscale 4× with a model, downscale to exactly **5120×1440**, and optionally do a low-denoise
@@ -325,64 +328,69 @@ Suggested starting set: Z-Image or FLUX.2 klein 4B for dark and painterly images
 anime, FLUX.1 Fill for the sides, and UltraSharpV2 for the upscale. We'll re-verify all of this
 when the phase starts.
 
-## 13. Decisions (2026-09-27)
+## 13. Decisions
 
-- **No firewall rules**, now or later. ComfyUI listens on the LAN from the start.
+2026-09-27:
+- **No firewall rules**, now or later. The service listens on the LAN from the start.
 - The rig is at **10.10.51.45** (DHCP reservation).
 - Browser downloads of private-repo releases are fine.
-- Uninstall keeps models, images **and** ComfyUI settings/workflows by default. Each can be
+- Uninstall keeps models, images **and** user settings and workflows by default. Each can be
   purged with an explicit option.
 - Folder names and GPU thresholds (8 GB VRAM / 50 % utilization) are approved.
 - Laptop tools are approved: uv in `~/.local/bin`, shellcheck via uv, bats as a submodule.
+
+2026-09-28:
+- **InvokeAI replaces ComfyUI** as engine and interface. Neither ComfyUI's node graph nor SwarmUI
+  suited the owner. Invoke's own launcher app isn't used.
+- **`local-ig update` uses each Invoke release's own `uv.lock`**, not a fresh resolution.
+- **Port stays 8188.**
+- **ComfyUI leftovers move to `~/local-ig-user/comfyui-legacy/`**, and the README says
+  `--purge-user` removes them.
+- The rig's NVIDIA driver is **595.99**. Nobara lags upstream, so updates check the driver
+  before offering a new CUDA build.
+- The **admin app** is the next phase, after v0.2.0 passes on the rig (§16).
 
 ## 14. Roadmap
 
 | Phase | What | Status |
 |---|---|---|
-| v0.1.x | ComfyUI engine: service, control script, installer, update/rollback, uninstall | Built; v0.1.2 pre-release, not yet run on the rig |
-| **v0.2.0** | **InvokeAI replaces ComfyUI** as engine and interface (§15) | Proposed 2026-09-28, waiting on four decisions |
+| v0.1.x | ComfyUI engine: service, control script, installer, update/rollback, uninstall | Superseded by v0.2.0; never run on the rig |
+| **v0.2.0** | **InvokeAI replaces ComfyUI**: engine, model sync, Invoke-lock updates, migration (§3–§11) | Built and tested on the laptop 2026-09-28; pre-release; waiting for the rig |
 | **Admin app** | Desktop app for managing local-ig without a terminal (§16) | Outline only. Detailed plan starts once v0.2.0 passes on the rig |
-| Later | Ultrawide wallpapers (§12), reworked as a Canvas procedure for InvokeAI | Not started |
+| Later | Ultrawide wallpapers (§12), reworked as a Canvas procedure | Not started |
 
-## 15. v0.2.0: InvokeAI (proposed, not yet approved)
+## 15. How the InvokeAI switch was decided (2026-09-28)
 
-This is a summary of the proposal. When it's approved and built, it replaces the ComfyUI parts of
-§3–§9, and README/SETUP change with it.
-
-- **Engine:** InvokeAI 6.14.2, installed with uv into `~/local-ig` on Python 3.12.
-  - The lock is Invoke's own frozen `uv.lock` for the tag, exported with the `cuda` extra: torch
-    2.7.1+cu128, the set Invoke's launcher installs.
-  - The `invokeai` wheel's hash comes from PyPI.
-  - Invoke's launcher app isn't used; the systemd service is the launcher.
-- **Service:** `invokeai-web --root ~/local-ig-user/invokeai`.
-  - Host, port, image folder and models folder are set with `INVOKEAI_*` environment variables.
-  - Port 8188, listening on the LAN.
-  - Stopping works as now: the whole cgroup is killed, then VRAM is checked.
-- **Paths:**
-  - Images go to `~/Pictures/local-ig/images/` (UUID file names).
-  - Invoke's database and settings live in `~/local-ig-user/invokeai/`.
-  - Invoke's own models folder is `~/local-ig-models/invoke/`. Invoke deletes files only inside
-    that folder, so your files elsewhere under `~/local-ig-models` are never deleted by it.
-- **Models:** your checkpoints and LoRAs are registered in place.
-  - `local-ig models sync` does this, and it also runs in the background after each start.
-  - Checkpoints with the `v_pred` marker get Prediction Type `v_prediction`.
-  - Civitai works through download links plus an API key in `remote_api_tokens`.
-- **Update:** `local-ig update` installs the newest Invoke release from that release's own lock.
-  It shows a preview, asks, builds and tests the new version, then switches. The database is
-  backed up before each switch and restored on rollback.
-- **Migration:** the v0.2.0 installer upgrades a ComfyUI install in place.
-  - It removes the ComfyUI engine.
-  - It moves ComfyUI's settings, workflows and database to `~/local-ig-user/comfyui-legacy/`.
-  - Models and images stay where they are.
-- **Open decisions:**
-  1. The update source: Invoke's lock (recommended), or a fresh resolution.
-  2. The port: 8188 (recommended), or 9090.
-  3. ComfyUI's legacy user data: move it (recommended), or delete it.
-  4. ~~The rig's driver~~: answered 2026-09-28. It's 595.99, which meets cu128's ≥ 570.
-- **Driver lag:** Nobara ships NVIDIA drivers a little behind upstream. If a future Invoke
-  release needs a newer CUDA build than the driver supports, `local-ig update` must catch it
-  before switching. The smoke test already fails if CUDA is unavailable; the detailed plan adds
-  a driver check to the update preview.
+These facts, checked in InvokeAI 6.14.2's docs and source, shaped the design in §3–§8:
+- **PyTorch.**
+  - The Linux docs say `--torch-backend=cu128`.
+  - The launcher installs `invokeai[cuda]` from the release's frozen `uv.lock`, giving torch
+    2.7.1+cu128. That's what we use.
+  - `pins.json` gives Python 3.12.
+- **Paths.**
+  - Every path setting can be set with `INVOKEAI_*` environment variables.
+  - `outputs_dir` stores `images/<uuid>.png` plus ephemeral `tensors/` and `conditioning/`.
+  - The gallery is database-backed.
+- **Models.**
+  - `POST /api/v2/models/install?source=<path>&inplace=true` registers a file without copying
+    it. The body can override `prediction_type`.
+  - Downloaded models always go into `models_dir`.
+  - Deleting a model deletes its files **only if they're inside `models_dir`**, hence
+    `models_dir = ~/local-ig-models/invoke/`.
+  - `scan_models_on_startup` is meant for testing only, so it isn't used; `local-ig models sync`
+    does the registering instead.
+- **V-pred.**
+  - 6.14.2 probes every SDXL checkpoint as epsilon and ignores the `v_pred` key. The Prediction
+    Type is editable per model.
+  - Zero-terminal-SNR isn't applied; Invoke's code suggests CFG rescale 0.7.
+- **Civitai.**
+  - No Civitai integration.
+  - URL installs use the `Content-Disposition` file name and send `remote_api_tokens` as a
+    Bearer token, so a Civitai *download* link plus an API key works. This is checked in the
+    code, not tested live.
+- **Other settings.**
+  - PatchMatch needs system OpenCV on Linux, so it's off; LaMa is the default infill.
+  - SDXL prompts use the penultimate CLIP layer (CLIP skip 2).
 
 ## 16. Admin app (next phase after v0.2.0; outline only)
 
@@ -404,8 +412,9 @@ doesn't touch Invoke's settings, which stay in Invoke's own UI.
 
 **One engine.** The app runs `local-ig` commands and never re-implements their logic. The
 `local-ig` command line gains what the app needs:
-- `--json` output for `status`, `verify`, `update --check`, `models sync` and
-  `uninstall --plan`, the last showing what would be removed and what kept.
+- `--json` output for `status`, `verify`, `update --check` (including the driver check),
+  `models sync` (it already has `--json`) and `uninstall --plan`, the last showing what would be
+  removed and what kept.
 - JSON-lines progress events for long operations: update builds and model sync.
 - Non-interactive confirmations:
   - `update --yes` already exists.
@@ -425,8 +434,13 @@ doesn't touch Invoke's settings, which stay in Invoke's own UI.
 - A log view, following the journal.
 
 **Maintenance view.**
-- **Updates:** check, then show the preview (version change, release date, package changes)
-  before offering Apply, with build and test progress while it applies.
+- **Updates:** check, then show the preview before offering Apply, with build and test
+  progress while it applies. The preview shows:
+  - the version change and release date;
+  - the Python version;
+  - the **driver check**. If the NVIDIA driver is too old for the new PyTorch build, Apply is
+    disabled and the dialog says why.
+  - the package changes.
 - **Rollback.**
 - **Verify**, rendered as a readable checklist rather than raw text.
 - **Models sync**, with a summary of what was registered, what's already known and what's

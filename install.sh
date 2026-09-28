@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Install local-ig, or upgrade an existing install in place. Run by the release's self-extracting
-# installer (local-ig-install-<version>.sh), which unpacks this repo's files to a temp dir.
+# Install local-ig, or upgrade an existing install in place (including migrating a 0.1.x ComfyUI
+# install to InvokeAI). Run by the release's self-extracting installer (local-ig-install-<version>.sh),
+# which unpacks this repo's files to a temp dir.
 # Safe to re-run: finished steps are skipped, and config, models, images, workflows and settings
-# are never touched. Downloads the tested ComfyUI, uv and Python from their public sources
-# (checksums verified) and the Python packages from the lock file.
+# are never deleted. Downloads uv from its public release (checksum verified), Python via uv, and
+# InvokeAI with its Python packages from the lock file (hashes verified).
 set -euo pipefail
 
 src=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
@@ -23,10 +24,10 @@ preflight() {
     command -v "$c" >/dev/null 2>&1 || die "required command not found: $c"
   done
   local driver
-  driver=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1) \
-    || die "nvidia-smi failed; is the NVIDIA driver loaded?"
+  driver=$(driver_version)
+  [[ -n $driver ]] || die "nvidia-smi failed; is the NVIDIA driver loaded?"
   (( ${driver%%.*} >= MIN_DRIVER_MAJOR )) \
-    || die "NVIDIA driver $driver is too old; CUDA $TORCH_BACKEND needs >= $MIN_DRIVER_MAJOR"
+    || die "NVIDIA driver $driver is too old; PyTorch $TORCH_BACKEND needs >= $MIN_DRIVER_MAJOR"
   log "NVIDIA driver $driver ok"
 }
 
@@ -45,28 +46,66 @@ ensure_uv() {
 }
 
 install_files() {
-  mkdir -p "$LIG_HOME"/{bin,lib,share,config,input,temp,releases,cache}
+  mkdir -p "$LIG_HOME"/{bin,lib,share,config,releases,cache}
   touch "$LIG_HOME/$LIG_MARKER"
   install -m 755 "$src/bin/local-ig" "$LIG_HOME/bin/local-ig"
   install -m 755 "$src/uninstall.sh" "$LIG_HOME/uninstall.sh"
-  install -m 644 "$src/lib/common.sh" "$src/lib/release.sh" "$LIG_HOME/lib/"
+  install -m 644 "$src/lib/common.sh" "$src/lib/release.sh" "$src/lib/models_sync.py" "$LIG_HOME/lib/"
+  install -m 755 "$src/lib/invoke-lock.sh" "$LIG_HOME/lib/"
   install -m 644 "$src/desktop/local-ig.svg" "$LIG_HOME/share/local-ig.svg"
   install -m 644 "$src/versions.env" "$src/README.md" "$src/SETUP.md" "$LIG_HOME/"
   echo "$LOCAL_IG_VERSION" > "$LIG_HOME/VERSION"
 
-  # Config: written only if absent, so edits survive re-installs and updates.
+  # Config: written only if absent, so edits survive re-installs and upgrades.
   [[ -e $LIG_HOME/config/local-ig.conf ]] \
     || install -m 644 "$src/config/local-ig.conf.default" "$LIG_HOME/config/local-ig.conf"
-  [[ -e $LIG_HOME/config/extra_model_paths.yaml ]] \
-    || sed "s|@MODELS@|$LIG_MODELS|" "$src/config/extra_model_paths.yaml.in" > "$LIG_HOME/config/extra_model_paths.yaml"
+  mkdir -p "$LIG_INVOKE_ROOT"
+  [[ -e $LIG_INVOKE_ROOT/invokeai.yaml ]] \
+    || install -m 644 "$src/config/invokeai.yaml.in" "$LIG_INVOKE_ROOT/invokeai.yaml"
 
   local d
   for d in "${LIG_MODEL_DIRS[@]}"; do mkdir -p "$LIG_MODELS/$d"; done
-  mkdir -p "$LIG_USER" "$LIG_OUTPUT"
+  mkdir -p "$LIG_INVOKE_MODELS" "$LIG_OUTPUT"
+}
+
+# 0.1.x → 0.2.0: once InvokeAI is current, remove the ComfyUI engine and move ComfyUI's own user
+# data (settings, workflows, database) aside. Models and images are not touched. Safe to re-run.
+migrate_from_comfyui() {
+  local d removed=0 moved=0
+  for d in "$LIG_HOME"/releases/*/; do
+    [[ -d $d ]] || continue
+    if [[ $(release_engine "releases/$(basename "$d")") == comfyui ]]; then
+      rm -rf "${d:?}"; removed=1
+    fi
+  done
+  # A dangling previous link (it pointed at ComfyUI) can't be rolled back to.
+  [[ -e $LIG_HOME/previous ]] || rm -f "$LIG_HOME/previous"
+  rm -f "$LIG_HOME"/backups/comfyui.db.*
+  rm -rf "$LIG_HOME/config/extra_model_paths.yaml" "$LIG_HOME/input" "$LIG_HOME/temp"
+  if compgen -G "$LIG_HOME/python/cpython-3.13*" >/dev/null; then
+    uv_env
+    "$LIG_HOME/bin/uv" python uninstall 3.13 >/dev/null 2>&1 || true
+  fi
+
+  # ComfyUI kept its user data directly in ~/local-ig-user; InvokeAI's lives in invokeai/.
+  local legacy=$LIG_USER/comfyui-legacy item name
+  for item in "$LIG_USER"/* "$LIG_USER"/.[!.]*; do
+    [[ -e $item ]] || continue
+    name=$(basename "$item")
+    [[ $name == invokeai || $name == comfyui-legacy ]] && continue
+    mkdir -p "$legacy"
+    if [[ -e $legacy/$name ]]; then mv "$item" "$legacy/$name.$(date +%Y%m%d%H%M%S)"
+    else mv "$item" "$legacy/"; fi
+    moved=1
+  done
+  (( removed )) && log "removed the ComfyUI engine"
+  (( moved )) && log "moved ComfyUI's settings, workflows and database to $legacy"
+  return 0
 }
 
 fill() {  # <template> — replace @LIG_*@ placeholders with this install's paths
-  sed -e "s|@LIG_HOME@|$LIG_HOME|g" -e "s|@LIG_USER@|$LIG_USER|g" -e "s|@LIG_OUTPUT@|$LIG_OUTPUT|g" "$1"
+  sed -e "s|@LIG_HOME@|$LIG_HOME|g" -e "s|@LIG_USER@|$LIG_USER|g" -e "s|@LIG_OUTPUT@|$LIG_OUTPUT|g" \
+      -e "s|@LIG_MODELS@|$LIG_MODELS|g" "$1"
 }
 
 install_integration() {
@@ -93,7 +132,7 @@ main() {
     upgrading=1
     if unit_active; then
       was_on=1
-      step "Stopping ComfyUI for the upgrade"
+      step "Stopping the running service for the upgrade"
       "$LIG_HOME/bin/local-ig" stop
     fi
     step "Upgrading local-ig $(cat "$LIG_HOME/VERSION" 2>/dev/null || echo '?') → $LOCAL_IG_VERSION in $LIG_HOME"
@@ -105,45 +144,48 @@ main() {
   load_config
   ensure_uv
 
-  local lock=$src/lock/requirements-$COMFY_TAG.txt id cur cur_tag
-  id=$(release_id_for "$COMFY_TAG" "$lock")
+  local lock=$src/lock/invokeai-$INVOKE_VERSION.txt id cur cur_engine cur_version
+  id=$(release_id_for "$INVOKE_VERSION" "$lock")
   cur=$(release_target current)
-  cur_tag=$(release_tag "$cur")
+  cur_engine=$(release_engine "$cur")
+  cur_version=$(release_version "$cur")
   if [[ $cur == "releases/$id" ]]; then
-    step "ComfyUI $COMFY_TAG is already the current release"
-  elif [[ -n $cur_tag ]] && { version_lt "$COMFY_TAG" "$cur_tag" ||
-       { [[ $COMFY_TAG == "$cur_tag" ]] && [[ $(release_info "$cur" SOURCE) == update ]]; }; }; then
+    step "InvokeAI $INVOKE_VERSION is already the current release"
+  elif [[ $cur_engine == invokeai ]] && { version_lt "$INVOKE_VERSION" "$cur_version" ||
+       { [[ $INVOKE_VERSION == "$cur_version" ]] && [[ $(release_info "$cur" SOURCE) == update ]]; }; }; then
     # Never downgrade what `local-ig update` installed.
-    step "Keeping ComfyUI $cur_tag (from local-ig update; this installer's tested version is $COMFY_TAG)"
+    step "Keeping InvokeAI $cur_version (from local-ig update; this installer's tested version is $INVOKE_VERSION)"
   else
-    step "Building ComfyUI $COMFY_TAG ($id)${cur_tag:+ next to $cur_tag}"
-    local tgz=$LIG_HOME/cache/downloads/ComfyUI-$COMFY_TAG.tar.gz
-    download "$COMFY_URL" "$COMFY_SHA256" "$tgz"
-    build_and_test "$id" "$tgz" "$lock" installer \
-      || die "the new release failed its test; nothing was switched (current: ${cur_tag:-none})"
+    step "Building InvokeAI $INVOKE_VERSION ($id)${cur:+ next to the current $cur_engine $cur_version}"
+    build_and_test "$id" "$lock" installer "$INVOKE_VERSION" "$PYTHON_VERSION" \
+      || die "the new release failed its test; nothing was switched (current: ${cur_version:-none})"
     switch_release "$id"
-    log "current release: $id${cur:+ (previous: $(basename "$cur"), for local-ig rollback)}"
+    log "current release: $id"
+  fi
+  if [[ $cur_engine == comfyui ]]; then
+    step "Migrating from ComfyUI"
+    migrate_from_comfyui
   fi
 
   step "Installing the service, launcher and command"
   install_integration
 
   if (( was_on )); then
-    step "Starting ComfyUI again"
+    step "Starting InvokeAI again"
     "$LIG_HOME/bin/local-ig" start --force || true
   fi
 
   cat <<EOF
 
-Done. local-ig $LOCAL_IG_VERSION$( (( upgrading )) && echo " (upgraded)"), ComfyUI $(release_tag "$(release_target current)").
+Done. local-ig $LOCAL_IG_VERSION$( (( upgrading )) && echo " (upgraded)"), InvokeAI $(release_version "$(release_target current)").
 
   Turn on/off:  the "local-ig" app launcher, or: local-ig toggle
   Status:       local-ig status
   Laptop:       http://10.10.51.45:$PORT
-  New ComfyUI:  local-ig update
+  Your models:  $LIG_MODELS (registered with InvokeAI in place at each start)
+  Images:       $LIG_OUTPUT/images
+  New InvokeAI: local-ig update
   Uninstall:    local-ig uninstall
-  Models:       $LIG_MODELS
-  Images:       $LIG_OUTPUT
 EOF
 }
 

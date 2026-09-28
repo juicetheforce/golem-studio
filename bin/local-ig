@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# local-ig — turn ComfyUI on and off. Same command for the desktop launcher, a Stream Deck and a terminal.
+# local-ig — turn InvokeAI on and off. Same command for the desktop launcher, a Stream Deck and a terminal.
 set -euo pipefail
 
 here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
@@ -13,17 +13,20 @@ usage() {
   cat <<EOF
 usage: local-ig <command>
 
-  start [--open] [--force]   start ComfyUI and wait until it responds
+  start [--open] [--force]   start InvokeAI and wait until it responds; then register new
+                             model files in the background (see: models sync)
                              --open   open it in the browser once ready
                              --force  start even if a game is using the GPU
-  stop                       stop ComfyUI and confirm its VRAM was freed
+  stop                       stop InvokeAI and confirm its VRAM was freed
   toggle [--open] [--force]  start if off, stop if on
   status                     print "on" or "off"; exit 0 if on, 1 if off
-  update [--check] [--yes]   move to the newest ComfyUI release: shows what would change, asks,
+  models sync [--json]       register model files in ~/local-ig-models with InvokeAI, in place
+                             (needs InvokeAI running; never copies, moves or deletes files)
+  update [--check] [--yes]   move to the newest InvokeAI release: shows what would change, asks,
                              then builds it next to the current one, tests it, and switches
                              --check  only show what would change
                              --yes    apply without asking
-  rollback                   switch back to the previous ComfyUI release
+  rollback                   switch back to the previous InvokeAI release
   uninstall [--purge-…]      remove local-ig; keeps models, images, workflows and settings
                              (see: local-ig uninstall --help)
   inspect <file.safetensors> what a downloaded model is: folder, SDXL or not, v-prediction marker
@@ -80,7 +83,7 @@ cmd_start() {
 
   if unit_active; then
     log "on (already running)"
-    notify normal "ComfyUI is already on" "http://127.0.0.1:$PORT"
+    notify normal "InvokeAI is already on" "http://127.0.0.1:$PORT"
     (( open )) && open_browser
     return 0
   fi
@@ -96,22 +99,26 @@ cmd_start() {
   local waited=0
   until http_ok "$PORT"; do
     if ! unit_active; then
-      notify critical "local-ig failed to start" "ComfyUI exited. See: journalctl --user -u local-ig"
-      warn "ComfyUI exited during startup. Last log lines:"
+      notify critical "local-ig failed to start" "InvokeAI exited. See: journalctl --user -u local-ig"
+      warn "InvokeAI exited during startup. Last log lines:"
       journalctl --user -u "$LIG_UNIT" -n 20 --no-pager >&2 2>/dev/null || true
       exit 1
     fi
     if (( waited >= START_TIMEOUT )); then
       systemctl --user stop "$LIG_UNIT" || true
       notify critical "local-ig failed to start" "No response after ${START_TIMEOUT}s; stopped it again."
-      die "ComfyUI did not respond within ${START_TIMEOUT}s; stopped"
+      die "InvokeAI did not respond within ${START_TIMEOUT}s; stopped"
     fi
     sleep 1; (( waited += 1 ))
   done
 
   log "on"
-  notify normal "ComfyUI is on" "Ready at http://127.0.0.1:$PORT (took ${waited}s)"
+  notify normal "InvokeAI is on" "Ready at http://127.0.0.1:$PORT (took ${waited}s)"
   (( open )) && open_browser
+  # Register model files added since last time, in the background; notifies only if anything changed.
+  if (( AUTO_SYNC_MODELS )); then
+    setsid -f "$here/local-ig" models sync --notify >/dev/null 2>&1 || true
+  fi
   return 0
 }
 
@@ -158,7 +165,7 @@ cmd_stop() {
 
   local freed=$(( before - after )); (( freed < 0 )) && freed=0
   log "off"
-  notify normal "ComfyUI is off" "Freed $(mb_to_gb "$freed") GB VRAM. $(mb_to_gb "$after") GB now in use; no ComfyUI processes left."
+  notify normal "InvokeAI is off" "Freed $(mb_to_gb "$freed") GB VRAM. $(mb_to_gb "$after") GB now in use; no InvokeAI processes left."
 }
 
 cmd_status() {
@@ -173,7 +180,7 @@ cmd_rollback() {
   local was_on=0
   if unit_active; then was_on=1; cmd_stop; fi
   rollback_release
-  notify normal "local-ig rolled back" "Now on $(basename "$(release_target current)")"
+  notify normal "local-ig rolled back" "Now on InvokeAI $(release_version "$(release_target current)")"
   (( was_on )) && log "It was running; start it again with: local-ig start"
   return 0
 }
@@ -211,17 +218,31 @@ cmd_inspect() {
   if [[ $kind == LoRA ]]; then
     :
   elif has '"v_pred"'; then
-    echo "v-pred:    YES, marked in the file$(has '"ztsnr"' && echo ' (with zero terminal SNR)'). ComfyUI sets this up by itself."
+    echo "v-pred:    YES, marked in the file$(has '"ztsnr"' && echo ' (with zero terminal SNR)'). local-ig models sync"
+    echo "           registers it with Prediction Type v_prediction (README: V-prediction)."
   else
-    echo "v-pred:    no marker. ComfyUI will treat it as a normal (eps) model. If the Civitai page"
-    echo "           says v-pred / v-prediction, add a ModelSamplingDiscrete node (README: V-prediction)."
+    echo "v-pred:    no marker. InvokeAI will treat it as a normal (epsilon) model. If the Civitai page"
+    echo "           says v-pred / v-prediction, set Prediction Type in Invoke's Model Manager (README: V-prediction)."
   fi
 }
 
-# name==version lines from a lock file or `pip freeze`, normalised and sorted by name.
+# name==version for Linux x86_64, from a lock file (with environment markers) or `pip freeze`,
+# normalised and sorted by name. Where a lock lists a package twice for different platforms, the
+# local build (e.g. torch 2.7.1+cu128) wins.
 pkg_versions() {
-  grep -oE '^[A-Za-z0-9][A-Za-z0-9._-]*==[^ ;\\]+' "$1" \
-    | awk -F'==' '{ n = tolower($1); gsub(/[._]/, "-", n); print n "==" $2 }' | sort -u
+  awk '
+    /^[A-Za-z0-9]/ {
+      spec = $1
+      if ((i = index($0, ";")) > 0) {
+        m = substr($0, i)
+        if (m !~ /linux/) next
+        if (m ~ /aarch64/ && m !~ /x86_64/) next
+      }
+      if (split(spec, part, "==") < 2) next
+      name = tolower(part[1]); gsub(/[._]/, "-", name); ver = part[2]; sub(/\\$/, "", ver)
+      if (!(name in v) || ver ~ /\+/) v[name] = ver
+    }
+    END { for (n in v) print n "==" v[n] }' "$1" | LC_ALL=C sort
 }
 
 # Show what an update changes between two package lists: changed, added and removed.
@@ -231,7 +252,7 @@ pkg_diff() {  # <old list> <new list>
     | awk -F= '
         $2 == $3 { next }
         { line = sprintf("    %-44s %s → %s", $1, ($2 == "-" ? "(new)" : $2), ($3 == "-" ? "(removed)" : $3)) }
-        $1 ~ /^(torch|torchvision|torchaudio|comfyui-frontend-package)$/ { key = key line "\n"; next }
+        $1 ~ /^(invokeai|torch|torchvision|diffusers|transformers)$/ { key = key line "\n"; next }
         { rest = rest line "\n"; n++ }
         END {
           if (key == "" && n == 0) { print "    (no package changes)"; exit }
@@ -253,62 +274,72 @@ cmd_update() {
   # shellcheck source=versions.env
   source "$LIG_HOME/versions.env"
 
-  local cur cur_tag api latest published
+  local cur cur_version api tag latest published
   cur=$(release_target current)
-  cur_tag=$(release_tag "$cur")
-  api=$(curl -fsSL -m 20 "https://api.github.com/repos/$COMFY_REPO/releases/latest") \
-    || die "could not ask GitHub for the latest ComfyUI release"
-  latest=$(grep -oE '"tag_name": *"[^"]+"' <<<"$api" | head -1 | cut -d'"' -f4)
+  cur_version=$(release_version "$cur")
+  [[ $(release_engine "$cur") == invokeai ]] \
+    || die "this install still runs ComfyUI; run the local-ig 0.2 installer to move it to InvokeAI"
+  api=$(curl -fsSL -m 20 "https://api.github.com/repos/$INVOKE_REPO/releases/latest") \
+    || die "could not ask GitHub for the latest InvokeAI release"
+  tag=$(grep -oE '"tag_name": *"[^"]+"' <<<"$api" | head -1 | cut -d'"' -f4)
   published=$(grep -oE '"published_at": *"[^"]+"' <<<"$api" | head -1 | cut -d'"' -f4)
-  [[ -n $latest ]] || die "could not read the latest ComfyUI release from GitHub"
+  latest=${tag#v}
+  [[ -n $latest ]] || die "could not read the latest InvokeAI release from GitHub"
 
-  if [[ $latest == "$cur_tag" ]] || version_lt "$latest" "$cur_tag"; then
-    log "ComfyUI $cur_tag is the newest release; nothing to update."
+  if [[ $latest == "$cur_version" ]] || version_lt "$latest" "$cur_version"; then
+    log "InvokeAI $cur_version is the newest release; nothing to update."
     return 0
   fi
 
-  local work=$LIG_HOME/cache/update-$latest
+  # Not under cache/: uv refuses to export a project that sits inside its own cache dir.
+  local work=$LIG_HOME/work/update-$latest
   rm -rf "$work"; mkdir -p "$work"
   # shellcheck disable=SC2064  # expand $work now
   trap "rm -rf '$work'" EXIT
-  log "Fetching ComfyUI $latest and resolving its Python packages…"
-  local tgz=$work/ComfyUI-$latest.tar.gz sha
-  download "$(comfy_tarball_url "$latest")" "" "$tgz"
-  sha=$(sha256sum "$tgz" | cut -d' ' -f1)
-  tar -xzf "$tgz" -C "$work" --wildcards '*/requirements.txt' --strip-components=1
-
-  # Fresh resolution for the running Python. PyTorch: the newest release that is at least two
-  # weeks old, as ComfyUI's README recommends.
+  log "Fetching InvokeAI $latest's own package lock…"
   uv_env
-  local cutoff py=$LIG_HOME/$cur/.venv/bin/python
-  cutoff=$(date -u -d '14 days ago' +%Y-%m-%dT%H:%M:%SZ)
-  "$LIG_HOME/bin/uv" pip compile "$work/requirements.txt" --python "$py" \
-      --torch-backend "$TORCH_BACKEND" --generate-hashes --no-header --quiet \
-      --exclude-newer-package "torch=$cutoff" --exclude-newer-package "torchvision=$cutoff" \
-      --exclude-newer-package "torchaudio=$cutoff" -o "$work/requirements.lock" \
-    || die "could not resolve ComfyUI $latest's Python packages; nothing was changed"
+  UV=$LIG_HOME/bin/uv "$LIG_HOME/lib/invoke-lock.sh" "$latest" "$TORCH_EXTRA" "$work" > "$work/requirements.lock" \
+    || die "could not get InvokeAI $latest's package lock; nothing was changed"
+  local python; python=$(cat "$work/python-version")
 
-  "$LIG_HOME/bin/uv" pip freeze --python "$py" > "$work/current.txt"
+  # The driver check: Nobara's NVIDIA driver lags upstream, so a newer CUDA build may not run on it.
+  local cuda need drv driver_ok=1 driver_line
+  cuda=$(lock_cuda_tag "$work/requirements.lock")
+  need=$(min_driver_for "$cuda")
+  drv=$(driver_version)
+  if [[ -z $cuda ]]; then
+    driver_line="no CUDA build in this lock ($TORCH_BACKEND)"
+  elif [[ -z $drv ]]; then
+    driver_ok=0; driver_line="can't read the NVIDIA driver version (nvidia-smi failed)"
+  elif (( ${drv%%.*} >= need )); then
+    driver_line="$drv installed; PyTorch $cuda needs >= $need. OK"
+  else
+    driver_ok=0; driver_line="$drv installed, but PyTorch $cuda needs >= $need. Update the NVIDIA driver first."
+  fi
+
+  if [[ -f $LIG_HOME/$cur/requirements.lock ]]; then cp "$LIG_HOME/$cur/requirements.lock" "$work/current.txt"
+  else "$LIG_HOME/bin/uv" pip freeze --python "$LIG_HOME/$cur/.venv/bin/python" > "$work/current.txt"; fi
   pkg_versions "$work/current.txt" > "$work/old"
   pkg_versions "$work/requirements.lock" > "$work/new"
 
   local id; id=$(release_id_for "$latest" "$work/requirements.lock")
   cat <<EOF
 
-ComfyUI update available
-  ComfyUI:   $cur_tag → $latest (released ${published%%T*})
-             https://github.com/$COMFY_REPO/releases/tag/$latest
-  Download:  sha256 $sha
-             (GitHub publishes no checksum for release source archives, so this can't be verified)
-  Packages (freshly resolved; PyTorch no newer than ${cutoff%%T*}):
+InvokeAI update available
+  InvokeAI:  $cur_version → $latest (released ${published%%T*})
+             https://github.com/$INVOKE_REPO/releases/tag/$tag
+  Python:    $python
+  Driver:    $driver_line
+  Packages (from InvokeAI $latest's own uv.lock; the invokeai wheel's hash is PyPI's):
 $(pkg_diff "$work/old" "$work/new")
 
-  What happens: $latest is built next to $cur_tag and smoke-tested on a spare port.
-  Only if that passes does it switch over (stopping ComfyUI briefly if it's running).
-  $cur_tag stays installed: \`local-ig rollback\` switches back.
+  What happens: $latest is built next to $cur_version and smoke-tested on a spare port.
+  Only if that passes does it switch over (stopping InvokeAI briefly if it's running).
+  Invoke's database is backed up first; \`local-ig rollback\` switches back and restores it.
   Not touched: config, models, images, workflows and settings.
 
 EOF
+  (( driver_ok )) || die "not applied: the NVIDIA driver is too old for InvokeAI $latest's PyTorch build"
   (( check )) && return 0
   if (( ! yes )); then
     [[ -t 0 ]] || die "not applied: run 'local-ig update' in a terminal to confirm, or add --yes"
@@ -317,18 +348,36 @@ EOF
     [[ $answer == [yY]* ]] || { log "Not applied."; return 0; }
   fi
 
-  log "Building ComfyUI $latest…"
-  if ! build_and_test "$id" "$tgz" "$work/requirements.lock" update; then
-    notify critical "ComfyUI update failed" "$latest failed its test; still on $cur_tag."
-    die "ComfyUI $latest failed its test; nothing was switched (still on $cur_tag)"
+  log "Building InvokeAI $latest…"
+  if ! build_and_test "$id" "$work/requirements.lock" update "$latest" "$python"; then
+    notify critical "InvokeAI update failed" "$latest failed its test; still on $cur_version."
+    die "InvokeAI $latest failed its test; nothing was switched (still on $cur_version)"
   fi
   local was_on=0
   if unit_active; then was_on=1; cmd_stop; fi
   switch_release "$id"
-  log "Switched to ComfyUI $latest (previous: $cur_tag, for local-ig rollback)."
+  log "Switched to InvokeAI $latest (previous: $cur_version, for local-ig rollback)."
   (( was_on )) && cmd_start --force
-  notify normal "ComfyUI updated" "Now on $latest. Back to $cur_tag: local-ig rollback"
+  notify normal "InvokeAI updated" "Now on $latest. Back to $cur_version: local-ig rollback"
   return 0
+}
+
+cmd_models() {
+  local sub=${1:-}; shift || true
+  [[ $sub == sync ]] || { usage >&2; exit 64; }
+  local args=() arg
+  for arg in "$@"; do
+    case $arg in
+      --json|--notify) args+=("$arg") ;;
+      *) usage >&2; exit 64 ;;
+    esac
+  done
+  if ! unit_active || ! http_ok "$PORT"; then
+    die "InvokeAI isn't running; start it first (local-ig start). Starting it also runs this sync."
+  fi
+  local py=${LOCAL_IG_HELPER_PYTHON:-$LIG_HOME/current/.venv/bin/python}
+  "$py" "$here/../lib/models_sync.py" --port "$PORT" --models-dir "$LIG_MODELS" \
+    --invoke-models-dir "$LIG_INVOKE_MODELS" "${args[@]}"
 }
 
 cmd_uninstall() {
@@ -347,22 +396,24 @@ cmd_verify() {
   echo "status:    $(cmd_status || true)"
   echo "port:      $PORT"
   local d
-  for d in "$LIG_MODELS" "$LIG_USER" "$LIG_OUTPUT"; do
+  for d in "$LIG_MODELS" "$LIG_INVOKE_MODELS" "$LIG_INVOKE_ROOT" "$LIG_OUTPUT"; do
     printf 'dir:       %s %s\n' "$d" "$([[ -d $d ]] && echo ok || echo MISSING)"
   done
   echo "driver:    $(nvidia-smi --query-gpu=name,driver_version,memory.used,memory.total --format=csv,noheader 2>&1)"
   echo "gpu apps:  $(gpu_compute_pids | tr '\n' ' ')"
   if [[ -x $py ]]; then
     echo "python:    $("$py" -c 'import sys; print(sys.version.split()[0])' 2>&1)"
-    echo "torch:     $("$py" -c 'import torch, torchvision, torchaudio; print(torch.__version__, "cuda", torch.version.cuda, "available", torch.cuda.is_available(), torch.cuda.get_device_name(0) if torch.cuda.is_available() else "-", "| torchvision", torchvision.__version__, "| torchaudio", torchaudio.__version__)' 2>&1 | tail -1)"
+    echo "invokeai:  $(release_version "$(release_target current)") (release $(release_info "$(release_target current)" SOURCE))"
+    echo "torch:     $("$py" -c 'import torch, torchvision; print(torch.__version__, "cuda", torch.version.cuda, "available", torch.cuda.is_available(), torch.cuda.get_device_name(0) if torch.cuda.is_available() else "-", "| torchvision", torchvision.__version__)' 2>&1 | tail -1)"
   else
     echo "python:    MISSING ($py)"
   fi
   if unit_active; then
     local ip
     ip=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1;i<NF;i++) if ($i=="src") print $(i+1)}')
-    echo "local:     $(curl -fsS -m 3 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/system_stats" 2>&1 || true)"
-    echo "lan:       ${ip:-?} → $(curl -fsS -m 3 -o /dev/null -w '%{http_code}' "http://$ip:$PORT/system_stats" 2>&1 || true)"
+    echo "local:     $(curl -fsS -m 3 "http://127.0.0.1:$PORT/api/v1/app/version" 2>&1 || true)"
+    echo "lan:       ${ip:-?} → $(curl -fsS -m 3 -o /dev/null -w '%{http_code}' "http://$ip:$PORT/api/v1/app/version" 2>&1 || true)"
+    echo "models:    $(curl -fsS -m 5 "http://127.0.0.1:$PORT/api/v2/models/" 2>/dev/null | grep -o '"key"' | wc -l) registered with InvokeAI"
     echo "unit pids: $(unit_pids | tr '\n' ' ')"
   fi
 }
@@ -375,6 +426,7 @@ main() {
     toggle)   take_lock; cmd_toggle "$@" ;;
     status)   cmd_status ;;
     update)   take_lock; cmd_update "$@" ;;
+    models)   cmd_models "$@" ;;
     rollback) take_lock; cmd_rollback ;;
     uninstall) cmd_uninstall "$@" ;;
     inspect)  cmd_inspect "$@" ;;

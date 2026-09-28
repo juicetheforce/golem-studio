@@ -13,7 +13,7 @@ cd "$repo"
 source versions.env
 
 [[ -z $(git status --porcelain) ]] || { echo "working tree not clean" >&2; exit 1; }
-[[ -f lock/requirements-$COMFY_TAG.txt ]] || { echo "missing lock for $COMFY_TAG; run scripts/lock.sh" >&2; exit 1; }
+[[ -f lock/invokeai-$INVOKE_VERSION.txt ]] || { echo "missing lock for InvokeAI $INVOKE_VERSION; run scripts/lock.sh" >&2; exit 1; }
 
 shellcheck -x bin/local-ig lib/*.sh install.sh uninstall.sh installer/stub.sh scripts/*.sh
 tests/bats/bin/bats tests/
@@ -39,7 +39,7 @@ Download \`$file\` below. It's the only file you need.
 bash ~/Downloads/$file
 \`\`\`
 
-**Move to the newest ComfyUI release** (any time, no new installer needed; shows the changes and asks first):
+**Move to the newest InvokeAI release** (any time, no new installer needed; shows the changes, including a driver check, and asks first):
 \`\`\`
 local-ig update
 \`\`\`
@@ -52,14 +52,16 @@ local-ig uninstall
 or \`bash ~/Downloads/$file --uninstall\`
 
 The installer checks its own contents before touching anything and is safe to re-run. An upgrade
-stops ComfyUI first if it's running and never touches your config, models, images, workflows or
-settings. Details: README.md and SETUP.md.
+stops the service first if it's running and never touches your config, models, images, workflows or
+settings. Upgrading from 0.1.x (ComfyUI) migrates to InvokeAI in place: the ComfyUI engine is removed,
+its settings and workflows move to ~/local-ig-user/comfyui-legacy/, and models and images stay.
+Details: README.md and SETUP.md.
 
-ComfyUI $COMFY_TAG · PyTorch $TORCH_VERSION ($TORCH_BACKEND) · Python $PYTHON_VERSION · uv $UV_VERSION
+InvokeAI $INVOKE_VERSION · PyTorch from Invoke's lock ($TORCH_EXTRA, $TORCH_BACKEND; needs NVIDIA driver ≥ $MIN_DRIVER_MAJOR) · Python $PYTHON_VERSION · uv $UV_VERSION
 
 <sub>sha256 of $file: \`$sha\`</sub>
 EOF
 )
-git tag -a "$tag" -m "local-ig $tag (ComfyUI $COMFY_TAG, torch $TORCH_VERSION $TORCH_BACKEND)"
+git tag -a "$tag" -m "local-ig $tag (InvokeAI $INVOKE_VERSION, $TORCH_BACKEND)"
 git push origin "$tag"
 gh release create "$tag" "dist/$file" --title "local-ig $tag" "${flags[@]}" --notes "$notes"

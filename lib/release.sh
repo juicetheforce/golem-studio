@@ -1,11 +1,12 @@
 # shellcheck shell=bash
-# Building, testing and switching ComfyUI releases. Shared by install.sh and `local-ig update`.
-# Needs lib/common.sh sourced first, plus TORCH_BACKEND and PYTHON_VERSION from versions.env.
+# Building, testing and switching InvokeAI releases. Shared by install.sh and `local-ig update`.
+# Needs lib/common.sh sourced first, plus TORCH_BACKEND from versions.env.
 
 SMOKE_UNIT=local-ig-smoke.service
 SMOKE_PORT=${LOCAL_IG_SMOKE_PORT:-18188}
 MIN_FREE_GB=${LOCAL_IG_MIN_FREE_GB:-20}
-COMFY_REPO=Comfy-Org/ComfyUI
+# shellcheck disable=SC2034  # used by bin/local-ig
+INVOKE_REPO=invoke-ai/InvokeAI
 
 # download <url> <sha256 or ""> <dest> — skipped when dest already has the right checksum.
 # With an empty sha256 (the source publishes none) the file is downloaded unverified.
@@ -20,11 +21,9 @@ download() {
   mv "$dest.part" "$dest"
 }
 
-comfy_tarball_url() { printf 'https://github.com/%s/archive/refs/tags/%s.tar.gz\n' "$COMFY_REPO" "$1"; }
-
-# release_id_for <comfy tag> <lock file> — tag + short hash of the lock, so a package-only change
-# gets its own directory.
-release_id_for() { printf '%s-%s\n' "$1" "$(sha256sum "$2" | cut -c1-8)"; }
+# release_id_for <invoke version> <lock file> — version + short hash of the lock, so a
+# package-only change gets its own directory.
+release_id_for() { printf 'invokeai-%s-%s\n' "$1" "$(sha256sum "$2" | cut -c1-8)"; }
 
 # release_info <releases/id> <key> — a value from the release's .release file.
 release_info() {
@@ -33,11 +32,20 @@ release_info() {
   return 0
 }
 
-# ComfyUI tag of a release dir; falls back to the dir name for releases built before .release existed.
-release_tag() {
-  local t; t=$(release_info "$1" COMFY_TAG)
-  if [[ -z $t && -n $1 ]]; then t=$(basename "$1"); t=${t%-*}; fi
-  printf '%s\n' "$t"
+# Engine of a release dir: invokeai, or comfyui for releases from local-ig 0.1.x.
+release_engine() {
+  [[ -n $1 ]] || return 0
+  local e; e=$(release_info "$1" ENGINE)
+  printf '%s\n' "${e:-comfyui}"
+}
+
+# Engine version of a release dir (InvokeAI version, or the ComfyUI tag for 0.1.x releases).
+release_version() {
+  [[ -n $1 ]] || return 0
+  local v; v=$(release_info "$1" VERSION)
+  [[ -z $v ]] && v=$(release_info "$1" COMFY_TAG)
+  if [[ -z $v ]]; then v=$(basename "$1"); v=${v%-*}; fi
+  printf '%s\n' "$v"
 }
 
 version_lt() { [[ $1 != "$2" && $(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1) == "$1" ]]; }
@@ -48,21 +56,21 @@ check_disk() {
   (( avail_gb >= MIN_FREE_GB )) || die "only ${avail_gb} GB free in $LIG_HOME; need ${MIN_FREE_GB} GB"
 }
 
-# build_release <id> <ComfyUI tarball> <lock file> <source: installer|update>
+# build_release <id> <lock file> <source: installer|update> <invoke version> <python version>
 build_release() {
-  local id=$1 tgz=$2 lock=$3 source=$4 dir=$LIG_HOME/releases/$1
+  local id=$1 lock=$2 source=$3 version=$4 python=$5 dir=$LIG_HOME/releases/$1
   if [[ -f $dir/.complete ]]; then log "release $id already built"; return 0; fi
-  rm -rf "$dir"; mkdir -p "$dir/ComfyUI"
-  tar -xzf "$tgz" -C "$dir/ComfyUI" --strip-components=1
+  rm -rf "$dir"; mkdir -p "$dir"
 
   uv_env
   local uv=$LIG_HOME/bin/uv
-  "$uv" python install --no-bin "$PYTHON_VERSION"
-  "$uv" venv --quiet --python "$PYTHON_VERSION" "$dir/.venv"
-  log "installing Python packages ($TORCH_BACKEND; several GB the first time)"
+  "$uv" python install --no-bin "$python"
+  "$uv" venv --quiet --python "$python" "$dir/.venv"
+  log "installing InvokeAI $version and its Python packages ($TORCH_BACKEND; several GB the first time)"
   "$uv" pip sync --require-hashes --torch-backend "$TORCH_BACKEND" --python "$dir/.venv/bin/python" "$lock"
   cp "$lock" "$dir/requirements.lock"
-  printf 'COMFY_TAG=%s\nSOURCE=%s\nBUILT=%s\n' "${id%-*}" "$source" "$(date -Iseconds)" > "$dir/.release"
+  printf 'ENGINE=invokeai\nVERSION=%s\nSOURCE=%s\nPYTHON=%s\nBUILT=%s\n' \
+    "$version" "$source" "$python" "$(date -Iseconds)" > "$dir/.release"
   touch "$dir/.complete"
 }
 
@@ -71,8 +79,9 @@ stop_smoke() {
   systemctl --user reset-failed "$SMOKE_UNIT" >/dev/null 2>&1 || true
 }
 
-# Start a release on a spare localhost port with throwaway dirs; the real database, workflows
-# and images are not touched. Runs as a transient unit so every process gets cleaned up.
+# Start a release on a spare localhost port with a throwaway root, models and outputs dir and an
+# in-memory database: the real database, models, images and settings are not touched. Runs as a
+# transient unit so every process gets cleaned up.
 smoke_test() {  # <release id>
   local dir=$LIG_HOME/releases/$1 py tmp
   py=$dir/.venv/bin/python
@@ -83,25 +92,19 @@ smoke_test() {  # <release id>
   log "checking PyTorch"
   local cuda_check='assert torch.cuda.is_available(), "CUDA not available"; print("GPU:", torch.cuda.get_device_name(0))'
   [[ $TORCH_BACKEND == cpu ]] && cuda_check='print("CPU build")'
-  "$py" -c "import torch, torchvision, torchaudio; print('torch', torch.__version__, 'cuda', torch.version.cuda); $cuda_check" \
+  "$py" -c "import torch, torchvision, invokeai.version as v; print('invokeai', v.__version__, '| torch', torch.__version__, 'cuda', torch.version.cuda); $cuda_check" \
     || return 1
 
-  log "starting ComfyUI ${1%-*} on 127.0.0.1:$SMOKE_PORT for a test"
+  log "starting InvokeAI $(release_version "releases/$1") on 127.0.0.1:$SMOKE_PORT for a test"
   tmp=$(mktemp -d)
-  mkdir -p "$tmp"/{out,user,in,temp}
+  mkdir -p "$tmp"/{root,out,models}
   stop_smoke
-  local extra=()
-  # shellcheck disable=SC2206  # word-splitting EXTRA_ARGS is intended, as in the unit
-  [[ -n ${EXTRA_ARGS:-} ]] && extra=($EXTRA_ARGS)
   systemd-run --user --quiet --collect --unit="$SMOKE_UNIT" \
     -p KillMode=control-group -p TimeoutStopSec=20 -p Environment=PYTHONUNBUFFERED=1 \
     -p "Environment=TORCHINDUCTOR_CACHE_DIR=$TORCHINDUCTOR_CACHE_DIR TRITON_CACHE_DIR=$TRITON_CACHE_DIR" \
-    --working-directory="$dir/ComfyUI" \
-    "$py" main.py --listen 127.0.0.1 --port "$SMOKE_PORT" --disable-auto-launch \
-      --extra-model-paths-config "$LIG_HOME/config/extra_model_paths.yaml" \
-      --output-directory "$tmp/out" --user-directory "$tmp/user" \
-      --input-directory "$tmp/in" --temp-directory "$tmp/temp" \
-      --database-url sqlite:///:memory: "${extra[@]}"
+    -p "Environment=INVOKEAI_HOST=127.0.0.1 INVOKEAI_PORT=$SMOKE_PORT INVOKEAI_USE_MEMORY_DB=true INVOKEAI_LOG_FORMAT=plain" \
+    -p "Environment=INVOKEAI_OUTPUTS_DIR=$tmp/out INVOKEAI_MODELS_DIR=$tmp/models" \
+    "$dir/.venv/bin/invokeai-web" --root "$tmp/root"
 
   local waited=0 ok=0
   while (( waited < START_TIMEOUT )); do
@@ -112,11 +115,11 @@ smoke_test() {  # <release id>
   (( ok )) || journalctl --user -u "$SMOKE_UNIT" -n 30 --no-pager >&2 2>/dev/null || true
   stop_smoke
   rm -rf "$tmp"
-  (( ok )) && log "ComfyUI responded after ${waited}s"
+  (( ok )) && log "InvokeAI responded after ${waited}s"
   (( ok ))
 }
 
-# build_and_test <id> <tarball> <lock> <source> — leaves nothing behind if the test fails.
+# build_and_test <id> <lock> <source> <version> <python> — leaves nothing behind if the test fails.
 build_and_test() {
   check_disk
   build_release "$@"
@@ -125,3 +128,20 @@ build_and_test() {
     return 1
   fi
 }
+
+# Minimum NVIDIA driver major version for a PyTorch CUDA build tag (cu128 → 525, cu130 → 580).
+# CUDA 12.x wheels run on >= 525 through minor-version compatibility; 13.x need >= 580.
+min_driver_for() {
+  case $1 in
+    cu11*) echo 450 ;;
+    cu12*) echo 525 ;;
+    cu13*) echo 580 ;;
+    *) echo 0 ;;
+  esac
+}
+
+# CUDA build tag of the torch in a lock file ("cu128"), or empty for CPU/other builds.
+lock_cuda_tag() { grep -oE '^torch==[^ ]+\+cu[0-9]+' "$1" | head -1 | grep -oE 'cu[0-9]+$' || true; }
+
+# The installed NVIDIA driver version ("595.99"), or empty.
+driver_version() { nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1 | tr -d ' ' || true; }

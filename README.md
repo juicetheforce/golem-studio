@@ -1,10 +1,11 @@
 # local-ig
 
-Local image generation on the gaming rig. ComfyUI runs as an on/off service: it runs when you
-turn it on, and when you turn it off it leaves no VRAM, RAM or processes behind.
+Local image generation on the gaming rig. InvokeAI runs as an on/off service: it runs when you
+turn it on, and when you turn it off it leaves no VRAM, RAM or processes behind. You use it in a
+browser, on the rig or on the laptop.
 
-> **Status: v0.1.2 pre-release.** Tested on the laptop; not yet run on the rig. The design is
-> in [PLAN.md](PLAN.md).
+> **Status: v0.2.0 pre-release.** InvokeAI replaces ComfyUI. Tested on the laptop; not yet run on
+> the rig. The design is in [PLAN.md](PLAN.md).
 
 To rebuild from scratch after a reformat, see [SETUP.md](SETUP.md).
 
@@ -16,6 +17,7 @@ To rebuild from scratch after a reformat, see [SETUP.md](SETUP.md).
 | Turn it on and open the UI | The launcher does this automatically. From a terminal: `local-ig start --open` |
 | Check whether it's running | `local-ig status` prints `on` or `off` (exit code 0 or 1) |
 | Turn it off | `local-ig stop`. A notification confirms how much VRAM was freed. |
+| Register new model files | Happens by itself at every start. By hand: `local-ig models sync` |
 | Find out what a downloaded model is | `local-ig inspect <file.safetensors>` (see [Models](#models-from-civitai-illustrious-and-noobai)) |
 
 - **It won't start while a game is using the GPU.** You get a warning notification instead.
@@ -27,19 +29,26 @@ To rebuild from scratch after a reformat, see [SETUP.md](SETUP.md).
 Turn it on at the rig, then open **http://10.10.51.45:8188** on the laptop. That address is the
 rig's DHCP reservation on the router.
 
-ComfyUI has no login, so anything on the home network can use it while it's on. It's off
-whenever you're not using it.
+InvokeAI has no login in this setup, so anything on the home network can use it while it's on,
+including its model manager. It's off whenever you're not using it.
 
 ## Where things live (rig)
 
 | What | Where | Survives reinstall / uninstall? |
 |---|---|---|
-| Models | `~/local-ig-models/` (checkpoints, loras, vae, upscale_models, …) | Yes. Deleted only with `--purge-models` |
-| Generated images | `~/Pictures/local-ig/` | Yes. Deleted only with `--purge-images` |
-| ComfyUI, Python, venvs | `~/local-ig/` | No. Disposable, rebuilt by install |
-| Settings and saved workflows | `~/local-ig-user/` | Yes. Deleted only with `--purge-user` |
-| Config: port, GPU-busy limits, extra ComfyUI flags | `~/local-ig/config/local-ig.conf` | Survives update and re-install. Removed by uninstall |
+| Your model files | `~/local-ig-models/` (`checkpoints/`, `loras/`, `vae/`, …) | Yes. Deleted only with `--purge-models` |
+| Models downloaded through Invoke | `~/local-ig-models/invoke/` (Invoke manages this folder; don't put files in it yourself) | Yes. Deleted only with `--purge-models` |
+| Generated images | `~/Pictures/local-ig/images/` (file names are IDs like `3f2a….png`; thumbnails in `images/thumbnails/`) | Yes. Deleted only with `--purge-images` |
+| Images from the ComfyUI days | `~/Pictures/local-ig/` (top level) | Yes. Deleted only with `--purge-images` |
+| InvokeAI's settings and database (gallery, boards, model list, workflows) | `~/local-ig-user/invokeai/` (settings file: `invokeai.yaml`) | Yes. Deleted only with `--purge-user` |
+| Old ComfyUI settings, workflows and database | `~/local-ig-user/comfyui-legacy/` | Yes. Deleted only with `--purge-user` |
+| InvokeAI, Python, venvs | `~/local-ig/` | No. Disposable, rebuilt by install |
+| local-ig settings: port, GPU-busy limits | `~/local-ig/config/local-ig.conf` | Survives update and re-install. Removed by uninstall |
 | Service unit | `~/.config/systemd/user/local-ig.service` | Removed by uninstall |
+
+The gallery lives in Invoke's database. The image files alone are all still there, but Invoke's
+gallery, boards and image details need the database in `~/local-ig-user/invokeai/`, so keep the
+two together when you back up.
 
 ## Models from Civitai (Illustrious and NoobAI)
 
@@ -70,88 +79,118 @@ the folder it belongs in, and whether it's marked as v-prediction:
 $ local-ig inspect ~/Downloads/someNoobaiMerge_vpred10.safetensors
 type:      SDXL checkpoint (Illustrious, NoobAI, Pony and SDXL are all this)
 folder:    ~/local-ig-models/checkpoints/
-v-pred:    no marker. ComfyUI will treat it as a normal (eps) model. …
+v-pred:    no marker. InvokeAI will treat it as a normal (epsilon) model. …
 ```
 
-New files show up in ComfyUI's model lists after you press **R** in the browser tab or reload
-the page. There's no need to restart ComfyUI.
+### How your files get into InvokeAI
+
+Your files stay where they are. They're **registered in place**: Invoke records each file's path
+and never copies or moves it.
+
+- **Automatic:** every `local-ig start` registers any file in `~/local-ig-models` that Invoke
+  doesn't know yet. It runs in the background once Invoke is up, and a notification says what
+  it registered. Invoke hashes each new file once, which takes a few seconds per checkpoint.
+- **By hand**, while it's running: `local-ig models sync`. It prints what it registered, what
+  Invoke already knew, what it couldn't register and why, and which registered files have gone
+  missing. It never removes anything.
+- **V-pred checkpoints:** files carrying the `v_pred` marker are registered with Prediction Type
+  `v_prediction` automatically. See [V-prediction](#v-prediction-noobai-v-pred-checkpoints).
+
+### Adding models later
+
+Either of these works:
+
+1. **Drop the file into the right folder**, e.g. `~/local-ig-models/checkpoints/`, then start
+   local-ig. If it's already running, run `local-ig models sync`.
+2. **Use Invoke's Model Manager** (the **Models** tab):
+   - **Add Model → URL or Local Path.**
+     - For a file on the rig, paste its path and tick **In-place install**, so it stays where it
+       is. Without the tick, Invoke copies it into its own folder.
+     - For a download, paste a direct download link. Invoke saves the file in
+       `~/local-ig-models/invoke/`.
+   - **Scan Folder** lists the models in a folder and installs the ones you pick. Tick
+     **In-place install** here too.
+   - **Starter Models** offers Invoke's curated downloads, such as the IP-Adapter needed for
+     [reference images](#using-a-reference-image).
+
+**Civitai links:** Invoke has no Civitai integration, so a model *page* link
+(`civitai.com/models/…`) doesn't work.
+- Use the file's *download* link: right-click the Download button on the page and copy the link.
+  It looks like `https://civitai.com/api/download/models/<number>`.
+- Civitai needs an API key for most downloads. Create one at civitai.com under **Account
+  settings → API Keys**.
+- Put the key into `~/local-ig-user/invokeai/invokeai.yaml`: the `remote_api_tokens` lines are
+  already there, commented out. Then stop and start local-ig.
+- The simplest route is still option 1: download in the browser, then move the file into the
+  right folder.
+
+**Deleting** a model in Invoke's Model Manager:
+- For your files, it only removes the registration; the file stays in `~/local-ig-models`.
+- Only files in Invoke's own folder, `~/local-ig-models/invoke/`, are actually deleted.
+- To really remove one of your models, delete it in Invoke, then delete the file. If you delete
+  the file first, `local-ig models sync` reports it as missing.
 
 ## Your first image
 
-These are single-file checkpoints: the model, text encoders and VAE are all in one file. Start
-from ComfyUI's standard SDXL workflow:
+1. **Open Invoke** (`local-ig start --open`, or the launcher) and go to the **Generate** tab.
+2. **Pick your checkpoint** in the model picker at the top of the settings panel.
+3. **Write a tag prompt** in **Positive Prompt**, and a negative one in **Negative Prompt**. See
+   [Prompting](#prompting-danbooru-tags-not-sentences).
+4. **Set the size** with **Aspect** / **Width** / **Height**. See [Resolution](#resolution).
+5. **Apply the model's recommended settings** (below): **Scheduler**, **Steps**, **CFG Scale**.
+6. Click **Invoke**. The image appears in the gallery and is saved under
+   `~/Pictures/local-ig/images/`.
 
-1. Open the templates browser and pick **Image → "SDXL1.0: Text to Image (Simple)"**. It's the
-   `image_sdxl_simple` template bundled with v0.37.0, and it chains **Load Checkpoint → two CLIP
-   Text Encode boxes (positive and negative) → KSampler → VAE Decode → Save Image**, with an
-   **Empty Latent Image** setting the size. It will say `sd_xl_base_1.0.safetensors` is missing;
-   ignore that. Don't download it.
-2. In **Load Checkpoint**, pick your Illustrious or NoobAI checkpoint.
-3. Apply the model's recommended settings (below), write a tag prompt (below), and click **Run**.
-   Images are saved to `~/Pictures/local-ig/`.
-4. Save the workflow (**Workflow → Save**) once it works. Saved workflows live in
-   `~/local-ig-user/` and survive updates and reinstalls.
-
-### The Civitai page's settings override the template
+### The Civitai page's settings override the defaults
 
 Every checkpoint page lists recommended settings, usually in the description or next to the
-sample images. Use those, not the template's defaults. Here's where each one goes:
+sample images. Use those, not Invoke's defaults. Here's where each one goes:
 
-| Civitai setting | ComfyUI node → field | Notes |
+| Civitai setting | Invoke (Generate tab) | Notes |
 |---|---|---|
-| Sampler | **KSampler → sampler_name** | Euler = `euler`, Euler a = `euler_ancestral`, DPM++ 2M = `dpmpp_2m`, DPM++ 2M SDE = `dpmpp_2m_sde` |
-| Schedule type (e.g. "Karras") | **KSampler → scheduler** | A1111 names like "DPM++ 2M **Karras**" are two settings here: sampler `dpmpp_2m` + scheduler `karras`. No suffix → `normal` |
-| Steps | **KSampler → steps** | |
-| CFG scale | **KSampler → cfg** | The template's default of 7 is too high for most of these models; they want roughly 4–6 |
-| CLIP skip | Usually nothing | See below |
-| Resolution | **Empty Latent Image → width / height** | See [Resolution](#resolution) |
-| VAE | Usually nothing | The VAE is baked into the checkpoint. Only if the page names a separate one: add **Load VAE** and connect it to **VAE Decode** |
-| Hires fix / ADetailer | Skip for now | Those are A1111 extras; ComfyUI does them with extra nodes |
+| Sampler + schedule type | **Scheduler** | Invoke combines both into one name. Euler → **Euler**; Euler a → **Euler Ancestral**; DPM++ 2M Karras → **DPM++ 2M Karras**; DPM++ 2M SDE Karras → **DPM++ 2M SDE Karras** |
+| Steps | **Steps** | |
+| CFG scale | **CFG Scale** | These models want roughly 4–6 |
+| CLIP skip | Nothing | See below |
+| Resolution | **Aspect** / **Width** / **Height** | See [Resolution](#resolution) |
+| VAE | Usually nothing | The VAE is baked into the checkpoint. Only if the page names a separate one: install it and pick it under **VAE** in the advanced settings |
+| Hires fix / ADetailer | Skip for now | Those are A1111 extras. Invoke's **Upscaling** tab and the Canvas cover similar ground |
 
-**CLIP skip:** most Illustrious and NoobAI pages say "CLIP skip 2". For SDXL models, ComfyUI
-already uses the second-to-last CLIP layer by default, which is what CLIP skip 2 means (checked in
-v0.37.0's `comfy/sdxl_clip.py`). So you don't need anything. Don't add a **CLIP Set Last Layer**
-node with its default of `-1`: that switches to the *last* layer, which is CLIP skip 1. If a page
-really wants CLIP skip 1, that node at `-1` is how you get it.
+**CLIP skip:** most Illustrious and NoobAI pages say "CLIP skip 2". For SDXL, Invoke always
+encodes prompts from the second-to-last CLIP layer, which is what CLIP skip 2 means. So there's
+nothing to set. This was checked in InvokeAI 6.14.2's `invocations/compel.py`. Invoke's **CLIP
+Skip** slider only affects SD 1.5 models.
 
-For reference, the official NoobAI cards give these settings:
+For reference, the official model cards give these settings:
 - **NoobAI-XL V-Pred 1.0:** Euler only ("other samplers will not work properly"), 28–35 steps,
   CFG 4–5.
-- **NoobAI-XL 1.1 (eps):** Euler a, 25–30 steps, CFG 5–6.
-- **Illustrious early release:** Euler a, 20–28 steps, CFG 5–7.5.
+- **NoobAI-XL 1.1 (eps):** Euler Ancestral, 25–30 steps, CFG 5–6.
+- **Illustrious early release:** Euler Ancestral, 20–28 steps, CFG 5–7.5.
 
 A merge or fine-tune on Civitai may differ, and its page wins.
 
 ### V-prediction (NoobAI "v-pred" checkpoints)
 
 NoobAI comes in two kinds: normal **eps** checkpoints and **v-prediction** checkpoints. A v-pred
-checkpoint needs a different sampling setup. **Without it, images come out as flat grey or brown
-mush.** Illustrious checkpoints are almost always eps; v-pred is mostly a NoobAI thing, and
-merges built on NoobAI v-pred.
+checkpoint needs its Prediction Type set to `v_prediction`. **Without it, images come out as flat
+grey or brown mush.** Illustrious checkpoints are almost always eps; v-pred is mostly a NoobAI
+thing, including merges built on NoobAI v-pred.
 
-How to tell whether a checkpoint is v-pred:
-- **The Civitai page:** the name, version name or file name says `V-Pred`, `vpred` or
-  `v-prediction`, and the description says so, usually with a warning about settings.
-- **The file:** run `local-ig inspect <file>`.
-  - `v-pred: YES` means the file carries the `v_pred` marker, and ComfyUI v0.37.0 configures v-pred
-    (and zsnr, if the file also has the `ztsnr` marker) **by itself**. You don't need anything. The
-    official NoobAI-XL V-Pred 1.0 file has both markers.
-  - `no marker` means ComfyUI will treat it as eps. Many Civitai merges and fine-tunes lose the
-    marker. If the page says v-pred, you have to set it yourself, as below.
-- **The symptom:** grey, washed-out images on a model that should be colourful.
+**InvokeAI never detects v-pred by itself**: 6.14.2 treats every SDXL checkpoint as eps. So:
+- **Files with the `v_pred` marker** (`local-ig inspect` says `v-pred: YES`) are registered with
+  Prediction Type `v_prediction` by `local-ig models sync`. There's nothing to do. The official
+  NoobAI-XL V-Pred 1.0 file has the marker.
+- **Files without it** need it set by hand if the Civitai page says v-pred (`V-Pred`, `vpred`,
+  `v-prediction` in the name or description). Many merges and fine-tunes lose the marker.
+  1. Open the **Models** tab and select the model.
+  2. Click **Edit**, set **Prediction Type** to `v_prediction`, then click **Save**.
+- **The symptom** that something is wrong: grey, washed-out images on a model that should be
+  colourful.
 
-The fix, verified against v0.37.0's `comfy_extras/nodes_model_advanced.py`:
-1. Double-click the canvas and search for **`ModelSamplingDiscrete`**.
-2. Wire **Load Checkpoint → MODEL** into it, and connect its **MODEL** output to **KSampler →
-   model**.
-3. Set **sampling = `v_prediction`**.
-4. Set **zsnr = `true`** for NoobAI v-pred models, which are trained with zero terminal SNR.
-   `zsnr` is an *advanced* input; if the node only shows `sampling`, expand its advanced inputs.
-5. Use the page's sampler. For NoobAI v-pred that's `euler`, CFG around 4–5.
-
-Optional: if v-pred images look over-contrasted or burnt, add **`RescaleCFG`** (multiplier 0.7)
-between `ModelSamplingDiscrete` and the KSampler. Don't add `ModelSamplingDiscrete` to eps
-checkpoints; `v_prediction` on an eps model produces garbage.
+Also for v-pred models: NoobAI v-pred was trained with "zero terminal SNR", which Invoke doesn't
+apply. Invoke's own code suggests compensating with **CFG Rescale Multiplier 0.7**, in the
+Generate tab's advanced settings. Use the page's scheduler, which for NoobAI v-pred is **Euler**
+with CFG around 4–5. Don't set `v_prediction` on eps checkpoints; that produces garbage.
 
 ### Prompting: Danbooru tags, not sentences
 
@@ -181,12 +220,12 @@ How the prose became tags:
 - **"dark, moody"** became `dark, night, moonlight, backlighting`. "Moody" isn't a tag; the
   lighting tags produce the mood.
 - **"painted look"** became `oil painting \(medium\)`. Tags with brackets must be escaped as `\(`
-  `\)`, because in ComfyUI plain `( )` means *emphasis*.
+  `\)`, because in Invoke plain `( )` groups words for weighting.
 - **The first line is quality, date and rating tags.** That exact prefix comes from the NoobAI
   card. For Illustrious, `masterpiece, best quality` plus the quality tags the page lists is
-typical.
+  typical.
 
-Typical negative prompt (the second CLIP Text Encode box), from the official NoobAI card:
+Typical **Negative Prompt**, from the official NoobAI card:
 ```
 nsfw, worst quality, old, early, low quality, lowres, signature, username, logo, bad hands,
 mutated hands, mammal, anthro, furry, ambiguous form, feral, semi-anthro
@@ -198,13 +237,16 @@ monochrome, greyscale, signature, twitter username, jpeg artifacts, 2koma, 4koma
 digits, fewer digits`. Drop `monochrome, greyscale` if you want a dark, desaturated look.
 
 More prompting tips:
-- **Emphasis:** `(full moon:1.3)` strengthens a tag and `(cloak:0.7)` weakens it. Stay within
-  about 0.7–1.4.
+- **Emphasis uses Invoke's syntax, not A1111's.**
+  - `moonlight+` or `(full moon)1.3` strengthens a tag; `cloak-` or `(cloak)0.7` weakens it.
+  - Stay within about 0.7–1.4.
+  - The A1111 form `(full moon:1.3)`, seen on many Civitai pages, doesn't work in Invoke:
+    rewrite it as `(full moon)1.3`.
 - **Artist and character tags** work if the model knows them. Use `artist:name`, the NoobAI style
   seen on its card, or just the name.
-- **A LoRA's trigger words** from its Civitai page go in the positive prompt. To use a LoRA, add
-  **Load LoRA (Model and CLIP)** after Load Checkpoint and connect both its MODEL and CLIP
-  outputs onward. Start with the strength the page suggests, often 0.6–1.0.
+- **LoRAs** go in the **LoRAs** section of the Generate tab. Pick one, then set its weight;
+  start with what the page suggests, often 0.6–1.0. Put its trigger words from the Civitai page
+  in the positive prompt.
 - Check spelling against Danbooru itself: search the tag at danbooru.donmai.us. If a tag has no
   results there, the model probably doesn't know it.
 
@@ -220,15 +262,59 @@ shapes. Stay on these shapes:
 | Landscape | 1152×896, 1216×832 |
 | **Wide, about 16:9** | **1344×768**. This is the trained widescreen shape (7:4). For exactly 16:9, use 1360×768 or 1280×720 |
 
-- Width and height must be multiples of 8 (ComfyUI enforces this). Multiples of 64 match the
-  training shapes best.
+- Width and height must be multiples of 8. Multiples of 64 match the training shapes best.
 - **Much wider or larger sizes repeat subjects.** At 2048×576 or 2688×768 you get two girls,
   extra heads, or the same tower twice, because the model fills each ~1024-pixel region as if it
-  were a whole picture. That's why the ultrawide wallpaper workflow (PLAN.md §12) makes a normal
-  16:9 image first and then *extends it sideways* by outpainting, instead of generating 32:9
-  directly.
+  were a whole picture. That's why you extend an image sideways on the Canvas instead (below),
+  and why the planned ultrawide wallpapers (PLAN.md §12) will be made that way too.
 - Some newer Illustrious versions claim good results up to about 1536 pixels. Try it only if the
   page says so.
+
+### Using a reference image
+
+A reference image steers a new image's style or layout from a picture, without copying it. For
+SDXL this uses an IP-Adapter model.
+
+1. **One-time setup:** in the **Models** tab, open **Starter Models** and install **Standard
+   Reference (IP Adapter ViT-H)**. It pulls in the image encoder it needs. It's saved in
+   `~/local-ig-models/invoke/`.
+2. **Add the reference:**
+   - In the Generate tab, add a **Global Reference Image** and drop an image onto it, from the
+     gallery or from your files.
+   - Or right-click an image in the gallery and choose **Use as Reference Image**.
+3. **Choose what it passes on** with **Mode**:
+   - **Style and Composition:** colours, textures and layout.
+   - **Style (Simple)**, **(Strong)** or **(Precise):** style only. Precise also keeps the
+     reference's subject out.
+   - **Composition Only:** layout, not style.
+4. Set its **weight**. Around 0.5–0.8 blends it with your prompt; 1.0 follows the reference
+   closely. Then click **Invoke**.
+
+For even closer style matching there's **Precise Reference (IP Adapter Plus ViT-H)** in Starter
+Models too.
+
+### Extending an image sideways (outpainting on the Canvas)
+
+This keeps a 16:9 picture's subject intact while adding more scene at the sides:
+
+1. In the gallery, right-click your image and choose **New Canvas from Image**. This opens the
+   **Canvas** tab with the image as a layer.
+2. Press **C** for the **Bbox tool**. The bbox is the frame Invoke will generate into.
+3. **Drag the bbox wider** so it covers the image plus empty space on one or both sides. For
+   example, 1344 px wide becomes about 2000 px, which is 1344 plus roughly 330 on each side.
+   Keep some of the original inside the bbox; that's what the new part matches.
+4. Keep the same model, prompt and settings, and click **Invoke**.
+   - Invoke fills the empty area first with the **LaMa** infill (the default **Infill
+     Method**), then generates over it to match the picture.
+   - It scales large bboxes down to about 1 megapixel to generate, then back up (**Scale Before
+     Processing**). That keeps wide frames from repeating subjects.
+5. If you get several attempts, pick the best one in the staging bar that appears under the
+   canvas. Repeat to widen further; smaller steps look more natural than one huge one.
+6. **Save Canvas to Gallery** (right-click the canvas) saves the whole widened picture to
+   `~/Pictures/local-ig/images/`.
+
+PatchMatch, the other common infill, is turned off here because building it needs OpenCV
+installed system-wide. LaMa works well for outpainting.
 
 ## Install, update, uninstall
 
@@ -239,47 +325,70 @@ the release notes, next to the download.
 
 | To… | Run |
 |---|---|
-| **Install**, or **upgrade** an existing install to a newer local-ig | `bash ~/Downloads/local-ig-install-0.1.2.sh` |
-| **Update ComfyUI** to its newest release (no new installer needed) | `local-ig update` |
-| Undo the last ComfyUI update or upgrade | `local-ig rollback` |
-| **Uninstall** (keeps models, images, workflows and settings) | `local-ig uninstall`, or `bash ~/Downloads/local-ig-install-0.1.2.sh --uninstall` |
-| Also delete models / images / workflows and settings | add `--purge-models`, `--purge-images`, `--purge-user` (each asks you to type a confirmation) |
-| Check a downloaded installer isn't damaged | `bash ~/Downloads/local-ig-install-0.1.2.sh --check` |
+| **Install**, or **upgrade** an existing install (including a 0.1.x ComfyUI install) | `bash ~/Downloads/local-ig-install-0.2.0.sh` |
+| **Update InvokeAI** to its newest release (no new installer needed) | `local-ig update` |
+| Undo the last InvokeAI update or upgrade | `local-ig rollback` |
+| **Uninstall** (keeps models, images, Invoke's settings and database, and the old ComfyUI data) | `local-ig uninstall`, or `bash ~/Downloads/local-ig-install-0.2.0.sh --uninstall` |
+| Also delete models / images / settings | add `--purge-models`, `--purge-images`, `--purge-user` (each asks you to type a confirmation) |
+| Check a downloaded installer isn't damaged | `bash ~/Downloads/local-ig-install-0.2.0.sh --check` |
 
-**Installing** sets up the ComfyUI version this release was tested with (v0.37.0). It downloads
-three things:
-- ComfyUI's source and uv from their public GitHub releases, checksum-verified against the values
-  in `versions.env`.
-- Python 3.13 through uv, which checks its own built-in checksums.
-- The Python packages from the release's lock file, with hashes (PyPI and download.pytorch.org;
-  several GB the first time).
+**`--purge-user`** deletes all of `~/local-ig-user/`: InvokeAI's settings and database (gallery,
+boards, model list, workflows) **and the old ComfyUI data in `~/local-ig-user/comfyui-legacy/`**.
+Your image files and model files are separate and stay unless you purge those too.
+
+**Installing** sets up the InvokeAI version this release was tested with (6.14.2). It downloads:
+- uv, from its public GitHub release, checked against the checksum in `versions.env`.
+- Python 3.12, through uv, which checks its own built-in checksums.
+- InvokeAI and its Python packages, several GB the first time. The versions come from **Invoke's
+  own lock file** for that release (the same set Invoke's launcher installs, with torch 2.7.1 for
+  CUDA 12.8), and every package is checked against its hash. The InvokeAI package's hash is the
+  one PyPI publishes.
 
 It's safe to re-run, and it removes its temporary files afterwards. It checks its own contents
-against a SHA-256 checksum first, and refuses if the download is damaged.
+against a SHA-256 checksum first, and refuses if the download is damaged. It needs NVIDIA driver
+570 or newer; the rig has 595.99.
 
 **Upgrading** means running a newer installer over an existing install. There's no uninstall
-first, and this includes future versions such as a UI.
-- If ComfyUI is running, it stops it first and starts it again at the end.
+first, and this includes future versions such as the admin app.
+- If the service is running, it stops it first and starts it again at the end.
 - It updates local-ig's own files and never touches your config, models, images, workflows or
   settings.
-- If the installer's tested ComfyUI is newer than yours, it's built next to the current one,
+- If the installer's tested InvokeAI is newer than yours, it's built next to the current one,
   smoke-tested and switched to. The previous one is kept for `local-ig rollback`.
-- It never downgrades a newer ComfyUI that `local-ig update` installed.
+- It never downgrades a newer InvokeAI that `local-ig update` installed.
 
-**`local-ig update`** moves to ComfyUI's newest release between installers:
+**Upgrading from 0.1.x (ComfyUI)** happens the same way, in place:
+1. It installs and tests InvokeAI, and switches only if that passes.
+2. It removes the ComfyUI engine: its releases, Python 3.13, and its model-paths, input and temp
+   files.
+3. It moves ComfyUI's settings, workflows and database to `~/local-ig-user/comfyui-legacy/`,
+   where they're kept.
+4. Your models and ComfyUI images stay where they are. The old images aren't in Invoke's gallery;
+   drag them in if you want them there.
+5. The next start registers your models with Invoke.
+
+There's no rollback to ComfyUI.
+
+**`local-ig update`** moves to InvokeAI's newest release between installers:
 1. It asks GitHub for the latest release. If you're already on it, it stops there.
-2. It resolves that release's Python packages fresh, not from the lock. PyTorch is the newest
-   version that's at least two weeks old, as ComfyUI's README recommends.
-3. **It shows what would change** (ComfyUI version, release date and link, every package that
-   changes) and asks before doing anything. `local-ig update --check` shows the preview and
-   stops; `--yes` applies without asking.
-4. It builds the new version next to the running one and smoke-tests it on a spare port. It
-   switches only if the test passes, stopping ComfyUI briefly if it's running and starting it
-   again afterwards.
-5. The previous version stays installed: `local-ig rollback` switches back.
+2. It fetches that release's **own lock file** from Invoke, the set Invoke tested and its launcher
+   installs, and the InvokeAI package's hash from PyPI.
+3. **It shows what would change**, then asks before doing anything:
+   - the InvokeAI version, release date and link;
+   - the Python version;
+   - a **driver check**: whether the rig's NVIDIA driver can run the new PyTorch CUDA build.
+     Nobara's drivers lag a little behind, and if the driver is too old, the update isn't
+     offered;
+   - every package that changes.
 
-GitHub publishes no checksums for ComfyUI's source archives, so an update's download can't be
-verified. The preview shows its sha256 for the record.
+   `local-ig update --check` shows the preview and stops; `--yes` applies without asking.
+4. It builds the new version next to the running one and smoke-tests it on a spare port. It
+   switches only if the test passes, stopping InvokeAI briefly if it's running and starting it
+   again afterwards.
+5. Invoke upgrades its database the first time a new version starts, so local-ig backs the
+   database up first. The previous version stays installed: `local-ig rollback` switches back and
+   restores that backup. Images made after the update keep their files, but the restored gallery
+   won't list them.
 
 ## Troubleshooting
 
@@ -288,10 +397,14 @@ verified. The preview shows its sha256 for the record.
 - Full self-check: `local-ig verify`
 - It says "GPU busy" but no game is running: check `nvidia-smi`. The limits are
   `GPU_MAX_VRAM_MB` and `GPU_MAX_UTIL` in `local-ig.conf`.
-- Extra ComfyUI flags go in `EXTRA_ARGS="…"` in `local-ig.conf`. Then `local-ig stop` and
-  `local-ig start`.
+- A model doesn't show up in Invoke: run `local-ig models sync` and read what it says. Check the
+  file is in the right folder with `local-ig inspect`.
+- Grey or brown mush from a NoobAI model: see [V-prediction](#v-prediction-noobai-v-pred-checkpoints).
+- InvokeAI's own settings live in `~/local-ig-user/invokeai/invokeai.yaml`; after editing, stop and
+  start local-ig. The host, port, image folder and Invoke's models folder are set by local-ig, so
+  changing those there has no effect. The port is `PORT` in `~/local-ig/config/local-ig.conf`.
 
 ## Versions
 
-ComfyUI v0.37.0, PyTorch 2.14.0 (CUDA 13.0 wheels), Python 3.13 managed by uv. The exact pins
-are in `versions.env`.
+InvokeAI 6.14.2 with PyTorch 2.7.1 for CUDA 12.8 (from Invoke's own lock), Python 3.12 managed
+by uv. The exact pins are in `versions.env` and `lock/`.

@@ -1,0 +1,22 @@
+# Internal metadata - do not edit:
+schema_version: 4.0.3
+
+# Put user settings here - see https://invoke.ai/configuration/invokeai-yaml/
+#
+# Written once by local-ig; your edits are kept on upgrades. The local-ig service sets the host,
+# port, image folder (~/Pictures/local-ig) and Invoke's models folder (~/local-ig-models/invoke),
+# so changing those here has no effect. The port is PORT in ~/local-ig/config/local-ig.conf.
+
+# Fast, parallel model hashing (the rig's models are on NVMe).
+hashing_algorithm: blake3_multi
+
+# PatchMatch infill needs OpenCV installed system-wide to build; Invoke's default LaMa infill
+# is used for outpainting instead.
+patchmatch: false
+
+# Civitai downloads (Model Manager → Add Model → URL or Local Path, with a download link like
+# https://civitai.com/api/download/models/<versionId>): create an API key at civitai.com under
+# Account settings → API Keys, then uncomment these lines and paste it in.
+# remote_api_tokens:
+#   - url_regex: civitai\.com
+#     token: YOUR_CIVITAI_API_KEY

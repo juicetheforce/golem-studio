@@ -6,7 +6,7 @@ load helper
 setup() {
   common_setup
   mkdir -p "$HOME/local-ig/config"
-  echo "START_TIMEOUT=3" > "$HOME/local-ig/config/local-ig.conf"
+  printf 'START_TIMEOUT=3\nAUTO_SYNC_MODELS=0\n' > "$HOME/local-ig/config/local-ig.conf"
   LIG="$REPO/bin/local-ig"
 }
 
@@ -28,7 +28,7 @@ setup() {
   run "$LIG" start
   [ "$status" -eq 0 ]
   is_on
-  notified "ComfyUI is on"
+  notified "InvokeAI is on"
   ! called xdg-open
 }
 
@@ -64,7 +64,7 @@ setup() {
   is_on
 }
 
-@test "start: ComfyUI exits during startup → exit 1 and failure notification" {
+@test "start: InvokeAI exits during startup → exit 1 and failure notification" {
   touch "$STUB_DIR/dies_on_start"
   run "$LIG" start
   [ "$status" -eq 1 ]
@@ -152,16 +152,16 @@ setup() {
 
 @test "rollback: swaps current and previous and restores the database" {
   local h=$HOME/local-ig
-  mkdir -p "$h/releases/v1-aaaa" "$h/releases/v2-bbbb" "$h/backups" "$HOME/local-ig-user"
+  mkdir -p "$h/releases/v1-aaaa" "$h/releases/v2-bbbb" "$h/backups" "$HOME/local-ig-user/invokeai/databases"
   ln -s releases/v2-bbbb "$h/current"; ln -s releases/v1-aaaa "$h/previous"
-  echo old-db > "$h/backups/comfyui.db.v1-aaaa"
-  echo new-db > "$HOME/local-ig-user/comfyui.db"
+  echo old-db > "$h/backups/invokeai.db.v1-aaaa"
+  echo new-db > "$HOME/local-ig-user/invokeai/databases/invokeai.db"
   run "$LIG" rollback
   [ "$status" -eq 0 ]
   [ "$(readlink "$h/current")" = releases/v1-aaaa ]
   [ "$(readlink "$h/previous")" = releases/v2-bbbb ]
-  [ "$(cat "$HOME/local-ig-user/comfyui.db")" = old-db ]
-  [ "$(cat "$h/backups/comfyui.db.v2-bbbb")" = new-db ]
+  [ "$(cat "$HOME/local-ig-user/invokeai/databases/invokeai.db")" = old-db ]
+  [ "$(cat "$h/backups/invokeai.db.v2-bbbb")" = new-db ]
 }
 
 @test "rollback without a previous release fails" {
@@ -189,7 +189,7 @@ setup() {
   mkst "$BATS_TEST_TMPDIR/m.safetensors" model.diffusion_model.x conditioner.embedders.1.model.y
   run "$LIG" inspect "$BATS_TEST_TMPDIR/m.safetensors"
   [ "$status" -eq 0 ]
-  [[ $output == *"no marker"*"ModelSamplingDiscrete"* ]]
+  [[ $output == *"no marker"*"Prediction Type"* ]]
 }
 
 @test "inspect: LoRA goes to loras/ and shows its training base" {
@@ -213,4 +213,24 @@ setup() {
   run "$LIG" inspect "$BATS_TEST_TMPDIR/x.safetensors"
   [ "$status" -eq 1 ]
   [[ $output == *"not a .safetensors file"* ]]
+}
+
+@test "start registers new model files in the background when AUTO_SYNC_MODELS=1" {
+  echo "AUTO_SYNC_MODELS=1" >> "$HOME/local-ig/config/local-ig.conf"
+  printf '#!/usr/bin/env bash\necho "$*" > "%s/synced"\n' "$STUB_DIR" > "$STUB_DIR/helper"; chmod +x "$STUB_DIR/helper"
+  export LOCAL_IG_HELPER_PYTHON=$STUB_DIR/helper
+  echo 1 > "$STUB_DIR/up_after"
+  run "$LIG" start
+  [ "$status" -eq 0 ]
+  for i in $(seq 30); do [ -f "$STUB_DIR/synced" ] && break; sleep 0.1; done
+  grep -q -- "--notify" "$STUB_DIR/synced"
+}
+
+@test "start does not sync models when AUTO_SYNC_MODELS=0" {
+  printf '#!/usr/bin/env bash\ntouch "%s/synced"\n' "$STUB_DIR" > "$STUB_DIR/helper"; chmod +x "$STUB_DIR/helper"
+  export LOCAL_IG_HELPER_PYTHON=$STUB_DIR/helper
+  echo 1 > "$STUB_DIR/up_after"
+  run "$LIG" start
+  sleep 0.5
+  [ ! -f "$STUB_DIR/synced" ]
 }
