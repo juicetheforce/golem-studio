@@ -249,7 +249,7 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
    - database backup/restore;
    - the ComfyUI migration;
    - docs.
-   - Tests: 86 bats tests and the end-to-end test (§11).
+   - Tests: 88 bats tests and the end-to-end test (§11).
 3. ⏳ **On the rig (you):**
    1. Install v0.2.0 over v0.1.2, or fresh.
    2. `local-ig verify`.
@@ -266,7 +266,7 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
 | On the laptop | Only on the rig |
 |---|---|
 | shellcheck on everything | Real CUDA with torch cu128 on driver 595.99 |
-| 86 bats tests: control script, installer, upgrade and migration, update with the driver check, rollback with DB restore, uninstall, models sync against a fake Invoke API | VRAM freed after stop (`nvidia-smi`) |
+| 88 bats tests: control script, installer, upgrade and migration, update with the driver check, rollback with DB restore, uninstall, models sync against a fake Invoke API | VRAM freed after stop (`nvidia-smi`) |
 | The cu128 lock syncs with every hash verified | GPU-busy threshold against a real game |
 | `scripts/e2e-cpu.sh`, with CPU torch and real systemd (below) | Your real checkpoints: identification, v-pred, generation quality |
 | | Reference images and outpainting |
