@@ -1,6 +1,6 @@
 # local-ig progress (handoff)
 
-Last updated 2026-09-28. The full design is in [PLAN.md](../PLAN.md); how to use it is in
+Last updated 2026-09-28 (end of the admin-app session). The full design is in [PLAN.md](../PLAN.md); how to use it is in
 [README.md](../README.md); rebuilding is in [SETUP.md](../SETUP.md). Working rules are in
 [CLAUDE.md](../CLAUDE.md).
 
@@ -51,7 +51,9 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 
 1. ✅ **The title bar**, approved and built: frameless, KWin moves, snaps and resizes it; KWin
    draws no shadow for it (checked), so it has a 1px outline.
-2. **Pre-release 0.3.0** (`scripts/release.sh --prerelease`) and the rig checklist
+2. **0.3.0 is published as a pre-release** (2026-09-28,
+   https://github.com/juicetheforce/local-ig/releases/tag/v0.3.0). **Waiting on the owner** to run
+   the rig checklist
    (ADMIN-PLAN.md §9): the tray, notifications, the Stream Deck launching the app, stopping during
    a real queue, "Start anyway" with a game.
 3. **Model import** (turn 2 of the design): planned in [IMPORT-PLAN.md](IMPORT-PLAN.md) (a new
@@ -62,3 +64,14 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 ## Later
 
 - Ultrawide wallpapers (PLAN.md §12), reworked as an InvokeAI Canvas procedure.
+
+## Where the next session picks up
+
+- The owner runs the 0.3.0 rig checklist (ADMIN-PLAN.md §9) and pastes back the Verify report and
+  anything that failed. Fix what the rig turns up; once it passes, make 0.3.0 a full release
+  (`gh release edit v0.3.0 --prerelease=false`) and mark PLAN.md §10/§14 done.
+- The owner answers IMPORT-PLAN.md §5 (three questions); then build model import as the next
+  release, in the order of that plan.
+- Dev on the laptop: `scripts/test-app.sh` builds `.venv-admin`; `app/tests/fake_local_ig.py
+  --write <dir>` gives scenarios for looking at every screen (SETUP.md, "Laptop").
+
