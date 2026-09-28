@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Stub: records the smoke-test launch; its "server" is up unless $STUB_DIR/smoke_fails exists.
+echo "systemd-run $*" >> "$STUB_DIR/calls.log"
+touch "$STUB_DIR/active.local-ig-smoke.service"
+[[ -f $STUB_DIR/smoke_fails ]] || touch "$STUB_DIR/http_up.18188"

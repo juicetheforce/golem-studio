@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Stub: tracks unit state in $STUB_DIR/active.<unit>. Logs every call.
+echo "systemctl $*" >> "$STUB_DIR/calls.log"
+[[ $1 == --user ]] && shift
+cmd=$1; shift
+unit=""; for a in "$@"; do [[ $a == *.service ]] && unit=$a; done
+case $unit in local-ig-smoke.service) port=18188 ;; *) port=8188 ;; esac
+case $cmd in
+  is-active)
+    if [[ -f $STUB_DIR/active.$unit ]]; then [[ $1 == --quiet ]] || echo active; exit 0; fi
+    [[ $1 == --quiet ]] || echo inactive; exit 3 ;;
+  start)
+    [[ -f $STUB_DIR/start_fails ]] && exit 1
+    [[ -f $STUB_DIR/dies_on_start ]] || touch "$STUB_DIR/active.$unit"
+    exit 0 ;;
+  stop)
+    rm -f "$STUB_DIR/active.$unit" "$STUB_DIR/http_up.$port"
+    if [[ $unit == local-ig.service ]]; then
+      [[ -f $STUB_DIR/vram_after_stop ]] && cp "$STUB_DIR/vram_after_stop" "$STUB_DIR/vram"
+      if [[ -f $STUB_DIR/kill_on_stop ]]; then
+        while read -r p; do kill "$p" 2>/dev/null; done < "$STUB_DIR/kill_on_stop"
+      fi
+    fi
+    exit 0 ;;
+  show) echo /fake.slice/local-ig.service ;;
+  is-enabled) echo static ;;
+  enable) echo "systemctl enable must never be called" >&2; exit 99 ;;
+  *) exit 0 ;;
+esac

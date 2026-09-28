@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Fake uv for install tests: records calls; `venv DIR` makes a fake python that passes the torch check.
+echo "uv $*" >> "$STUB_DIR/calls.log"
+case $1 in
+  --version) echo "uv 9.9.9 (fake)" ;;
+  venv)
+    dir=${!#}; mkdir -p "$dir/bin"
+    cat > "$dir/bin/python" <<'PY'
+#!/usr/bin/env bash
+echo "python $*" >> "$STUB_DIR/calls.log"
+[[ -f $STUB_DIR/torch_fails ]] && { echo "CUDA not available" >&2; exit 1; }
+echo "torch 0.0 fake"
+PY
+    chmod +x "$dir/bin/python" ;;
+esac
+exit 0

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Stub: http://127.0.0.1:<port>/system_stats answers once $STUB_DIR/http_up.<port> exists
+# (or after $STUB_DIR/up_after polls). Downloads (-o dest url) come from $STUB_DIR/downloads/.
+echo "curl $*" >> "$STUB_DIR/calls.log"
+out="" url=""
+while (( $# )); do
+  case $1 in -o) out=$2; shift ;; http*) url=$1 ;; esac; shift
+done
+if [[ $url == */system_stats ]]; then
+  port=${url#*://*:}; port=${port%%/*}
+  if [[ -f $STUB_DIR/up_after ]]; then
+    n=$(( $(cat "$STUB_DIR/up_after") - 1 )); echo "$n" > "$STUB_DIR/up_after"
+    (( n <= 0 )) && touch "$STUB_DIR/http_up.$port"
+  fi
+  [[ -f $STUB_DIR/http_up.$port ]] || exit 7
+  exit 0
+fi
+src="$STUB_DIR/downloads/$(basename "$url")"
+[[ -f $src ]] || exit 22
+cp "$src" "$out"

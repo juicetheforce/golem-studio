@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""with-tty <input-line> <cmd> [args...]: run cmd on a pseudo-terminal, type input-line, exit with its status."""
+import os, pty, sys
+
+line, cmd = sys.argv[1], sys.argv[2:]
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp(cmd[0], cmd)
+os.write(fd, (line + "\n").encode())
+while True:
+    try:
+        data = os.read(fd, 1024)
+    except OSError:
+        break
+    if not data:
+        break
+    sys.stdout.buffer.write(data)
+_, status = os.waitpid(pid, 0)
+sys.exit(os.waitstatus_to_exitcode(status))

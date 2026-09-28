@@ -1,0 +1,177 @@
+#!/usr/bin/env bats
+# Control script: start/stop/toggle/status/rollback against stubbed systemctl, nvidia-smi, curl.
+
+load helper
+
+setup() {
+  common_setup
+  mkdir -p "$HOME/local-ig/config"
+  echo "START_TIMEOUT=3" > "$HOME/local-ig/config/local-ig.conf"
+  LIG="$REPO/bin/local-ig"
+}
+
+@test "status: off prints off and exits 1" {
+  run "$LIG" status
+  [ "$status" -eq 1 ]
+  [ "$output" = off ]
+}
+
+@test "status: on prints on and exits 0" {
+  unit_on
+  run "$LIG" status
+  [ "$status" -eq 0 ]
+  [ "$output" = on ]
+}
+
+@test "start: idle GPU → starts, waits for HTTP, notifies" {
+  echo 2 > "$STUB_DIR/up_after"
+  run "$LIG" start
+  [ "$status" -eq 0 ]
+  is_on
+  notified "ComfyUI is on"
+  ! called xdg-open
+}
+
+@test "start --open opens the browser" {
+  echo 1 > "$STUB_DIR/up_after"
+  run "$LIG" start --open
+  [ "$status" -eq 0 ]
+  sleep 0.2   # xdg-open is detached with setsid
+  called "xdg-open http://127.0.0.1:8188"
+}
+
+@test "start: game using VRAM → refuses with exit 2 and a warning" {
+  gpu 15000 20
+  run "$LIG" start
+  [ "$status" -eq 2 ]
+  ! is_on
+  ! called "systemctl --user start"
+  notified "local-ig not started"
+}
+
+@test "start: high GPU load → refuses with exit 2" {
+  gpu 3000 95
+  run "$LIG" start
+  [ "$status" -eq 2 ]
+  ! is_on
+}
+
+@test "start --force ignores a busy GPU" {
+  gpu 15000 95
+  echo 1 > "$STUB_DIR/up_after"
+  run "$LIG" start --force
+  [ "$status" -eq 0 ]
+  is_on
+}
+
+@test "start: ComfyUI exits during startup → exit 1 and failure notification" {
+  touch "$STUB_DIR/dies_on_start"
+  run "$LIG" start
+  [ "$status" -eq 1 ]
+  notified "failed to start"
+}
+
+@test "start: no response before timeout → stops the unit again, exit 1" {
+  run "$LIG" start
+  [ "$status" -eq 1 ]
+  ! is_on
+  called "systemctl --user stop local-ig.service"
+  notified "No response after 3s"
+}
+
+@test "start: already on → no second start, exit 0" {
+  unit_on
+  run "$LIG" start
+  [ "$status" -eq 0 ]
+  ! called "systemctl --user start"
+}
+
+@test "stop: frees VRAM and reports how much" {
+  unit_on
+  gpu 12000 0
+  echo "1800 24564 0" > "$STUB_DIR/vram_after_stop"
+  sleep 1000 & pid=$!
+  cg_pids "$pid"; echo "$pid" > "$STUB_DIR/kill_on_stop"
+  run "$LIG" stop
+  [ "$status" -eq 0 ]
+  [ "$output" = off ]
+  ! is_on
+  notified "Freed 10.0 GB VRAM. 1.8 GB now in use"
+}
+
+@test "stop: a surviving process → exit 1 and critical notification" {
+  unit_on
+  sleep 1000 & pid=$!
+  cg_pids "$pid"
+  run "$LIG" stop
+  kill "$pid"
+  [ "$status" -eq 1 ]
+  [[ $output == *"still running after stop: $pid"* ]]
+  notified "urgency=critical .*local-ig stop incomplete"
+}
+
+@test "stop: a process still holding the GPU → exit 1" {
+  unit_on
+  cg_pids 999999
+  echo 999999 > "$STUB_DIR/compute_pids"
+  run "$LIG" stop
+  [ "$status" -eq 1 ]
+}
+
+@test "stop: already off → exit 0" {
+  run "$LIG" stop
+  [ "$status" -eq 0 ]
+  ! called "systemctl --user stop"
+}
+
+@test "toggle: off → on → off" {
+  echo 1 > "$STUB_DIR/up_after"
+  run "$LIG" toggle
+  [ "$status" -eq 0 ]; is_on
+  run "$LIG" toggle
+  [ "$status" -eq 0 ]; ! is_on
+}
+
+@test "a second command while one is running reports busy" {
+  exec 8>"$XDG_RUNTIME_DIR/local-ig.lock"
+  flock 8
+  run "$LIG" toggle
+  exec 8>&-
+  [ "$status" -eq 1 ]
+  notified "local-ig is busy"
+}
+
+@test "status does not wait for the lock (Stream Deck polling)" {
+  exec 8>"$XDG_RUNTIME_DIR/local-ig.lock"
+  flock 8
+  run "$LIG" status
+  exec 8>&-
+  [ "$status" -eq 1 ]
+  [ "$output" = off ]
+}
+
+@test "rollback: swaps current and previous and restores the database" {
+  local h=$HOME/local-ig
+  mkdir -p "$h/releases/v1-aaaa" "$h/releases/v2-bbbb" "$h/backups" "$HOME/local-ig-user"
+  ln -s releases/v2-bbbb "$h/current"; ln -s releases/v1-aaaa "$h/previous"
+  echo old-db > "$h/backups/comfyui.db.v1-aaaa"
+  echo new-db > "$HOME/local-ig-user/comfyui.db"
+  run "$LIG" rollback
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$h/current")" = releases/v1-aaaa ]
+  [ "$(readlink "$h/previous")" = releases/v2-bbbb ]
+  [ "$(cat "$HOME/local-ig-user/comfyui.db")" = old-db ]
+  [ "$(cat "$h/backups/comfyui.db.v2-bbbb")" = new-db ]
+}
+
+@test "rollback without a previous release fails" {
+  mkdir -p "$HOME/local-ig/releases/v1"; ln -s releases/v1 "$HOME/local-ig/current"
+  run "$LIG" rollback
+  [ "$status" -eq 1 ]
+  [[ $output == *"no previous release"* ]]
+}
+
+@test "unknown command → usage, exit 64" {
+  run "$LIG" frobnicate
+  [ "$status" -eq 64 ]
+}
