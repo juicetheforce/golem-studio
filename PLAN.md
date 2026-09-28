@@ -2,8 +2,8 @@
 
 Status: **v0.2.0 (InvokeAI) released and proven on the rig and from the laptop (2026-09-28).
 Admin app (§16) released as 0.3.0 and passed on the rig (2026-09-28). Model import
-(docs/IMPORT-PLAN.md), the docs restructure and the app icon are 0.4.0, a pre-release for the rig
-checks.** Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
+(docs/IMPORT-PLAN.md), the docs restructure and the app icon released as 0.4.0 and passed on the
+rig (2026-09-28).** Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; every version below was checked against upstream that day.
 
 ## 1. Goal
@@ -308,7 +308,9 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
 8. ✅ **App icon** (0.4.0): the design's sparkle on Nocturne's dark tile with an accent outline
    (variant A of three the owner was shown), `desktop/local-ig.svg`, for the launcher and the
    window; the tray draws the same path. Checked at 16–128 px with Qt's SVG renderer.
-9. ⏭ **Next:** the owner runs IMPORT-PLAN.md §6's checks with 0.4.0 on the rig.
+9. ✅ **0.4.0 passed on the rig, 2026-09-28** (IMPORT-PLAN.md §6) and is a full release. Invoke
+   shows a moved preview only for LoRAs named `<name>.png/.jpg/.jpeg/.webp` (checked in its code);
+   docs/MODELS.md says so.
 
 ## 11. Testing: what can and can't be proven on the laptop
 
@@ -416,7 +418,7 @@ when the phase starts.
 | v0.1.x | ComfyUI engine: service, control script, installer, update/rollback, uninstall | Superseded by v0.2.0; never run on the rig |
 | **v0.2.0** | **InvokeAI replaces ComfyUI**: engine, model sync, Invoke-lock updates, migration (§3–§11) | **Done.** Released 2026-09-28; proven on the rig (§10) |
 | **Admin app (0.3.0)** | The Local IG app: the one interface for local-ig (§16) | **Done.** Released 2026-09-28; passed on the rig |
-| **Model import (0.4.0)** | Add models from Downloads in the app (docs/IMPORT-PLAN.md), the docs restructure, the app icon | **Pre-release** for the rig checks |
+| **Model import (0.4.0)** | Add models from Downloads in the app (docs/IMPORT-PLAN.md), the docs restructure, the app icon | **Done.** Released 2026-09-28; passed on the rig |
 | Later | Ultrawide wallpapers (§12), reworked as a Canvas procedure | Not started |
 
 ## 15. How the InvokeAI switch was decided (2026-09-28)

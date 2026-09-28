@@ -84,6 +84,14 @@ such as `<name>.preview.png`, `<name>.png`/`.jpg`/`.jpeg`/`.webp`, `<name>.civit
 `<name>.json`, `<name>.yaml` and `<name>.txt`. One whose name is already taken in the target
 folder stays where it is.
 
+What Invoke does with them (checked in InvokeAI 6.14.2's code): **for LoRAs only**, when it
+registers the file, it makes `<name>.png`, `.jpg`, `.jpeg` or `.webp` the model's thumbnail and
+reads `<name>.json` for its description and trigger phrases. It doesn't read
+`<name>.preview.png`, and it ignores these files for checkpoints and everything else. It reads
+them once, at registration. To give a LoRA a thumbnail, save its image beside it as `<name>.png`
+before adding it, e.g. `detail.png` next to `detail.safetensors`; for any model, **Edit** in
+Invoke's Models tab takes an image too.
+
 **Add** runs in the background, like the app's other jobs: the dialog shows each file's progress
 and result, and closing it (or the app) doesn't stop it. Then:
 - **If InvokeAI is running**, a model sync runs straight away, so the models are in Invoke's

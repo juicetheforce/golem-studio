@@ -7,10 +7,9 @@ browser, on the rig or on the laptop.
 **The Local IG app is the one place to run it:** start and stop, adding models, updates, verify,
 rollback and uninstall. The `local-ig` commands underneath are the engine the app drives.
 
-> **Status: v0.4.0 is a pre-release for the rig checks: adding models from Downloads, these docs
-> and the app's icon** ([docs/IMPORT-PLAN.md](docs/IMPORT-PLAN.md)). v0.3.0 (the Local IG app)
-> passed on the rig on 2026-09-28. The design is in [PLAN.md](PLAN.md); progress is in
-> [docs/PROGRESS.md](docs/PROGRESS.md).
+> **Status: v0.4.0, released and passed on the rig on 2026-09-28:** adding models from Downloads,
+> these docs and the app's icon, on top of v0.3.0's Local IG app. The design is in
+> [PLAN.md](PLAN.md); progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Install
 

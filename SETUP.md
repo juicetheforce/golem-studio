@@ -4,8 +4,8 @@ For future me, after a reformat of the rig or the laptop, and for installing, up
 removing local-ig. Keep this in step with README.md and the guides in docs/. Using it is in the
 [README](README.md); models in [docs/MODELS.md](docs/MODELS.md).
 
-> **Status: v0.4.0 is a pre-release for the rig checks** (adding models, the new docs, the app's
-> icon). v0.3.0 (the Local IG app) passed on the rig on 2026-09-28.
+> **Status: v0.4.0 (adding models, the new docs, the app's icon), released and passed on the rig
+> on 2026-09-28.**
 
 ## Rig (Nobara)
 

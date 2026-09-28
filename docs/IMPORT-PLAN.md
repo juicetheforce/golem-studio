@@ -209,8 +209,12 @@ Where the build differs from the plan above, or fills in what it left open:
 - **Companions** (answer 3): `<base>` plus `.preview.png/.jpg/.jpeg/.webp`, `.png/.jpg/.jpeg/.webp`,
   `.civitai.info`, `.info`, `.civitai.json`, `.metadata.json`, `.json`, `.yaml`, `.yml` and `.txt`,
   listed per file by `scan`, moved or copied the same way as the model. One whose name is taken in
-  the target folder stays where it is and is reported. Whether Invoke shows the preview is a rig
-  check (below); it hasn't been verified.
+  the target folder stays where it is and is reported. Moving them passed on the rig. **What
+  Invoke uses**, from InvokeAI 6.14.2's code (`lora_metadata_extractor.py`, called from
+  `_register`, which in-place registration goes through): for LoRAs only, `<stem>.png/.jpg/.jpeg/
+  .webp` as the thumbnail and `<stem>.json` for the description and trigger phrases, read once at
+  registration. Not `<stem>.preview.png`, and nothing for checkpoints. The owner's premise in §5
+  holds for LoRAs with those names.
 - **Progress while verifying** reads how far `sha256sum` has got from `/proc/<pid>/fdinfo`, so
   the check has a real bar too.
 - **import doesn't take local-ig's start/stop lock:** it doesn't touch the service, and a long
@@ -225,7 +229,11 @@ Where the build differs from the plan above, or fills in what it left open:
 - **Found on the way:** `StepRow`'s icon stayed at its last angle when its spinner stopped (also
   on the update screen); fixed.
 
-**Rig checks** for 0.4.0 (run the installer's upgrade over 0.3.0 first):
+**Rig checks** for 0.4.0 (run the installer's upgrade over 0.3.0 first). **All passed on
+2026-09-28**: downloads offered only once finished, drops and Choose more, the preview moved with
+its model (whether Invoke shows it was answered from its code, above), Not these, the icon in the
+launcher (after a restart), the Stream Deck, the switcher and the tray (grey off, accent on), and
+a clean verify.
 - a real Civitai download in `~/Downloads`, with the app open while it's still downloading (not
   offered), then offered once it's finished; import; the model is in Invoke's picker straight
   away;

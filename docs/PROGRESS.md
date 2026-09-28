@@ -1,6 +1,6 @@
 # local-ig progress (handoff)
 
-Last updated 2026-09-28 (0.3.0 released; 0.4.0 cut). The full design is in [PLAN.md](../PLAN.md); how
+Last updated 2026-09-28 (0.3.0 and 0.4.0 released and passed on the rig). The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
 are in [CLAUDE.md](../CLAUDE.md).
@@ -70,9 +70,12 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
    Nocturne's dark tile, with an accent outline so it holds on dark panels): `desktop/local-ig.svg`
    for the launcher and the window. The tray draws the same path, filled: accent gradient on,
    grey off. In 0.4.0.
-6. **0.4.0 is published as a pre-release** (model import, the docs, the icon). **Waiting on the
-   owner** to run IMPORT-PLAN.md §6's rig checks, including whether Invoke shows moved preview
-   images, and the icon.
+6. ✅ **0.4.0 passed its rig checks** (IMPORT-PLAN.md §6) on 2026-09-28 and is a full release
+   (https://github.com/juicetheforce/local-ig/releases/tag/v0.4.0). The launcher showed the new
+   icon only after a restart (Plasma's cache). Whether Invoke shows a moved preview was answered
+   from Invoke 6.14.2's code: for LoRAs only, from `<name>.png/.jpg/.jpeg/.webp` (not
+   `.preview.png`), with `<name>.json` giving the description and trigger phrases; MODELS.md says
+   so.
 
 ## Later
 
@@ -80,9 +83,9 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 
 ## Where the next session picks up
 
-- The owner runs IMPORT-PLAN.md §6's checks with 0.4.0 on the rig and pastes back the results and
-  `local-ig verify`. Fix what they turn up; once they pass, make 0.4.0 a full release
-  (`gh release edit v0.4.0 --prerelease=false`) and mark PLAN.md §10/§14 done.
+- Nothing is waiting. Open idea for the owner: on import, name a LoRA's `<name>.preview.png`
+  `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the
+  plan: ultrawide wallpapers (PLAN.md §12).
 - Dev on the laptop: `scripts/test-app.sh` builds `.venv-admin`; `app/tests/fake_local_ig.py
   --write <dir>` gives scenarios for looking at every screen (SETUP.md, "Laptop").
 
