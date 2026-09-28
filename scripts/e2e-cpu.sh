@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Laptop end-to-end test with the real systemd user manager and real ComfyUI, using CPU PyTorch.
+# Laptop end-to-end test of the real self-extracting installer, systemd user manager and ComfyUI,
+# using CPU PyTorch. GitHub is made unreachable (dead proxy for everything except PyPI and
+# pytorch.org), so the install also proves the installer never fetches from GitHub.
 # Installs into a throwaway $HOME under the given work dir; the unit goes into $XDG_RUNTIME_DIR
 # (cleared at logout), so nothing lands in the real ~/.config. nvidia-smi and notify-send are stubbed.
 # Needs ~3 GB free in the work dir. Cleans up after itself, including on failure.
@@ -21,11 +23,15 @@ trap cleanup EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 pass() { echo "PASS: $*"; }
 
-# A release copy whose lock uses CPU wheels.
-git -C "$repo" archive --prefix=rel/ HEAD | tar -x -C "$work"
-cp "$repo"/{install.sh,update.sh,uninstall.sh} "$work/rel/"; cp -r "$repo"/{bin,lib,systemd,config} "$work/rel/"
+# A release tree (from the working copy) whose lock uses CPU wheels, packed into an installer.
+mkdir -p "$work/rel"
+cp -r "$repo"/{install.sh,uninstall.sh,bin,lib,systemd,desktop,config,lock,scripts,versions.env,README.md,SETUP.md,PLAN.md} "$work/rel/"
 sed -i 's/^TORCH_BACKEND=.*/TORCH_BACKEND=cpu/' "$work/rel/versions.env"
 "$work/rel/scripts/lock.sh" >/dev/null
+rm -rf "$work/rel/scripts"
+"$repo/scripts/vendor.sh" "$work/rel" >/dev/null
+"$repo/scripts/build-installer.sh" "$work/rel" "$work/local-ig-install-e2e.sh" >/dev/null
+rm -rf "$work/rel"
 
 mkdir -p "$work/stub" "$work/stubbin" "$work/home/local-ig/config"
 cp "$repo/tests/stubs/nvidia-smi" "$repo/tests/stubs/notify-send" "$work/stubbin/"
@@ -38,8 +44,17 @@ export LOCAL_IG_MIN_FREE_GB=3
 unset XDG_CONFIG_HOME XDG_DATA_HOME
 L=$HOME/local-ig/bin/local-ig
 
-"$work/rel/install.sh" > "$work/install.log" 2>&1 || { tail -30 "$work/install.log"; fail "install.sh"; }
-pass "install (real uv, Python, ComfyUI, smoke test)"
+export TMPDIR=$work/tmp; mkdir -p "$TMPDIR"
+dead=http://127.0.0.1:9 allow=pypi.org,.pypi.org,files.pythonhosted.org,.pytorch.org,127.0.0.1,localhost
+HTTPS_PROXY=$dead HTTP_PROXY=$dead https_proxy=$dead http_proxy=$dead NO_PROXY=$allow no_proxy=$allow \
+  bash "$work/local-ig-install-e2e.sh" > "$work/install.log" 2>&1 || { tail -30 "$work/install.log"; fail "installer"; }
+left=$(find "$TMPDIR" -mindepth 1 -maxdepth 1 -printf '%f ')
+[[ -z $left ]] || fail "installer left files in \$TMPDIR: $left"
+pass "self-extracting installer: verified, installed with GitHub unreachable, cleaned up"
+
+bash "$work/local-ig-install-e2e.sh" > "$work/install2.log" 2>&1 || fail "re-running the installer"
+grep -q "already the current release" "$work/install2.log" || fail "re-run rebuilt the release"
+pass "re-running the installer is a no-op"
 
 [[ $(systemctl --user is-enabled local-ig.service) == static ]] || fail "unit should be static"
 pass "unit is static (cannot be enabled)"

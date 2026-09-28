@@ -35,3 +35,40 @@ raw = json.dumps(h).encode()
 open(f, "wb").write(struct.pack("<Q", len(raw)) + raw + b"\0\0")
 PY
 }
+
+# make_release <dir> <comfy tag> [local-ig version] — a release tree like the installer unpacks.
+make_release() {
+  local rel=$1 tag=$2 ver=${3:-0.0.1} f
+  mkdir -p "$rel/lock" "$rel/vendor/python/20990101"
+  for f in bin lib systemd desktop config install.sh uninstall.sh README.md SETUP.md; do
+    cp -r "$REPO/$f" "$rel/"
+  done
+  # uv tarball
+  mkdir -p "$BATS_TEST_TMPDIR/uvpkg/uv-x86_64-unknown-linux-gnu"
+  cp "$REPO/tests/fake-uv" "$BATS_TEST_TMPDIR/uvpkg/uv-x86_64-unknown-linux-gnu/uv"
+  tar -czf "$rel/vendor/uv-x86_64-unknown-linux-gnu.tar.gz" -C "$BATS_TEST_TMPDIR/uvpkg" uv-x86_64-unknown-linux-gnu
+  # ComfyUI tarball
+  mkdir -p "$BATS_TEST_TMPDIR/comfy-$tag/ComfyUI-$tag"
+  echo "print('fake comfy')" > "$BATS_TEST_TMPDIR/comfy-$tag/ComfyUI-$tag/main.py"
+  tar -czf "$rel/vendor/ComfyUI-$tag.tar.gz" -C "$BATS_TEST_TMPDIR/comfy-$tag" "ComfyUI-$tag"
+  # Python archive (content irrelevant to the fake uv)
+  echo "fake python" > "$rel/vendor/python/20990101/cpython-fake.tar.gz"
+  echo "torch==0.0 --hash=sha256:$tag" > "$rel/lock/requirements-$tag.txt"
+  cat > "$rel/versions.env" <<EOF
+LOCAL_IG_VERSION=$ver
+COMFY_TAG=$tag
+COMFY_URL=https://example.invalid/$tag.tar.gz
+COMFY_SHA256=$(sha256sum "$rel/vendor/ComfyUI-$tag.tar.gz" | cut -d' ' -f1)
+TORCH_VERSION=0.0
+TORCH_BACKEND=cu130
+MIN_DRIVER_MAJOR=580
+PYTHON_VERSION=3.13.15
+PYTHON_BUILD=20990101
+PYTHON_ARCHIVE=cpython-fake.tar.gz
+PYTHON_URL=https://example.invalid/cpython-fake.tar.gz
+PYTHON_SHA256=$(sha256sum "$rel/vendor/python/20990101/cpython-fake.tar.gz" | cut -d' ' -f1)
+UV_VERSION=9.9.9
+UV_URL=https://example.invalid/uv-x86_64-unknown-linux-gnu.tar.gz
+UV_SHA256=$(sha256sum "$rel/vendor/uv-x86_64-unknown-linux-gnu.tar.gz" | cut -d' ' -f1)
+EOF
+}

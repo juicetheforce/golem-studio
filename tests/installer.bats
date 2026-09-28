@@ -1,0 +1,91 @@
+#!/usr/bin/env bats
+# The self-extracting installer: checksum, extraction, cleanup, install/update via install.sh.
+
+load helper
+
+setup() {
+  common_setup
+  export LOCAL_IG_MIN_FREE_GB=0
+  export TMPDIR=$BATS_TEST_TMPDIR/tmp; mkdir -p "$TMPDIR"
+  make_release "$BATS_TEST_TMPDIR/tree" v1.0.0 0.9.0
+  INST=$BATS_TEST_TMPDIR/out/local-ig-install-0.9.0.sh
+  "$REPO/scripts/build-installer.sh" "$BATS_TEST_TMPDIR/tree" "$INST" >/dev/null
+  H=$HOME/local-ig
+}
+
+tmp_empty() { [ -z "$(ls -A "$TMPDIR")" ]; }
+
+@test "one file installs everything and cleans up its temp dir" {
+  run bash "$INST"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ $output == *"contents verified"* ]]
+  [[ $(readlink "$H/current") == releases/v1.0.0-* ]]
+  [ "$(cat "$H/VERSION")" = 0.9.0 ]
+  [ -x "$H/uninstall.sh" ]
+  tmp_empty
+}
+
+@test "re-running the same installer is safe and changes nothing" {
+  bash "$INST"
+  local cur; cur=$(readlink "$H/current")
+  : > "$STUB_DIR/calls.log"
+  run bash "$INST"
+  [ "$status" -eq 0 ]
+  [[ $output == *"already the current release"* ]]
+  [ "$(readlink "$H/current")" = "$cur" ]
+  ! called "uv venv"
+  tmp_empty
+}
+
+@test "a newer installer updates an existing install" {
+  bash "$INST"
+  local old; old=$(readlink "$H/current")
+  make_release "$BATS_TEST_TMPDIR/tree2" v2.0.0 0.9.1
+  "$REPO/scripts/build-installer.sh" "$BATS_TEST_TMPDIR/tree2" "$BATS_TEST_TMPDIR/out/new.sh" >/dev/null
+  run bash "$BATS_TEST_TMPDIR/out/new.sh"
+  [ "$status" -eq 0 ]
+  [[ $(readlink "$H/current") == releases/v2.0.0-* ]]
+  [ "$(readlink "$H/previous")" = "$old" ]
+  tmp_empty
+}
+
+@test "--check verifies without installing" {
+  run bash "$INST" --check
+  [ "$status" -eq 0 ]
+  [[ $output == *"contents verified"* ]]
+  [ ! -e "$H" ]
+  tmp_empty
+}
+
+@test "a corrupted download is refused and nothing is installed" {
+  local size; size=$(stat -c %s "$INST")
+  printf 'X' | dd of="$INST" bs=1 seek=$((size - 100)) conv=notrunc status=none
+  run bash "$INST"
+  [ "$status" -eq 1 ]
+  [[ $output == *"checksum mismatch"* ]]
+  [ ! -e "$H" ]
+  tmp_empty
+}
+
+@test "a truncated download is refused" {
+  truncate -s -2000 "$INST"
+  run bash "$INST"
+  [ "$status" -eq 1 ]
+  [[ $output == *"checksum mismatch"* ]]
+  [ ! -e "$H" ]
+  tmp_empty
+}
+
+@test "temp dir is cleaned up even when install.sh fails" {
+  echo 570.10 > "$STUB_DIR/driver"
+  run bash "$INST"
+  [ "$status" -eq 1 ]
+  [[ $output == *"too old"* ]]
+  tmp_empty
+}
+
+@test "the installer embeds the payload checksum and the version" {
+  grep -a -q '^VERSION=0.9.0$' "$INST"
+  grep -a -qE '^PAYLOAD_SHA256=[0-9a-f]{64}$' "$INST"
+}

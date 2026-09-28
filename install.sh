@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Install local-ig from an extracted release download, or update an existing install to it.
+# Install local-ig, or update an existing install. Normally run by the release's self-extracting
+# installer (local-ig-install-<version>.sh), which unpacks the release and this script to a temp dir.
 # Safe to re-run: finished steps are skipped, and your config, models, images and workflows are never touched.
+# ComfyUI, uv and Python come from vendor/ inside the release; nothing is fetched from GitHub.
+# Only the Python packages are downloaded (PyPI and download.pytorch.org).
 set -euo pipefail
 
 src=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
@@ -18,7 +21,7 @@ step() { printf '\n==> %s\n' "$*"; }
 preflight() {
   (( EUID != 0 )) || die "run install.sh as your normal user, not as root or with sudo"
   local c
-  for c in curl tar sha256sum systemctl systemd-run flock nvidia-smi; do
+  for c in tar sha256sum systemctl systemd-run flock nvidia-smi; do
     command -v "$c" >/dev/null 2>&1 || die "required command not found: $c"
   done
   local driver
@@ -29,14 +32,12 @@ preflight() {
   log "NVIDIA driver $driver ok"
 }
 
-# download <url> <sha256> <dest> — skipped when dest already has the right checksum.
-download() {
-  local url=$1 sha=$2 dest=$3
-  if [[ -f $dest ]] && echo "$sha  $dest" | sha256sum -c --quiet >/dev/null 2>&1; then return 0; fi
-  mkdir -p "$(dirname "$dest")"
-  curl -fL --retry 3 --progress-bar -o "$dest.part" "$url"
-  echo "$sha  $dest.part" | sha256sum -c --quiet || { rm -f "$dest.part"; die "checksum mismatch for $url"; }
-  mv "$dest.part" "$dest"
+# vendored <file> <sha256> — path of a bundled file, after checking it wasn't damaged.
+vendored() {
+  local f=$src/vendor/$1
+  [[ -f $f ]] || die "missing from this release: vendor/$1"
+  echo "$2  $f" | sha256sum -c --quiet >/dev/null 2>&1 || die "checksum mismatch for vendor/$1"
+  printf '%s\n' "$f"
 }
 
 ensure_uv() {
@@ -44,8 +45,8 @@ ensure_uv() {
   if [[ -x $uv && $("$uv" --version 2>/dev/null) == "uv $UV_VERSION"* ]]; then
     log "uv $UV_VERSION ok"; return 0
   fi
-  local tgz=$LIG_HOME/cache/downloads/uv-$UV_VERSION.tar.gz tmp
-  download "$UV_URL" "$UV_SHA256" "$tgz"
+  local tgz tmp
+  tgz=$(vendored "$(basename "$UV_URL")" "$UV_SHA256")
   tmp=$(mktemp -d)
   tar -xzf "$tgz" -C "$tmp" --strip-components=1
   install -m 755 "$tmp/uv" "$uv"
@@ -79,14 +80,14 @@ build_release() {  # <release id>
   if [[ -f $dir/.complete ]]; then log "release $1 already built"; return 0; fi
   rm -rf "$dir"; mkdir -p "$dir/ComfyUI"
 
-  local tgz=$LIG_HOME/cache/downloads/ComfyUI-$COMFY_TAG.tar.gz
-  log "downloading ComfyUI $COMFY_TAG"
-  download "$COMFY_URL" "$COMFY_SHA256" "$tgz"
+  local tgz
+  tgz=$(vendored "ComfyUI-$COMFY_TAG.tar.gz" "$COMFY_SHA256")
   tar -xzf "$tgz" -C "$dir/ComfyUI" --strip-components=1
 
   uv_env
   local uv=$LIG_HOME/bin/uv
-  "$uv" python install --no-bin "$PYTHON_VERSION"
+  vendored "python/$PYTHON_BUILD/$PYTHON_ARCHIVE" "$PYTHON_SHA256" >/dev/null
+  "$uv" python install --no-bin --mirror "file://$src/vendor/python" "$PYTHON_VERSION"
   "$uv" venv --quiet --python "$PYTHON_VERSION" "$dir/.venv"
   log "installing Python packages (PyTorch $TORCH_VERSION $TORCH_BACKEND; several GB the first time)"
   "$uv" pip sync --require-hashes --torch-backend "$TORCH_BACKEND" \
@@ -105,6 +106,9 @@ smoke_test() {  # <release id>
   local dir=$LIG_HOME/releases/$1 py tmp
   py=$dir/.venv/bin/python
 
+  # Keep PyTorch/Triton compile caches inside the install folder (same as the unit).
+  export TORCHINDUCTOR_CACHE_DIR=$LIG_HOME/cache/torchinductor TRITON_CACHE_DIR=$LIG_HOME/cache/triton
+
   log "checking PyTorch"
   local cuda_check='assert torch.cuda.is_available(), "CUDA not available"; print("GPU:", torch.cuda.get_device_name(0))'
   [[ $TORCH_BACKEND == cpu ]] && cuda_check='print("CPU build")'
@@ -120,6 +124,7 @@ smoke_test() {  # <release id>
   [[ -n ${EXTRA_ARGS:-} ]] && extra=($EXTRA_ARGS)
   systemd-run --user --quiet --collect --unit="$SMOKE_UNIT" \
     -p KillMode=control-group -p TimeoutStopSec=20 -p Environment=PYTHONUNBUFFERED=1 \
+    -p "Environment=TORCHINDUCTOR_CACHE_DIR=$TORCHINDUCTOR_CACHE_DIR TRITON_CACHE_DIR=$TRITON_CACHE_DIR" \
     --working-directory="$dir/ComfyUI" \
     "$py" main.py --listen 127.0.0.1 --port "$SMOKE_PORT" --disable-auto-launch \
       --extra-model-paths-config "$LIG_HOME/config/extra_model_paths.yaml" \

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Laptop only: build dist/local-ig-<version>.tar.gz from HEAD and publish it as a GitHub release.
+# Laptop only: build the self-extracting installer from HEAD and publish it as a GitHub release.
 #   scripts/release.sh               lint + test + build + publish (tag v$LOCAL_IG_VERSION)
 #   scripts/release.sh --prerelease  same, marked as a pre-release (not yet verified on the rig)
-#   scripts/release.sh --build       lint + test + build only
+#   scripts/release.sh --build       lint + test + build only → dist/local-ig-install-<version>.sh
+# The release has exactly one asset, the installer, and its notes carry the command to run it.
 set -euo pipefail
 mode=${1:-}
 case $mode in ""|--build|--prerelease) ;; *) echo "usage: scripts/release.sh [--build|--prerelease]" >&2; exit 64 ;; esac
@@ -14,30 +15,38 @@ source versions.env
 [[ -z $(git status --porcelain) ]] || { echo "working tree not clean" >&2; exit 1; }
 [[ -f lock/requirements-$COMFY_TAG.txt ]] || { echo "missing lock for $COMFY_TAG; run scripts/lock.sh" >&2; exit 1; }
 
-shellcheck -x bin/local-ig lib/common.sh install.sh update.sh uninstall.sh scripts/*.sh
+shellcheck -x bin/local-ig lib/common.sh install.sh uninstall.sh installer/stub.sh scripts/*.sh
 tests/bats/bin/bats tests/
 
-name=local-ig-$LOCAL_IG_VERSION
-mkdir -p dist
-git archive --prefix="$name/" -o "dist/$name.tar.gz" HEAD \
-  install.sh update.sh uninstall.sh bin lib systemd desktop config lock versions.env \
-  README.md SETUP.md PLAN.md
-(cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
-echo "built dist/$name.tar.gz"
+tree=$(mktemp -d); trap 'rm -rf "$tree"' EXIT
+git archive HEAD install.sh uninstall.sh bin lib systemd desktop config lock versions.env \
+  README.md SETUP.md PLAN.md | tar -x -C "$tree"
+scripts/vendor.sh "$tree"
+file=local-ig-install-$LOCAL_IG_VERSION.sh
+scripts/build-installer.sh "$tree" "dist/$file"
+bash "dist/$file" --check
 
 [[ $mode == --build ]] && exit 0
 flags=(); [[ $mode == --prerelease ]] && flags=(--prerelease)
 
 tag=v$LOCAL_IG_VERSION
 git rev-parse -q --verify "refs/tags/$tag" >/dev/null && { echo "tag $tag exists; bump LOCAL_IG_VERSION" >&2; exit 1; }
+sha=$(sha256sum "dist/$file" | cut -d' ' -f1)
+notes=$(cat <<EOF
+**Install or update:** download \`$file\` below, then run:
+
+\`\`\`
+bash ~/Downloads/$file
+\`\`\`
+
+That's the only file you need. It installs a fresh rig or updates an existing install, is safe to
+re-run, and checks its own contents before touching anything. Details: SETUP.md.
+
+ComfyUI $COMFY_TAG · PyTorch $TORCH_VERSION ($TORCH_BACKEND) · Python $PYTHON_VERSION · uv $UV_VERSION
+
+<sub>sha256 of $file: \`$sha\`</sub>
+EOF
+)
 git tag -a "$tag" -m "local-ig $tag (ComfyUI $COMFY_TAG, torch $TORCH_VERSION $TORCH_BACKEND)"
 git push origin "$tag"
-gh release create "$tag" "dist/$name.tar.gz" "dist/$name.tar.gz.sha256" \
-  --title "local-ig $tag" "${flags[@]}" \
-  --notes "ComfyUI $COMFY_TAG · PyTorch $TORCH_VERSION ($TORCH_BACKEND) · Python $PYTHON_VERSION
-
-On the rig: download $name.tar.gz, then
-\`\`\`
-cd ~/Downloads && tar xf $name.tar.gz && cd $name && ./install.sh
-\`\`\`
-(An existing install: \`./update.sh\`.) See SETUP.md."
+gh release create "$tag" "dist/$file" --title "local-ig $tag" "${flags[@]}" --notes "$notes"

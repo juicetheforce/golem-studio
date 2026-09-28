@@ -1,7 +1,8 @@
 # CLAUDE.md — local-ig
 
 ComfyUI on the owner's gaming rig as an on/off systemd **user** service. Development happens on
-the laptop, and the rig installs only from GitHub release downloads. PLAN.md is the design;
+the laptop, and the rig installs only from a GitHub release download: one self-extracting
+installer script. PLAN.md is the design;
 read it before changing anything.
 
 ## Hard rules
@@ -26,9 +27,10 @@ read it before changing anything.
 ## Rig constraints
 
 Nobara 44, RTX 4090 24 GB, driver 615.x. It's a gaming machine and is shut down nightly. It has
-no dev tools, and no git clones happen there. Scripts may rely only on bash, coreutils, curl,
-tar, systemd, notify-send, xdg-open and nvidia-smi. install.sh fetches everything else (uv,
-Python, ComfyUI, wheels) into `~/local-ig`.
+no dev tools, no git clones and no GitHub token. Scripts may rely only on bash, coreutils, curl,
+tar, gzip, systemd, notify-send, xdg-open and nvidia-smi. **Nothing on the rig may fetch from
+GitHub**: ComfyUI, uv and Python are packed inside the installer. Only Python wheels are
+downloaded, from PyPI and download.pytorch.org.
 
 ## Laptop constraints
 
@@ -54,4 +56,9 @@ Single source of truth: `versions.env`. Don't pick versions from memory. Check u
   against a temporary `$HOME`.
 - Anything that can only be verified on the rig goes into `local-ig verify`, so the owner can
   run it and paste the output back.
-- Commits and releases: cut releases with `scripts/release.sh`. Tags are `vMAJOR.MINOR.PATCH`.
+- Releases: cut them only with `scripts/release.sh`. Tags are `vMAJOR.MINOR.PATCH`.
+  - **Every release publishes exactly one asset**, the self-extracting
+    `local-ig-install-<version>.sh`.
+  - **Its release notes show the exact run command** (`bash ~/Downloads/local-ig-install-<version>.sh`)
+    next to the download.
+  - Run `scripts/e2e-cpu.sh` before releasing.

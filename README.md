@@ -3,7 +3,7 @@
 Local image generation on the gaming rig. ComfyUI runs as an on/off service: it runs when you
 turn it on, and when you turn it off it leaves no VRAM, RAM or processes behind.
 
-> **Status: v0.1.0 pre-release.** Tested on the laptop; not yet run on the rig. The design is
+> **Status: v0.1.1 pre-release.** Tested on the laptop; not yet run on the rig. The design is
 > in [PLAN.md](PLAN.md).
 
 To rebuild from scratch after a reformat, see [SETUP.md](SETUP.md).
@@ -230,13 +230,30 @@ shapes. Stay on these shapes:
 - Some newer Illustrious versions claim good results up to about 1536 pixels. Try it only if the
   page says so.
 
-## Updating and rolling back
+## Installing, updating and rolling back
 
-1. Download the newer release from GitHub on the rig.
-2. Extract it and run `./update.sh`.
+Each GitHub release has exactly one file, **`local-ig-install-<version>.sh`**: a self-extracting
+installer with the whole release packed inside. Its release page shows the exact command to run.
 
-The new version is built alongside the current one and tested before the switch, so a failed
-update changes nothing. If something is wrong afterwards, run `local-ig rollback`.
+1. On the rig, download it from the release page in the browser. The repo is private, so be
+   logged in to GitHub.
+2. Run it, copying the command from the release notes:
+   ```bash
+   bash ~/Downloads/local-ig-install-0.1.1.sh
+   ```
+
+The same command does a fresh install and an update. It's safe to re-run, and it deletes its
+temporary files afterwards.
+
+- **It checks itself first:** it verifies its packed contents against a SHA-256 checksum and
+  refuses to install anything if the download is damaged or incomplete. To check a download
+  without installing, add `--check`.
+- **Nothing comes from GitHub:** ComfyUI, uv and Python are packed inside the installer. Only the
+  Python packages (PyTorch and ComfyUI's dependencies) are downloaded, from PyPI and
+  download.pytorch.org.
+- **Updates are tested before the switch:** the new version is built alongside the current one
+  and smoke-tested, so a failed update changes nothing.
+- **Rolling back:** if something is wrong after an update, run `local-ig rollback`.
 
 ## Troubleshooting
 

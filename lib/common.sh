@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Shared helpers for bin/local-ig, install.sh, update.sh and uninstall.sh.
+# Shared helpers for bin/local-ig, install.sh and uninstall.sh.
 # Every path can be overridden through the environment so the tests can run against a fake $HOME.
 # shellcheck disable=SC2034  # variables below are used by the scripts that source this file
 
@@ -73,6 +73,7 @@ uv_env() {
   export UV_PYTHON_INSTALL_DIR="$LIG_HOME/python"
   export UV_PYTHON_BIN_DIR="$LIG_HOME/python/bin"
   export UV_MANAGED_PYTHON=1
+  export UV_PYTHON_DOWNLOADS=manual   # only `uv python install` (from the bundled copy) may add a Python
   export UV_NO_CONFIG=1
   export UV_NO_MODIFY_PATH=1
 }

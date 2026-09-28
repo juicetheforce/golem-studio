@@ -10,6 +10,8 @@ Type=exec
 Environment=PORT=8188 EXTRA_ARGS=
 EnvironmentFile=-@LIG_HOME@/config/local-ig.conf
 Environment=PYTHONUNBUFFERED=1
+# Keep PyTorch/Triton compile caches inside the install folder, not in /tmp or ~/.triton.
+Environment=TORCHINDUCTOR_CACHE_DIR=@LIG_HOME@/cache/torchinductor TRITON_CACHE_DIR=@LIG_HOME@/cache/triton
 WorkingDirectory=@LIG_HOME@/current/ComfyUI
 # $EXTRA_ARGS (unbraced) is split into words; empty means no extra arguments.
 ExecStart=@LIG_HOME@/current/.venv/bin/python @LIG_HOME@/current/ComfyUI/main.py \

@@ -1,38 +1,7 @@
 #!/usr/bin/env bats
-# install.sh / update.sh / uninstall.sh against a fake $HOME, with fake uv and ComfyUI downloads.
+# install.sh / uninstall.sh against a fake $HOME, with fake uv and bundled (vendor/) fixtures.
 
 load helper
-
-# make_release <dir> <comfy tag> — an extracted "release download" whose pins point at fixtures.
-make_release() {
-  local rel=$1 tag=$2 dl=$STUB_DIR/downloads f
-  mkdir -p "$rel/lock" "$dl"
-  for f in bin lib systemd desktop config install.sh update.sh uninstall.sh README.md SETUP.md; do
-    cp -r "$REPO/$f" "$rel/"
-  done
-  # uv tarball
-  mkdir -p "$BATS_TEST_TMPDIR/uvpkg/uv-x86_64-unknown-linux-gnu"
-  cp "$REPO/tests/fake-uv" "$BATS_TEST_TMPDIR/uvpkg/uv-x86_64-unknown-linux-gnu/uv"
-  tar -czf "$dl/uv.tar.gz" -C "$BATS_TEST_TMPDIR/uvpkg" uv-x86_64-unknown-linux-gnu
-  # ComfyUI tarball
-  mkdir -p "$BATS_TEST_TMPDIR/comfy-$tag/ComfyUI-$tag"
-  echo "print('fake comfy')" > "$BATS_TEST_TMPDIR/comfy-$tag/ComfyUI-$tag/main.py"
-  tar -czf "$dl/$tag.tar.gz" -C "$BATS_TEST_TMPDIR/comfy-$tag" "ComfyUI-$tag"
-  echo "torch==0.0 --hash=sha256:$tag" > "$rel/lock/requirements-$tag.txt"
-  cat > "$rel/versions.env" <<EOF
-LOCAL_IG_VERSION=0.0.1
-COMFY_TAG=$tag
-COMFY_URL=https://example.invalid/$tag.tar.gz
-COMFY_SHA256=$(sha256sum "$dl/$tag.tar.gz" | cut -d' ' -f1)
-TORCH_VERSION=0.0
-TORCH_BACKEND=cu130
-MIN_DRIVER_MAJOR=580
-PYTHON_VERSION=3.13.15
-UV_VERSION=9.9.9
-UV_URL=https://example.invalid/uv.tar.gz
-UV_SHA256=$(sha256sum "$dl/uv.tar.gz" | cut -d' ' -f1)
-EOF
-}
 
 setup() {
   common_setup
@@ -59,12 +28,19 @@ setup() {
   grep -q "^Exec=$H/bin/local-ig toggle --open$" "$HOME/.local/share/applications/local-ig.desktop"
 }
 
+@test "nothing is fetched from GitHub: bundled uv, ComfyUI and Python only" {
+  "$REL1/install.sh"
+  ! grep "^curl" "$STUB_DIR/calls.log" | grep -v "127.0.0.1"
+  called "uv python install --no-bin --mirror file://$REL1/vendor/python 3.13.15"
+}
+
 @test "unit: absolute paths filled in, listens on the LAN, never enableable" {
   "$REL1/install.sh"
   local unit=$HOME/.config/systemd/user/local-ig.service
   ! grep -q '@' "$unit"
   ! grep -q '^\[Install\]' "$unit"
   grep -q -- "--listen 0.0.0.0" "$unit"
+  grep -q "TORCHINDUCTOR_CACHE_DIR=$HOME/local-ig/cache/torchinductor" "$unit"
   grep -q -- "--user-directory $HOME/local-ig-user" "$unit"
   grep -q -- "--output-directory $HOME/Pictures/local-ig" "$unit"
   grep -q "^KillMode=control-group" "$unit"
@@ -108,7 +84,7 @@ setup() {
   local old; old=$(readlink "$H/current")
   mkdir -p "$HOME/local-ig-user"; echo db-v1 > "$HOME/local-ig-user/comfyui.db"
   make_release "$BATS_TEST_TMPDIR/rel2" v2.0.0
-  run "$BATS_TEST_TMPDIR/rel2/update.sh"
+  run "$BATS_TEST_TMPDIR/rel2/install.sh"
   [ "$status" -eq 0 ]
   [[ $(readlink "$H/current") == releases/v2.0.0-* ]]
   [ "$(readlink "$H/previous")" = "$old" ]
@@ -120,7 +96,7 @@ setup() {
   unit_on
   make_release "$BATS_TEST_TMPDIR/rel2" v2.0.0
   echo 1 > "$STUB_DIR/up_after"
-  run "$BATS_TEST_TMPDIR/rel2/update.sh"
+  run "$BATS_TEST_TMPDIR/rel2/install.sh"
   [ "$status" -eq 0 ]
   called "systemctl --user stop local-ig.service"
   is_on
@@ -131,7 +107,7 @@ setup() {
   local old; old=$(readlink "$H/current")
   make_release "$BATS_TEST_TMPDIR/rel2" v2.0.0
   touch "$STUB_DIR/torch_fails"
-  run "$BATS_TEST_TMPDIR/rel2/update.sh"
+  run "$BATS_TEST_TMPDIR/rel2/install.sh"
   [ "$status" -eq 1 ]
   [[ $output == *"nothing was switched"* ]]
   [ "$(readlink "$H/current")" = "$old" ]
@@ -144,32 +120,26 @@ setup() {
   make_release "$BATS_TEST_TMPDIR/rel2" v2.0.0
   echo "START_TIMEOUT=2" >> "$H/config/local-ig.conf"
   touch "$STUB_DIR/smoke_fails"
-  run "$BATS_TEST_TMPDIR/rel2/update.sh"
+  run "$BATS_TEST_TMPDIR/rel2/install.sh"
   [ "$status" -eq 1 ]
   [ "$(readlink "$H/current")" = "$old" ]
 }
 
 @test "a third release prunes the oldest" {
   "$REL1/install.sh"
-  make_release "$BATS_TEST_TMPDIR/rel2" v2.0.0; "$BATS_TEST_TMPDIR/rel2/update.sh"
-  make_release "$BATS_TEST_TMPDIR/rel3" v3.0.0; "$BATS_TEST_TMPDIR/rel3/update.sh"
+  make_release "$BATS_TEST_TMPDIR/rel2" v2.0.0; "$BATS_TEST_TMPDIR/rel2/install.sh"
+  make_release "$BATS_TEST_TMPDIR/rel3" v3.0.0; "$BATS_TEST_TMPDIR/rel3/install.sh"
   [ "$(ls "$H/releases" | wc -l)" -eq 2 ]
   ! ls -d "$H"/releases/v1.0.0-* 2>/dev/null
 }
 
-@test "update.sh --rollback switches back" {
+@test "local-ig rollback after an update switches back" {
   "$REL1/install.sh"
   local old; old=$(readlink "$H/current")
-  make_release "$BATS_TEST_TMPDIR/rel2" v2.0.0; "$BATS_TEST_TMPDIR/rel2/update.sh"
-  run "$BATS_TEST_TMPDIR/rel2/update.sh" --rollback
+  make_release "$BATS_TEST_TMPDIR/rel2" v2.0.0; "$BATS_TEST_TMPDIR/rel2/install.sh"
+  run "$H/bin/local-ig" rollback
   [ "$status" -eq 0 ]
   [ "$(readlink "$H/current")" = "$old" ]
-}
-
-@test "update.sh refuses without an existing install" {
-  run "$REL1/update.sh"
-  [ "$status" -eq 1 ]
-  [[ $output == *"not installed"* ]]
 }
 
 @test "install refuses an old NVIDIA driver" {
@@ -180,8 +150,8 @@ setup() {
   [ ! -e "$H" ]
 }
 
-@test "install refuses a bad download checksum" {
-  echo tampered >> "$STUB_DIR/downloads/v1.0.0.tar.gz"
+@test "install refuses a damaged bundled file" {
+  echo tampered >> "$REL1/vendor/ComfyUI-v1.0.0.tar.gz"
   run "$REL1/install.sh"
   [ "$status" -eq 1 ]
   [[ $output == *"checksum mismatch"* ]]

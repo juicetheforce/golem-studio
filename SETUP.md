@@ -2,7 +2,7 @@
 
 For future me, after a reformat of the rig or the laptop. Keep this in step with README.md.
 
-> **Status: v0.1.0 pre-release.** These steps are tested on the laptop and not yet on the rig.
+> **Status: v0.1.1 pre-release.** These steps are tested on the laptop and not yet on the rig.
 > They will be corrected after the first real install.
 
 ## Rig (Nobara)
@@ -10,15 +10,19 @@ For future me, after a reformat of the rig or the laptop. Keep this in step with
 Prerequisites: the NVIDIA driver is installed and `nvidia-smi` works. Driver ≥ 580 is required,
 and 615.x is current. Nothing else is needed; don't install dev tools.
 
-1. **Download** the latest `local-ig-<version>.tar.gz` from the repo's GitHub Releases page.
-   The repo is private, so be logged in to GitHub in the browser.
-2. **Extract and install:**
+1. **Download** the one file on the latest GitHub release, `local-ig-install-<version>.sh`,
+   from the repo's Releases page. The repo is private, so be logged in to GitHub in the browser.
+2. **Run it.** The release notes show the exact command next to the download:
    ```bash
-   cd ~/Downloads && tar xf local-ig-*.tar.gz && cd local-ig-*/
-   ./install.sh
+   bash ~/Downloads/local-ig-install-0.1.1.sh
    ```
-   It is safe to run again if it's interrupted. It downloads uv, Python 3.13, ComfyUI and PyTorch
-   into `~/local-ig`, which is several GB on the first run.
+   That's all there is to it: nothing to extract, and nothing else to download.
+   - It verifies its own contents by checksum first, and refuses if the file is damaged.
+   - It's safe to run again if it's interrupted, and it cleans up its temporary files.
+   - ComfyUI, uv and Python 3.13 are packed inside it. It downloads only the Python packages
+     (PyTorch and ComfyUI's dependencies, several GB on the first run) from PyPI and
+     download.pytorch.org, into `~/local-ig`.
+   - The same command with a newer installer updates an existing install.
 3. **Check it:** `local-ig start --open`, then make a first image by following README.md's "Your
    first image" (the SDXL template plus your checkpoint's Civitai settings). Then run
    `local-ig stop` and confirm `nvidia-smi` shows no python process, or run `local-ig verify`.
@@ -58,11 +62,16 @@ Updating ComfyUI or PyTorch:
 1. Check upstream: `gh release list -R Comfy-Org/ComfyUI`, and the PyTorch line in ComfyUI's
    README.
 2. Update `versions.env`. `COMFY_SHA256` is the `sha256sum` of the tag's `archive/refs/tags`
-   tarball.
-3. Run `scripts/lock.sh`, then the tests, then bump `LOCAL_IG_VERSION` and release.
-4. On the rig, run `./update.sh` from the new download.
+   tarball. For a new Python, update `PYTHON_*` from
+   `uv python list cpython-<version>-linux-x86_64-gnu --only-downloads --show-urls` and
+   python-build-standalone's `SHA256SUMS`.
+3. Run `scripts/lock.sh`, then the tests and `scripts/e2e-cpu.sh`, then bump `LOCAL_IG_VERSION`
+   and run `scripts/release.sh`. It packs ComfyUI, uv and Python into
+   `local-ig-install-<version>.sh` (`scripts/vendor.sh` + `scripts/build-installer.sh`) and
+   publishes that one file. The release notes include the `bash ~/Downloads/…` command.
+4. On the rig, download the new installer and run it with the command from the release notes.
 
 ## Removing it
 
-Run `./uninstall.sh` from a release folder. It keeps models, images and ComfyUI settings/saved
+Run `~/local-ig/uninstall.sh`. It keeps models, images and ComfyUI settings/saved
 workflows. Add `--purge-models`, `--purge-images` or `--purge-user` to delete those too.
