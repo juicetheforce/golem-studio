@@ -269,7 +269,8 @@ workflows/                (later phase) saved ComfyUI workflows
    - v0.1.1 bundled ComfyUI, uv and Python.
    - **v0.1.2** is small (repo files only). It adds `local-ig update`, in-place upgrades and
      `local-ig uninstall`, and is a pre-release.
-   - The v0.1.0 tarball release was deleted.
+   - The obsolete v0.1.0 (tarball) and v0.1.1 (bundled installer) releases were deleted;
+     their git tags remain.
 7. ⏳ **On the rig (you):** install → `local-ig verify` → start/stop cycles with `nvidia-smi` →
    laptop access. Paste the output back, and fix anything it turns up.
 
