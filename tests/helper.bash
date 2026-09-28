@@ -41,7 +41,8 @@ PY
 latest_release() {
   local v=$1 dl=$STUB_DIR/downloads
   mkdir -p "$dl"
-  printf '{"url": "x", "html_url": "https://github.com/invoke-ai/InvokeAI/releases/tag/v%s", "tag_name": "v%s", "published_at": "2026-10-01T10:00:00Z"}\n' "$v" "$v" > "$dl/latest"
+  printf '{"url": "x", "html_url": "https://github.com/invoke-ai/InvokeAI/releases/tag/v%s", "tag_name": "v%s", "published_at": "2026-10-01T10:00:00Z", "body": "%s"}\n' \
+    "$v" "$v" '## New Features\r\n* Custom fonts for the Canvas text tool (@DustyShoe)\r\n\r\n## Bug fixes\r\n* Fix the I hotkey by @someone in https://github.com/invoke-ai/InvokeAI/pull/1\r\n\r\n## New Contributors\r\n* @someone made their first contribution' > "$dl/latest"
   echo "[project]" > "$dl/pyproject.toml"
   echo "# fake uv.lock for $v" > "$dl/uv.lock"
   echo '{ "python": "3.12" }' > "$dl/pins.json"

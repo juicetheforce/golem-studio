@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Stub: GPU 0 state comes from $STUB_DIR/vram ("used total util", MB/MB/%).
 case "$*" in
+  *--query-compute-apps=pid,used_memory*) cat "$STUB_DIR/compute_apps" 2>/dev/null ;;   # "pid, mb" lines
   *--query-compute-apps*) cat "$STUB_DIR/compute_pids" 2>/dev/null ;;
+  *name,memory.used,memory.total,utilization.gpu,temperature.gpu*)
+    read -r u t g < "$STUB_DIR/vram"; echo "NVIDIA GeForce RTX 4090, $u, $t, $g, 45" ;;
   *driver_version*) cat "$STUB_DIR/driver" 2>/dev/null || echo 595.99 ;;
   *memory.used,memory.total,utilization.gpu*)
     read -r u t g < "$STUB_DIR/vram"; echo "$u, $t, $g" ;;

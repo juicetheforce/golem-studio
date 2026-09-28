@@ -22,7 +22,16 @@ case $cmd in
       fi
     fi
     exit 0 ;;
-  show) echo /fake.slice/local-ig.service ;;
+  show)
+    if [[ " $* " == *" ControlGroup "* ]]; then echo /fake.slice/local-ig.service; exit 0; fi
+    # Properties for status --json. $STUB_DIR/state.<unit> overrides ActiveState (failed, activating…).
+    if [[ -f $STUB_DIR/state.$unit ]]; then st=$(cat "$STUB_DIR/state.$unit")
+    elif [[ -f $STUB_DIR/active.$unit ]]; then st=active; else st=inactive; fi
+    echo "ActiveState=$st"
+    echo "ExecMainStatus=$(cat "$STUB_DIR/exit_status" 2>/dev/null || echo 0)"
+    echo "ActiveEnterTimestamp=@$(cat "$STUB_DIR/since" 2>/dev/null || echo 1790000000)"
+    echo "InactiveEnterTimestamp=@$(cat "$STUB_DIR/since" 2>/dev/null || echo 1790000000)"
+    exit 0 ;;
   is-enabled) echo static ;;
   enable) echo "systemctl enable must never be called" >&2; exit 99 ;;
   *) exit 0 ;;

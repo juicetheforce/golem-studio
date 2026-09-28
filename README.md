@@ -426,6 +426,13 @@ There's no rollback to ComfyUI.
 - A model doesn't show up in Invoke: run `local-ig models sync` and read what it says. Check the
   file is in the right folder with `local-ig inspect`.
 - Grey or brown mush from a NoobAI model: see [V-prediction](#v-prediction-noobai-v-pred-checkpoints).
+- Stopping while Invoke is generating: `local-ig stop --when-idle` waits until its queue is empty;
+  `local-ig stop --cancel-queue` cancels the image in progress and everything queued first (Invoke
+  would otherwise run queued images at its next start). Plain `stop` doesn't wait.
+- Machine-readable output, used by the coming admin app: `local-ig status --json`, `queue --json`,
+  `update --check --json`, `releases --json`, `verify --json`, `models last --json`,
+  `logs --json`, and `uninstall --plan --json`. `--events` turns a long command's output into JSON
+  lines, and `local-ig job run <command>` runs one detached, so it finishes even if the app closes.
 - InvokeAI's own settings live in `~/local-ig-user/invokeai/invokeai.yaml`; after editing, stop and
   start local-ig. The host, port, image folder and Invoke's models folder are set by local-ig, so
   changing those there has no effect. The port is `PORT` in `~/local-ig/config/local-ig.conf`.

@@ -2,6 +2,8 @@
 # Stub: http://127.0.0.1:<port>/api/v1/app/version answers once $STUB_DIR/http_up.<port> exists
 # (or after $STUB_DIR/up_after polls). Downloads (-o dest url) come from $STUB_DIR/downloads/.
 echo "curl $*" >> "$STUB_DIR/calls.log"
+# Invoke's queue API is served for real by tests/fake-invoke-api.py.
+if [[ " $* " == *"/api/v1/queue/"* ]]; then exec /usr/bin/curl "$@"; fi
 out="" url=""
 while (( $# )); do
   case $1 in -o) out=$2; shift ;; http*) url=$1 ;; esac; shift

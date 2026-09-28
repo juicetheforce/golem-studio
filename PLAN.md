@@ -127,6 +127,13 @@ Restart=no                  # a crash stays stopped; no surprise VRAM use mid-ga
 The GPU-busy check, the lock (`flock`), the notifications, the desktop launcher (`toggle --open`)
 and the Stream Deck setup are unchanged from 0.1.x.
 
+**For the admin app** (docs/ADMIN-PLAN.md §5, built 2026-09-28): `status --json`, `queue`,
+`stop --when-idle | --cancel-queue | --abort-wait` (graceful stops that respect Invoke's queue),
+`--events` (JSON-line progress), `job run/list` (detached commands in transient user units),
+`update --check --json [--quick]` (with Invoke's release notes), `releases --json`, `verify --json`,
+`models last --json`, `logs --json`, `open`, and `uninstall --plan --json` / `--confirm`. Update
+refuses a CUDA build whose driver requirement local-ig doesn't know.
+
 ## 7. Laptop access
 
 InvokeAI listens on `0.0.0.0:8188` from the first start; the port stayed the same as with
@@ -223,6 +230,7 @@ lib/common.sh             paths, logging, config, uv env, GPU helpers, release l
 lib/release.sh            download, build, smoke test, driver check (install.sh and update)
 lib/invoke-lock.sh        Invoke's uv.lock → hashed requirements + invokeai wheel hash (laptop and rig)
 lib/models_sync.py        in-place model registration through Invoke's API (stdlib only)
+lib/update_preview.py     update --check --json: GitHub's release JSON and notes → the preview (stdlib only)
 systemd/local-ig.service
 desktop/local-ig.desktop.in  desktop/local-ig.svg
 config/local-ig.conf.default  config/invokeai.yaml.in

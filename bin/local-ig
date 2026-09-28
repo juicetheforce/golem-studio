@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# local-ig — turn InvokeAI on and off. Same command for the desktop launcher, a Stream Deck and a terminal.
+# local-ig — the engine behind the Local IG app: it starts, stops, updates and checks InvokeAI.
+# The app runs these commands; they're also the reference for troubleshooting from a terminal.
 set -euo pipefail
 
 here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
@@ -9,42 +10,75 @@ source "$here/../lib/common.sh"
 source "$here/../lib/release.sh"
 load_config
 
+# Python for the helpers that parse JSON (the current release's; the tests point it elsewhere).
+HELPER_PY=${LOCAL_IG_HELPER_PYTHON:-$LIG_HOME/current/.venv/bin/python}
+POLL_SECS=${LOCAL_IG_POLL_SECS:-2}      # how often a stop waiting for Invoke's queue looks again
+CANCEL_WAIT_SECS=30                     # how long a cancelled image may take to end
+MODELS_LAST=$LIG_HOME/state/models-sync.json
+
 usage() {
   cat <<EOF
-usage: local-ig <command>
+usage: local-ig <command>     (the Local IG app runs these; add --events for JSON-line progress)
 
   start [--open] [--force]   start InvokeAI and wait until it responds; then register new
                              model files in the background (see: models sync)
                              --open   open it in the browser once ready
                              --force  start even if a game is using the GPU
-  stop                       stop InvokeAI and confirm its VRAM was freed
+  stop [--when-idle | --cancel-queue | --abort-wait]
+                             stop InvokeAI and confirm its VRAM was freed
+                             --when-idle     wait until Invoke's queue is empty first
+                             --cancel-queue  cancel the image in progress and everything queued
+                             --abort-wait    withdraw a stop that is waiting for the queue
   toggle [--open] [--force]  start if off, stop if on
-  status                     print "on" or "off"; exit 0 if on, 1 if off
+  status [--json]            print "on" or "off"; exit 0 if on, 1 if off
+  queue [--json]             Invoke's queue: images in progress and waiting
   models sync [--json]       register model files in ~/local-ig-models with InvokeAI, in place
                              (needs InvokeAI running; never copies, moves or deletes files)
-  update [--check] [--yes]   move to the newest InvokeAI release: shows what would change, asks,
+  models last --json         the last sync's result
+  update [--check [--json] [--quick]] [--yes] [--when-idle | --cancel-queue]
+                             move to the newest InvokeAI release: shows what would change, asks,
                              then builds it next to the current one, tests it, and switches
-                             --check  only show what would change
-                             --yes    apply without asking
-  rollback                   switch back to the previous InvokeAI release
+                             --check  only show what would change   --yes  apply without asking
+  releases --json            the current and previous InvokeAI release (for rollback)
+  rollback [--when-idle | --cancel-queue]
+                             switch back to the previous InvokeAI release
+  logs [-n N] [--follow] [--json]
+                             InvokeAI's log (the service journal)
+  open [invoke|images|models]
+                             open InvokeAI in the browser, or a folder
+  job run <command…>         run a command detached, with --events to a file (for the app)
+  job list --json            those jobs, running and finished
   uninstall [--purge-…]      remove local-ig; keeps models, images, workflows and settings
                              (see: local-ig uninstall --help)
   inspect <file.safetensors> what a downloaded model is: folder, SDXL or not, v-prediction marker
-  verify                     self-check to paste into a bug report
+  verify [--json]            self-check to paste into a bug report
 EOF
 }
 
-# Serialize start/stop/toggle/rollback so a double-pressed button can't race.
-take_lock() {
+# The command holding the start/stop lock right now, if any.
+current_op() {
+  local op pid _t
+  [[ -r $LIG_OP_FILE ]] || return 0
+  read -r op pid _t < "$LIG_OP_FILE" || return 0
+  if [[ -n ${pid:-} ]] && kill -0 "$pid" 2>/dev/null; then printf '%s\n' "$op"; fi
+  return 0
+}
+
+# Serialize start/stop/update/rollback so a double-pressed button can't race. Records which
+# command holds the lock, for `status --json`.
+take_lock() {  # <operation>
   # A command run by another local-ig command that already holds the lock (update → stop).
   [[ ${LOCAL_IG_LOCK_HELD:-} == 1 ]] && return 0
-  local lock=${XDG_RUNTIME_DIR:-/tmp}/local-ig.lock
+  local lock=$LIG_RUN/local-ig.lock busy
   exec 9>"$lock"
   if ! flock -n 9; then
-    notify normal "local-ig is busy" "Another start or stop is still running."
-    die "another local-ig command is running"
+    busy=$(current_op)
+    (( EVENTS )) || notify normal "local-ig is busy" "Another start or stop is still running."
+    die "another local-ig command is running${busy:+ ($busy)}"
   fi
   export LOCAL_IG_LOCK_HELD=1
+  printf '%s %s %s\n' "$1" "$$" "$(date +%s)" > "$LIG_OP_FILE"
+  at_exit "rm -f '$LIG_OP_FILE'"
 }
 
 # Exit 2 (and warn) when a game is using most of the GPU. Samples a few times to catch load spikes.
@@ -60,16 +94,29 @@ gpu_check() {
   if (( max_used > GPU_MAX_VRAM_MB || max_util > GPU_MAX_UTIL )); then
     local msg
     msg="GPU busy: $(mb_to_gb "$max_used") of $(mb_to_gb "$total") GB VRAM used, ${max_util}% load. Close the game or use 'local-ig start --force'."
+    ev gpu_busy used_mb "$max_used" total_mb "$total" util "$max_util"
     notify critical "local-ig not started" "$msg"
     warn "$msg"
     exit 2
   fi
 }
 
-open_browser() {
+# xdg-open, detached. Without the lock fd (9): a browser started here must not hold local-ig's lock.
+open_detached() {
   command -v xdg-open >/dev/null 2>&1 || return 0
-  # Without the lock fd (9): a browser started here must not hold local-ig's lock.
-  setsid -f xdg-open "http://127.0.0.1:$PORT" 9>&- >/dev/null 2>&1 || true
+  setsid -f xdg-open "$1" 9>&- >/dev/null 2>&1 || true
+}
+
+open_browser() { open_detached "http://127.0.0.1:$PORT"; }
+
+cmd_open() {
+  (( $# <= 1 )) || { usage >&2; exit 64; }
+  case ${1:-invoke} in
+    invoke) open_browser ;;
+    images) open_detached "$LIG_OUTPUT" ;;
+    models) open_detached "$LIG_MODELS" ;;
+    *) usage >&2; exit 64 ;;
+  esac
 }
 
 cmd_start() {
@@ -89,14 +136,17 @@ cmd_start() {
     return 0
   fi
 
+  ev_step gpu 1 3 "Checking the GPU"
   (( force )) || gpu_check
 
+  ev_step start 2 3 "Starting the service"
   systemctl --user reset-failed "$LIG_UNIT" >/dev/null 2>&1 || true
   if ! systemctl --user start "$LIG_UNIT"; then
     notify critical "local-ig failed to start" "systemctl could not start $LIG_UNIT"
     die "systemctl --user start $LIG_UNIT failed"
   fi
 
+  ev_step wait 3 3 "Waiting for InvokeAI to answer"
   local waited=0
   until http_ok "$PORT"; do
     if ! unit_active; then
@@ -111,6 +161,7 @@ cmd_start() {
       die "InvokeAI did not respond within ${START_TIMEOUT}s; stopped"
     fi
     sleep 1; (( waited += 1 ))
+    (( waited % 5 )) || ev wait what http seconds "$waited"
   done
 
   log "on"
@@ -118,8 +169,8 @@ cmd_start() {
   (( open )) && open_browser
   # Register model files added since last time, in the background; notifies only if anything changed.
   if (( AUTO_SYNC_MODELS )); then
-    # Without the lock fd (9) or the lock-held flag: a long sync must not block stop/toggle.
-    env -u LOCAL_IG_LOCK_HELD setsid -f "$here/local-ig" models sync --notify 9>&- >/dev/null 2>&1 || true
+    # Without the lock fd (9) or the lock-held flag: a long sync must not block stop.
+    env -u LOCAL_IG_LOCK_HELD -u EVENTS setsid -f "$here/local-ig" models sync --notify 9>&- >/dev/null 2>&1 || true
   fi
   return 0
 }
@@ -132,12 +183,125 @@ unit_pids() {
   find "$LIG_CGROUP_ROOT$cg" -name cgroup.procs -exec cat {} + 2>/dev/null || true
 }
 
+# --- Invoke's queue ------------------------------------------------------------
+# Invoke's queue status is flat integers, read with grep like update reads tag_name.
+
+queue_api() {  # <GET path> | PUT <path>
+  if [[ $1 == PUT ]]; then
+    curl -fsS -m 10 -X PUT "http://127.0.0.1:$PORT/api/v1/queue/default/$2" 2>/dev/null
+  else
+    curl -fsS -m 3 "http://127.0.0.1:$PORT/api/v1/queue/default/$1" 2>/dev/null
+  fi
+}
+
+json_int() {  # <key> <json> — the first integer value of "key" (not "user_key"), or empty
+  grep -oE "[{,] *\"$1\": *[0-9]+" <<<"$2" | head -1 | grep -oE '[0-9]+$' || true
+}
+
+# Sets Q_PENDING, Q_RUNNING, Q_WAITING and Q_ITEM (the item in progress). Fails if Invoke doesn't answer.
+queue_read() {
+  local q
+  q=$(queue_api status) || return 1
+  Q_PENDING=$(json_int pending "$q"); Q_RUNNING=$(json_int in_progress "$q")
+  Q_WAITING=$(json_int waiting "$q"); Q_ITEM=$(json_int item_id "$q")
+  Q_PENDING=${Q_PENDING:-0} Q_RUNNING=${Q_RUNNING:-0} Q_WAITING=${Q_WAITING:-0}
+}
+
+queue_left() { echo $(( Q_PENDING + Q_RUNNING + Q_WAITING )); }
+
+# When the item in progress started, as Invoke reports it, or empty.
+queue_started() {
+  (( Q_RUNNING > 0 )) || return 0
+  queue_api current | grep -oE '"started_at": *"[^"]*"' | head -1 | cut -d'"' -f4 || true
+}
+
+queue_json() {
+  printf '{"pending":%s,"in_progress":%s,"waiting":%s,"item_id":%s,"started_at":%s}' \
+    "$Q_PENDING" "$Q_RUNNING" "$Q_WAITING" "$(json_num "$Q_ITEM")" \
+    "$(s=$(queue_started); if [[ -n $s ]]; then json_str "$s"; else printf null; fi)"
+}
+
+cmd_queue() {
+  local json=0
+  case ${1:-} in --json) json=1 ;; "") ;; *) usage >&2; exit 64 ;; esac
+  queue_read || die "InvokeAI isn't answering; is it running? (local-ig status)"
+  if (( json )); then queue_json; echo; return 0; fi
+  log "in progress: $Q_RUNNING   waiting: $(( Q_PENDING + Q_WAITING ))"
+}
+
+# Cancel everything queued, then the item in progress, and wait for it to end. Cancelled, not
+# deleted: Invoke's queue history stays. Otherwise Invoke keeps pending items across a restart and
+# runs them at the next start.
+queue_cancel_all() {
+  log "Cancelling InvokeAI's queue ($(queue_left) image(s))…"
+  queue_api PUT cancel_all_except_current >/dev/null || return 1
+  queue_read || return 1
+  if (( Q_RUNNING > 0 )) && [[ -n $Q_ITEM ]]; then queue_api PUT "i/$Q_ITEM/cancel" >/dev/null || return 1; fi
+  local waited=0
+  while queue_read && (( $(queue_left) > 0 )); do
+    (( waited >= CANCEL_WAIT_SECS )) && { warn "the cancelled image is still running after ${CANCEL_WAIT_SECS}s; stopping anyway"; return 0; }
+    sleep 1; (( waited += 1 ))
+  done
+  return 0
+}
+
+# Wait until Invoke's queue is empty. A request file can turn the wait into a cancel (sets
+# STOP_MODE=cancel) or withdraw the stop (exit 3). Returns early if Invoke stops answering.
+wait_for_queue() {
+  echo $$ > "$LIG_STOP_WAIT"
+  rm -f "$LIG_STOP_REQUEST"
+  at_exit "rm -f '$LIG_STOP_WAIT' '$LIG_STOP_REQUEST'"
+  local left last=-1 req
+  while queue_read; do
+    left=$(queue_left)
+    (( left == 0 )) && break
+    if (( left != last )); then
+      ev wait what queue left "$left"
+      log "Waiting for InvokeAI's queue: $left image(s) left"
+      last=$left
+    fi
+    req=$(cat "$LIG_STOP_REQUEST" 2>/dev/null || true)
+    case $req in
+      abort) log "Stop withdrawn; InvokeAI keeps running."; exit 3 ;;
+      cancel-queue) STOP_MODE=cancel; break ;;
+    esac
+    sleep "$POLL_SECS"
+  done
+  rm -f "$LIG_STOP_WAIT" "$LIG_STOP_REQUEST"
+}
+
+# Hand a request to a `stop --when-idle` that's waiting; fails if none is.
+stop_request() {  # cancel-queue|abort
+  local pid
+  pid=$(cat "$LIG_STOP_WAIT" 2>/dev/null || true)
+  [[ -n $pid ]] && kill -0 "$pid" 2>/dev/null || return 1
+  echo "$1" > "$LIG_STOP_REQUEST"
+  log "asked the waiting stop to $([[ $1 == abort ]] && echo 'stand down' || echo 'cancel the queue and stop')"
+}
+
+STOP_MODE=now
 cmd_stop() {
-  (( $# == 0 )) || { usage >&2; exit 64; }
+  local arg
+  STOP_MODE=now
+  for arg in "$@"; do
+    case $arg in
+      --when-idle) STOP_MODE=idle ;;
+      --cancel-queue) STOP_MODE=cancel ;;
+      *) usage >&2; exit 64 ;;
+    esac
+  done
   if ! unit_active; then
     systemctl --user reset-failed "$LIG_UNIT" >/dev/null 2>&1 || true
     log "off (already stopped)"
     return 0
+  fi
+
+  # Graceful: let Invoke finish (or cancel) its queue first. Skipped if Invoke doesn't answer.
+  if [[ $STOP_MODE != now ]] && queue_read; then
+    [[ $STOP_MODE == idle ]] && wait_for_queue
+    if [[ $STOP_MODE == cancel ]] && queue_read && (( $(queue_left) > 0 )); then
+      queue_cancel_all || warn "could not cancel InvokeAI's queue; stopping anyway"
+    fi
   fi
 
   local before pids
@@ -170,7 +334,84 @@ cmd_stop() {
   notify normal "InvokeAI is off" "Freed $(mb_to_gb "$freed") GB VRAM. $(mb_to_gb "$after") GB now in use; no InvokeAI processes left."
 }
 
+# The last error-looking line of the service's journal, for "stopped unexpectedly".
+last_error_line() {
+  journalctl --user -u "$LIG_UNIT" -n 80 -o cat --no-pager 2>/dev/null \
+    | grep -E 'Error|ERROR|Exception|Traceback|CRITICAL' | tail -1 || true
+}
+
+lan_ip() {
+  command -v ip >/dev/null 2>&1 || return 0
+  ip -4 route get 1.1.1.1 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }'
+}
+
+# Everything the app shows, in one call it can poll. State is off, starting, on, stopping or failed.
+status_json() {
+  local props active code state op since=0 now uptime=null waiting=false
+  props=$(systemctl --user show "$LIG_UNIT" --timestamp=unix -p ActiveState -p ExecMainStatus \
+    -p ActiveEnterTimestamp -p InactiveEnterTimestamp 2>/dev/null || true)
+  prop() { sed -n "s/^$1=@\{0,1\}//p" <<<"$props" | head -1; }
+  active=$(prop ActiveState); code=$(prop ExecMainStatus)
+  op=$(current_op)
+  local wpid; wpid=$(cat "$LIG_STOP_WAIT" 2>/dev/null || true)
+  [[ -n $wpid ]] && kill -0 "$wpid" 2>/dev/null && waiting=true
+
+  case $active in
+    active|reloading) if http_ok "$PORT"; then state=on; else state=starting; fi ;;
+    activating) state=starting ;;
+    deactivating) state=stopping ;;
+    failed) state=failed ;;
+    *) state=off ;;
+  esac
+  # A command in progress says more than systemd can: the GPU check before a start, the queue
+  # being cancelled or the VRAM check around a stop.
+  [[ $op == start && $state == off ]] && state=starting
+  [[ $op == stop && $waiting == false && $state != failed ]] && state=stopping
+
+  now=$(date +%s)
+  case $state in
+    on|starting|stopping) since=$(prop ActiveEnterTimestamp) ;;
+    *) since=$(prop InactiveEnterTimestamp) ;;
+  esac
+  since=${since%%.*}
+  [[ $since =~ ^[0-9]+$ ]] || since=0
+  [[ $state == on && $since -gt 0 ]] && uptime=$(( now - since ))
+
+  local g_name="" g_used="" g_total="" g_util="" g_temp="" inv_mb=0 busy=false
+  IFS='|' read -r g_name g_used g_total g_util g_temp <<<"$(gpu_info)" || true
+  case $state in on|starting|stopping) inv_mb=$(unit_pids | vram_of_pids) ;; esac
+  if [[ $state == off || $state == failed ]] && [[ $g_used =~ ^[0-9]+$ && $g_util =~ ^[0-9]+$ ]]; then
+    (( g_used > GPU_MAX_VRAM_MB || g_util > GPU_MAX_UTIL )) && busy=true
+  fi
+
+  local queue=null
+  if [[ $state == on ]] && queue_read; then queue=$(queue_json); fi
+
+  local failure=null
+  if [[ $state == failed ]]; then
+    failure=$(printf '{"exit_code":%s,"last_error":%s,"at":%s}' "$(json_num "$code")" \
+      "$(json_str "$(last_error_line)")" "$(json_num "$since")")
+  fi
+
+  local cur; cur=$(release_target current)
+  printf '{"state":%s,"operation":%s,"stop_waiting":%s,"since":%s,"uptime_s":%s,' \
+    "$(json_str "$state")" "$(if [[ -n $op ]]; then json_str "$op"; else printf null; fi)" "$waiting" \
+    "$(json_num "$since")" "$uptime"
+  printf '"port":%s,"lan_ip":%s,"invoke_version":%s,"local_ig_version":%s,' \
+    "$(json_num "$PORT")" "$(json_str "$(lan_ip)")" "$(json_str "$(release_version "$cur")")" \
+    "$(json_str "$(cat "$LIG_HOME/VERSION" 2>/dev/null || true)")"
+  printf '"gpu":{"name":%s,"vram_used_mb":%s,"vram_total_mb":%s,"util":%s,"temp_c":%s,"invoke_vram_mb":%s,"busy":%s,"max_vram_mb":%s,"max_util":%s},' \
+    "$(json_str "$g_name")" "$(json_num "$g_used")" "$(json_num "$g_total")" "$(json_num "$g_util")" \
+    "$(json_num "$g_temp")" "$(json_num "$inv_mb")" "$busy" "$(json_num "$GPU_MAX_VRAM_MB")" "$(json_num "$GPU_MAX_UTIL")"
+  printf '"queue":%s,"failure":%s}\n' "$queue" "$failure"
+}
+
 cmd_status() {
+  case ${1:-} in
+    --json) status_json; return 0 ;;
+    "") ;;
+    *) usage >&2; exit 64 ;;
+  esac
   if unit_active; then echo on; return 0; else echo off; return 1; fi
 }
 
@@ -179,12 +420,40 @@ cmd_toggle() {
 }
 
 cmd_rollback() {
-  local was_on=0
-  if unit_active; then was_on=1; cmd_stop; fi
+  local stop_opts=() arg was_on=0
+  for arg in "$@"; do
+    case $arg in --when-idle|--cancel-queue) stop_opts+=("$arg") ;; *) usage >&2; exit 64 ;; esac
+  done
+  local prev; prev=$(release_target previous)
+  [[ -n $prev && -d $LIG_HOME/$prev ]] || die "no previous release to roll back to"
+  if unit_active; then
+    was_on=1
+    ev_step stop 1 2 "Stopping InvokeAI"
+    cmd_stop "${stop_opts[@]}"
+  fi
+  ev_step switch 2 2 "Switching back to InvokeAI $(release_version "$prev") and restoring its database"
   rollback_release
   notify normal "local-ig rolled back" "Now on InvokeAI $(release_version "$(release_target current)")"
   (( was_on )) && log "It was running; start it again with: local-ig start"
   return 0
+}
+
+cmd_releases() {
+  [[ ${1:-} == --json && $# -eq 1 ]] || { usage >&2; exit 64; }
+  release_json() {
+    local rel=$1 id backup db_at=null
+    [[ -n $rel && -d $LIG_HOME/$rel ]] || { printf null; return 0; }
+    id=$(basename "$rel")
+    backup=$LIG_HOME/backups/invokeai.db.$id
+    [[ -f $backup ]] && db_at=$(json_str "$(date -r "$backup" -Iseconds)")
+    printf '{"id":%s,"version":%s,"source":%s,"python":%s,"built":%s,"size_mb":%s,"db_copy_at":%s}' \
+      "$(json_str "$id")" "$(json_str "$(release_version "$rel")")" "$(json_str "$(release_info "$rel" SOURCE)")" \
+      "$(json_str "$(release_info "$rel" PYTHON)")" "$(json_str "$(release_info "$rel" BUILT)")" \
+      "$(json_num "$(du -sm "$LIG_HOME/$rel" 2>/dev/null | cut -f1)")" "$db_at"
+  }
+  # previous's database copy is the one rollback restores (taken when current replaced it).
+  printf '{"current":%s,"previous":%s}\n' "$(release_json "$(release_target current)")" \
+    "$(release_json "$(release_target previous)")"
 }
 
 # Reads only the safetensors header (8-byte length + JSON), so it's instant even on a 7 GB file.
@@ -264,40 +533,56 @@ pkg_diff() {  # <old list> <new list>
 }
 
 cmd_update() {
-  local check=0 yes=0 arg
+  local check=0 yes=0 json=0 quick=0 stop_opts=() arg
   for arg in "$@"; do
     case $arg in
       --check) check=1 ;;
       --yes) yes=1 ;;
+      --json) json=1; check=1 ;;
+      --quick) quick=1; check=1 ;;
+      --when-idle|--cancel-queue) stop_opts+=("$arg") ;;
       *) usage >&2; exit 64 ;;
     esac
   done
+  # JSON goes to the real stdout (fd 3); the progress lines go to stderr.
+  if (( json )); then exec 3>&1 1>&2; fi
   [[ -f $LIG_HOME/$LIG_MARKER && -n $(release_target current) ]] || die "local-ig is not installed"
   # shellcheck source=versions.env
   source "$LIG_HOME/versions.env"
 
-  local cur cur_version api tag latest published
+  local cur cur_version api tag latest published url
   cur=$(release_target current)
   cur_version=$(release_version "$cur")
   [[ $(release_engine "$cur") == invokeai ]] \
     || die "this install still runs ComfyUI; run the local-ig 0.2 installer to move it to InvokeAI"
+  ev_step lock 1 5 "Asking GitHub for InvokeAI's newest release"
   api=$(curl -fsSL -m 20 "https://api.github.com/repos/$INVOKE_REPO/releases/latest") \
     || die "could not ask GitHub for the latest InvokeAI release"
   tag=$(grep -oE '"tag_name": *"[^"]+"' <<<"$api" | head -1 | cut -d'"' -f4)
   published=$(grep -oE '"published_at": *"[^"]+"' <<<"$api" | head -1 | cut -d'"' -f4)
   latest=${tag#v}
   [[ -n $latest ]] || die "could not read the latest InvokeAI release from GitHub"
+  url=https://github.com/$INVOKE_REPO/releases/tag/$tag
 
-  if [[ $latest == "$cur_version" ]] || version_lt "$latest" "$cur_version"; then
-    log "InvokeAI $cur_version is the newest release; nothing to update."
+  local newer=true
+  if [[ $latest == "$cur_version" ]] || version_lt "$latest" "$cur_version"; then newer=false; fi
+  if (( quick )) || [[ $newer == false ]]; then
+    if (( json )); then
+      printf '{"update":%s,"current":%s,"latest":%s,"published":%s,"url":%s}\n' "$newer" \
+        "$(json_str "$cur_version")" "$(json_str "$latest")" "$(json_str "$published")" "$(json_str "$url")" >&3
+    elif [[ $newer == false ]]; then
+      log "InvokeAI $cur_version is the newest release; nothing to update."
+    else
+      log "InvokeAI $latest is available (installed: $cur_version). See: local-ig update --check"
+    fi
     return 0
   fi
 
-  # Not under cache/: uv refuses to export a project that sits inside its own cache dir.
-  local work=$LIG_HOME/work/update-$latest
+  # Not under cache/: uv refuses to export a project that sits inside its own cache dir. One per
+  # process, so a preview can't trip over an update that's running.
+  local work=$LIG_HOME/work/update-$latest.$$
   rm -rf "$work"; mkdir -p "$work"
-  # shellcheck disable=SC2064  # expand $work now
-  trap "rm -rf '$work'" EXIT
+  at_exit "rm -rf '$work'"
   log "Fetching InvokeAI $latest's own package lock…"
   uv_env
   UV=$LIG_HOME/bin/uv "$LIG_HOME/lib/invoke-lock.sh" "$latest" "$TORCH_EXTRA" "$work" > "$work/requirements.lock" \
@@ -311,6 +596,8 @@ cmd_update() {
   drv=$(driver_version)
   if [[ -z $cuda ]]; then
     driver_line="no CUDA build in this lock ($TORCH_BACKEND)"
+  elif [[ -z $need ]]; then
+    driver_ok=0; driver_line="PyTorch $cuda is a CUDA version this local-ig doesn't know the driver requirement for. Not offered until a newer local-ig knows it."
   elif [[ -z $drv ]]; then
     driver_ok=0; driver_line="can't read the NVIDIA driver version (nvidia-smi failed)"
   elif (( ${drv%%.*} >= need )); then
@@ -324,12 +611,21 @@ cmd_update() {
   pkg_versions "$work/current.txt" > "$work/old"
   pkg_versions "$work/requirements.lock" > "$work/new"
 
+  if (( json )); then
+    printf '%s\n' "$api" > "$work/api.json"
+    "$HELPER_PY" "$here/../lib/update_preview.py" --api "$work/api.json" --current "$cur_version" \
+      --old "$work/old" --new "$work/new" --python-old "$(release_info "$cur" PYTHON)" --python-new "$python" \
+      --driver-installed "$drv" --cuda "$cuda" --driver-needs "$need" --driver-ok "$driver_ok" \
+      --driver-text "$driver_line" >&3 || die "could not put the update preview together"
+    return 0
+  fi
+
   local id; id=$(release_id_for "$latest" "$work/requirements.lock")
   cat <<EOF
 
 InvokeAI update available
   InvokeAI:  $cur_version → $latest (released ${published%%T*})
-             https://github.com/$INVOKE_REPO/releases/tag/$tag
+             $url
   Python:    $python
   Driver:    $driver_line
   Packages (from InvokeAI $latest's own uv.lock; the invokeai wheel's hash is PyPI's):
@@ -350,13 +646,16 @@ EOF
     [[ $answer == [yY]* ]] || { log "Not applied."; return 0; }
   fi
 
+  take_lock update
   log "Building InvokeAI $latest…"
   if ! build_and_test "$id" "$work/requirements.lock" update "$latest" "$python"; then
     notify critical "InvokeAI update failed" "$latest failed its test; still on $cur_version."
     die "InvokeAI $latest failed its test; nothing was switched (still on $cur_version)"
   fi
   local was_on=0
-  if unit_active; then was_on=1; cmd_stop; fi
+  ev_step stop 4 5 "Stopping InvokeAI and backing up its database"
+  if unit_active; then was_on=1; cmd_stop "${stop_opts[@]}"; fi
+  ev_step switch 5 5 "Switching to InvokeAI $latest$( (( was_on )) && echo ' and starting it again')"
   switch_release "$id"
   log "Switched to InvokeAI $latest (previous: $cur_version, for local-ig rollback)."
   (( was_on )) && cmd_start --force
@@ -366,7 +665,14 @@ EOF
 
 cmd_models() {
   local sub=${1:-}; shift || true
-  [[ $sub == sync ]] || { usage >&2; exit 64; }
+  case $sub in
+    sync) ;;
+    last)
+      [[ ${1:-} == --json && $# -eq 1 ]] || { usage >&2; exit 64; }
+      if [[ -f $MODELS_LAST ]]; then cat "$MODELS_LAST"; echo; else echo null; fi
+      return 0 ;;
+    *) usage >&2; exit 64 ;;
+  esac
   local args=() arg
   for arg in "$@"; do
     case $arg in
@@ -377,18 +683,51 @@ cmd_models() {
   if ! unit_active || ! http_ok "$PORT"; then
     die "InvokeAI isn't running; start it first (local-ig start). Starting it also runs this sync."
   fi
-  local py=${LOCAL_IG_HELPER_PYTHON:-$LIG_HOME/current/.venv/bin/python}
-  "$py" "$here/../lib/models_sync.py" --port "$PORT" --models-dir "$LIG_MODELS" \
-    --invoke-models-dir "$LIG_INVOKE_MODELS" "${args[@]}"
+  "$HELPER_PY" "$here/../lib/models_sync.py" --port "$PORT" --models-dir "$LIG_MODELS" \
+    --invoke-models-dir "$LIG_INVOKE_MODELS" --save "$MODELS_LAST" "${args[@]}"
 }
 
-cmd_uninstall() {
-  local u=$LIG_HOME/uninstall.sh
-  [[ -x $u ]] || die "no uninstaller at $u; run the installer with --uninstall instead"
-  exec "$u" "$@"
+# The service journal. --json: {t, level, source, msg} per line, parsed from Invoke's plain log
+# format ("[2026-09-28 12:41:07,512]::[InvokeAI]::INFO --> message"); systemd's own lines are INFO.
+cmd_logs() {
+  local n=200 follow=0 json=0
+  while (( $# )); do
+    case $1 in
+      -n) [[ ${2:-} =~ ^[0-9]+$ ]] || { usage >&2; exit 64; }; n=$2; shift ;;
+      --follow|-f) follow=1 ;;
+      --json) json=1 ;;
+      *) usage >&2; exit 64 ;;
+    esac
+    shift
+  done
+  local args=(--user -u "$LIG_UNIT" --no-pager -n "$n")
+  (( follow )) && args+=(-f)
+  if (( ! json )); then exec journalctl "${args[@]}"; fi
+  journalctl "${args[@]}" -o short-unix 2>/dev/null | awk '
+    function esc(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); gsub(/\t/, "\\t", s); gsub(/[\001-\037]/, "", s); return s }
+    /^-- / { next }
+    {
+      t = $1; ident = $3; sub(/\[[0-9]+\]:$/, "", ident); sub(/:$/, "", ident)
+      msg = $0; sub(/^[^ ]+ [^ ]+ [^ ]+ /, "", msg)
+      level = "INFO"; src = (ident == "systemd" ? "systemd" : ident)
+      if (match(msg, /^\[[^]]*\]::\[[^]]*\]::[A-Z]+ --> /)) {
+        head = substr(msg, 1, RLENGTH); msg = substr(msg, RLENGTH + 1)
+        split(head, part, "::"); src = part[2]; gsub(/[][]/, "", src)
+        level = part[3]; sub(/ -->.*/, "", level)
+      } else if (msg ~ /(Traceback|Error|Exception)/) level = "ERROR"
+      printf "{\"t\":%.3f,\"level\":\"%s\",\"source\":\"%s\",\"msg\":\"%s\"}\n", t, esc(level), esc(src), esc(msg)
+      fflush()
+    }'
 }
+
+# --- verify --------------------------------------------------------------------
 
 cmd_verify() {
+  case ${1:-} in
+    --json) verify_json; return 0 ;;
+    "") ;;
+    *) usage >&2; exit 64 ;;
+  esac
   local py="$LIG_HOME/current/.venv/bin/python"
   echo "== local-ig verify $(date -Iseconds)"
   echo "install:   $LIG_HOME ($(cat "$LIG_HOME/VERSION" 2>/dev/null || echo '?'))"
@@ -401,6 +740,7 @@ cmd_verify() {
   for d in "$LIG_MODELS" "$LIG_INVOKE_MODELS" "$LIG_INVOKE_ROOT" "$LIG_OUTPUT"; do
     printf 'dir:       %s %s\n' "$d" "$([[ -d $d ]] && echo ok || echo MISSING)"
   done
+  echo "disk:      $(( $(df -Pk "$LIG_HOME" | awk 'NR==2 { print $4 }') / 1024 / 1024 )) GB free in $LIG_HOME"
   echo "driver:    $(nvidia-smi --query-gpu=name,driver_version,memory.used,memory.total --format=csv,noheader 2>&1)"
   echo "gpu apps:  $(gpu_compute_pids | tr '\n' ' ')"
   if [[ -x $py ]]; then
@@ -412,7 +752,7 @@ cmd_verify() {
   fi
   if unit_active; then
     local ip
-    ip=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1;i<NF;i++) if ($i=="src") print $(i+1)}')
+    ip=$(lan_ip)
     echo "local:     $(curl -fsS -m 3 "http://127.0.0.1:$PORT/api/v1/app/version" 2>&1 || true)"
     echo "lan:       ${ip:-?} → $(curl -fsS -m 3 -o /dev/null -w '%{http_code}' "http://$ip:$PORT/api/v1/app/version" 2>&1 || true)"
     echo "models:    $(curl -fsS -m 5 "http://127.0.0.1:$PORT/api/v2/models/" 2>/dev/null | grep -o '"key"' | wc -l) registered with InvokeAI"
@@ -420,19 +760,178 @@ cmd_verify() {
   fi
 }
 
+# verify as a checklist for the app: {checks: [{id, status: ok|warn|fail|info, label, detail}]}.
+verify_json() {
+  local items=()
+  check() { items+=("$(printf '{"id":%s,"status":%s,"label":%s,"detail":%s}' "$(json_str "$1")" \
+    "$(json_str "$2")" "$(json_str "$3")" "$(json_str "${4:-}")")"); }
+
+  local enabled active
+  enabled=$(systemctl --user is-enabled "$LIG_UNIT" 2>/dev/null || true)
+  active=$(systemctl --user is-active "$LIG_UNIT" 2>/dev/null || true)
+  if [[ ! -f $LIG_UNIT_DIR/$LIG_UNIT ]]; then check service fail "Service not installed" "$LIG_UNIT_DIR/$LIG_UNIT is missing; run the installer again"
+  elif [[ $enabled == enabled ]]; then check service fail "Service is enabled, so it would start at login" "run: systemctl --user disable $LIG_UNIT"
+  else check service ok "Service installed, never starts on its own" "${enabled:-static} · ${active:-inactive}"; fi
+
+  local cur ver; cur=$(release_target current); ver=$(release_version "$cur")
+  if unit_active && http_ok "$PORT"; then
+    local ip code
+    ip=$(lan_ip)
+    code=$(curl -fsS -m 3 -o /dev/null -w '%{http_code}' "http://$ip:$PORT/api/v1/app/version" 2>/dev/null || true)
+    if [[ $code == 200 ]]; then check invoke ok "InvokeAI $ver answers on port $PORT" "local and $ip"
+    else check invoke warn "InvokeAI $ver answers locally, but not on the LAN address" "${ip:-no address}:$PORT"; fi
+    local n; n=$(curl -fsS -m 5 "http://127.0.0.1:$PORT/api/v2/models/" 2>/dev/null | grep -o '"key"' | wc -l || true)
+    check models ok "Models registered with InvokeAI" "$n"
+  elif unit_active; then check invoke warn "InvokeAI $ver is running but not answering yet" "port $PORT"
+  else check invoke info "InvokeAI $ver is off" "start it to check that it answers on port $PORT"; fi
+
+  local py="$LIG_HOME/current/.venv/bin/python" torch
+  if [[ -x $py ]]; then
+    torch=$("$py" -c 'import torch; ok = torch.cuda.is_available(); print(("OK " if ok else "NO ") + torch.__version__ + " · " + (torch.cuda.get_device_name(0).replace("NVIDIA GeForce ", "") if ok else "no CUDA device"))' 2>/dev/null | tail -1 || true)
+    if [[ $torch == "OK "* ]]; then check torch ok "PyTorch sees the GPU" "${torch#OK }"
+    else check torch fail "PyTorch can't use the GPU" "${torch#NO }"; fi
+  else
+    check torch fail "InvokeAI's Python is missing" "$py"
+  fi
+
+  local drv cuda need
+  drv=$(driver_version)
+  cuda=$(lock_cuda_tag "$LIG_HOME/$cur/requirements.lock" 2>/dev/null || true)
+  need=$(min_driver_for "$cuda")
+  if [[ -z $drv ]]; then check driver fail "NVIDIA driver not answering" "nvidia-smi failed"
+  elif [[ -n $cuda && -n $need ]] && (( ${drv%%.*} < need )); then check driver fail "NVIDIA driver too old for PyTorch $cuda" "$drv; needs >= $need"
+  else check driver ok "NVIDIA driver" "$drv${cuda:+ · PyTorch $cuda needs >= $need}"; fi
+
+  local d missing=()
+  for d in "$LIG_MODELS" "$LIG_INVOKE_MODELS" "$LIG_INVOKE_ROOT" "$LIG_OUTPUT"; do [[ -d $d ]] || missing+=("${d/#$HOME/\~}"); done
+  if (( ${#missing[@]} )); then check folders fail "Folders missing" "${missing[*]}"
+  else check folders ok "Folders present" "models, invoke/, user, images"; fi
+
+  local free_gb
+  free_gb=$(( $(df -Pk "$LIG_HOME" | awk 'NR==2 { print $4 }') / 1024 / 1024 ))
+  if (( free_gb >= MIN_FREE_GB )); then check disk ok "Disk space" "$free_gb GB free in ${LIG_HOME/#$HOME/\~}"
+  else check disk warn "Disk space: $free_gb GB free in ${LIG_HOME/#$HOME/\~}" "updates need $MIN_FREE_GB GB"; fi
+
+  local prev; prev=$(release_target previous)
+  if [[ -n $prev && -d $LIG_HOME/$prev ]]; then check rollback ok "Previous version kept for rollback" "$(release_version "$prev")"
+  else check rollback info "No earlier version kept yet" "one is kept after the first update"; fi
+
+  local IFS=,
+  printf '{"at":%s,"checks":[%s]}\n' "$(json_str "$(date -Iseconds)")" "${items[*]}"
+}
+
+# --- jobs: detached commands for the app ---------------------------------------
+# The app starts every change as a job, so its quitting or crashing can't interrupt an update or a
+# stop. Each job is a transient user unit; KillMode=process lets the background model sync that a
+# start launches outlive it.
+
+job_run() {
+  (( $# )) || { usage >&2; exit 64; }
+  case $1 in
+    start|stop|update|rollback|models|uninstall) ;;
+    *) die "job run: not a command the app runs: $1" ;;
+  esac
+  mkdir -p "$LIG_JOBS"
+  find "$LIG_JOBS" -type f -mmin +1440 -delete 2>/dev/null || true
+  local id env=() v
+  id=$(date +%Y%m%d-%H%M%S)-$1-$$
+  printf '%s\n' "$*" > "$LIG_JOBS/$id.cmd"
+  for v in $(compgen -e); do
+    [[ $v == LOCAL_IG_* ]] && env+=("--setenv=$v=${!v}")
+  done
+  systemd-run --user --quiet --collect --unit="local-ig-job-$id" -p KillMode=process \
+    -p "StandardOutput=file:$LIG_JOBS/$id.jsonl" -p StandardError=inherit \
+    "${env[@]}" --setenv="LOCAL_IG_JOB_EXIT=$LIG_JOBS/$id.exit" \
+    "$here/local-ig" --events "$@" || die "could not start the job (systemd-run failed)"
+  printf '{"id":%s,"events":%s}\n' "$(json_str "$id")" "$(json_str "$LIG_JOBS/$id.jsonl")"
+}
+
+job_list() {
+  local f id state code items=()
+  for f in "$LIG_JOBS"/*.cmd; do
+    [[ -f $f ]] || continue
+    id=$(basename "$f" .cmd)
+    if [[ -f $LIG_JOBS/$id.exit ]]; then state="done"; code=$(cat "$LIG_JOBS/$id.exit")
+    elif systemctl --user is-active --quiet "local-ig-job-$id.service" 2>/dev/null; then state=running; code=""
+    else state=lost; code=""; fi
+    items+=("$(printf '{"id":%s,"command":%s,"started":%s,"state":%s,"exit":%s,"events":%s}' \
+      "$(json_str "$id")" "$(json_str "$(cat "$f")")" "$(json_num "$(date -r "$f" +%s)")" \
+      "$(json_str "$state")" "$(json_num "$code")" "$(json_str "$LIG_JOBS/$id.jsonl")")")
+  done
+  local IFS=,
+  printf '[%s]\n' "${items[*]}"
+}
+
+cmd_job() {
+  local sub=${1:-}; shift || true
+  case $sub in
+    run) job_run "$@" ;;
+    list) [[ ${1:-} == --json && $# -eq 1 ]] || { usage >&2; exit 64; }; job_list ;;
+    *) usage >&2; exit 64 ;;
+  esac
+}
+
+cmd_uninstall() {
+  local u=$LIG_HOME/uninstall.sh
+  [[ -x $u ]] || die "no uninstaller at $u; run the installer with --uninstall instead"
+  # With --events, not exec: this process writes the final event once the uninstaller is done.
+  if (( EVENTS )); then "$u" "$@"; else exec "$u" "$@"; fi
+}
+
+# --events: every line on stdout is a JSON event. Lines from anything else (uv, journalctl, log)
+# are wrapped as {"event":"line"}. Run as a job, the exit status goes to $LOCAL_IG_JOB_EXIT once
+# the last event is written, so the app never sees "finished" before the final lines.
+events_filter() {
+  local l code=""
+  while IFS= read -r l || [[ -n $l ]]; do
+    if [[ $l == '{"event":'* ]]; then
+      printf '%s\n' "$l"
+      [[ $l == '{"event":"done"'* ]] && code=$(grep -oE '"exit":-?[0-9]+' <<<"$l" | cut -d: -f2)
+    elif [[ -n $l ]]; then
+      printf '{"event":"line","text":%s}\n' "$(json_str "$l")"
+    fi
+  done
+  if [[ -n ${LOCAL_IG_JOB_EXIT:-} && -n $code ]]; then
+    echo "$code" > "$LOCAL_IG_JOB_EXIT.part" && mv "$LOCAL_IG_JOB_EXIT.part" "$LOCAL_IG_JOB_EXIT"
+  fi
+}
+
 main() {
+  local args=() a
+  for a in "$@"; do if [[ $a == --events ]]; then EVENTS=1; else args+=("$a"); fi; done
+  set -- "${args[@]+"${args[@]}"}"
+  if (( EVENTS )); then
+    exec > >(events_filter) 2>&1
+    # shellcheck disable=SC2016  # expanded at exit, not now
+    at_exit 'ev done exit "$_EXIT_RC" message "$LAST_ERROR"'
+  fi
+
   local cmd=${1:-}; shift || true
   case $cmd in
-    start)    take_lock; cmd_start "$@" ;;
-    stop)     take_lock; cmd_stop "$@" ;;
-    toggle)   take_lock; cmd_toggle "$@" ;;
-    status)   cmd_status ;;
-    update)   take_lock; cmd_update "$@" ;;
+    start)    take_lock start; cmd_start "$@" ;;
+    stop)
+      # A stop waiting for the queue can be told to cancel it or stand down, without the lock.
+      if [[ " $* " == *" --abort-wait "* ]]; then
+        (( $# == 1 )) || { usage >&2; exit 64; }
+        stop_request abort || die "no stop is waiting for InvokeAI's queue"
+      elif [[ " $* " == *" --cancel-queue "* ]] && stop_request cancel-queue; then
+        :
+      else
+        take_lock stop; cmd_stop "$@"
+      fi ;;
+    toggle)   take_lock toggle; cmd_toggle "$@" ;;
+    status)   cmd_status "$@" ;;
+    queue)    cmd_queue "$@" ;;
+    update)   cmd_update "$@" ;;   # takes the lock itself, only to apply
+    releases) cmd_releases "$@" ;;
     models)   cmd_models "$@" ;;
-    rollback) take_lock; cmd_rollback ;;
+    rollback) take_lock rollback; cmd_rollback "$@" ;;
+    logs)     cmd_logs "$@" ;;
+    open)     cmd_open "$@" ;;
+    job)      cmd_job "$@" ;;
     uninstall) cmd_uninstall "$@" ;;
     inspect)  cmd_inspect "$@" ;;
-    verify)   cmd_verify ;;
+    verify)   cmd_verify "$@" ;;
     -h|--help|help) usage ;;
     *) usage >&2; exit 64 ;;
   esac

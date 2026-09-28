@@ -1,5 +1,24 @@
 #!/usr/bin/env bash
-# Stub: records the smoke-test launch; its "server" is up unless $STUB_DIR/smoke_fails exists.
+# Stub. A smoke test: records the launch; its "server" is up unless $STUB_DIR/smoke_fails exists.
+# A local-ig job (--unit=local-ig-job-…): runs the command in the background, with --setenv and
+# StandardOutput=file: applied, and marks the unit active while it runs.
 echo "systemd-run $*" >> "$STUB_DIR/calls.log"
+unit="" out=/dev/null envs=()
+while (( $# )); do
+  case $1 in
+    --unit=*) unit=${1#--unit=} ;;
+    --setenv=*) envs+=("${1#--setenv=}") ;;
+    -p) [[ $2 == StandardOutput=file:* ]] && out=${2#StandardOutput=file:}; shift ;;
+    --) shift; break ;;
+    -*) ;;
+    *) break ;;
+  esac
+  shift
+done
+if [[ $unit == local-ig-job-* ]]; then
+  touch "$STUB_DIR/active.$unit.service"
+  ( env "${envs[@]}" "$@" > "$out" 2>&1; rm -f "$STUB_DIR/active.$unit.service" ) &
+  exit 0
+fi
 touch "$STUB_DIR/active.local-ig-smoke.service"
 [[ -f $STUB_DIR/smoke_fails ]] || touch "$STUB_DIR/http_up.18188"

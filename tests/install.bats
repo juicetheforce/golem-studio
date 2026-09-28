@@ -326,3 +326,42 @@ setup() {
   [ ! -e "$H" ]
   [ -d "$HOME/local-ig-models" ]
 }
+
+# --- uninstall from the app ------------------------------------------------------------------
+
+@test "uninstall --plan --json lists what goes and what stays, with sizes and each purge's phrase" {
+  "$REL1/install.sh"
+  run "$H/uninstall.sh" --plan --json
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [ "$(python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["remove"][0]["path"], [(k["purge"], k["phrase"]) for k in d["keep"]])' <<<"$output")" \
+    = "$H [('--purge-models', 'delete models'), ('--purge-images', 'delete images'), ('--purge-user', 'delete settings')]" ]
+  [ -d "$H" ]
+}
+
+@test "uninstall --purge-images --confirm with the exact phrase works without a terminal" {
+  "$REL1/install.sh"
+  touch "$HOME/Pictures/local-ig/img.png"
+  run "$H/uninstall.sh" --purge-images --confirm "delete images" </dev/null
+  [ "$status" -eq 0 ]
+  [ ! -e "$HOME/Pictures/local-ig" ]
+  [ -d "$HOME/local-ig-models" ]
+}
+
+@test "uninstall --confirm with the wrong phrase removes nothing at all" {
+  "$REL1/install.sh"
+  run "$H/uninstall.sh" --purge-models --confirm "delete images" </dev/null
+  [ "$status" -eq 1 ]
+  [[ $output == *'must be exactly "delete models"'* ]]
+  [ -d "$H" ]
+  [ -d "$HOME/local-ig-models" ]
+}
+
+@test "local-ig uninstall --events: JSON lines through the end, after ~/local-ig is gone" {
+  "$REL1/install.sh"
+  run "$H/bin/local-ig" uninstall --events
+  [ "$status" -eq 0 ]
+  [ ! -e "$H" ]
+  python3 -c 'import json,sys; [json.loads(l) for l in sys.stdin if l.strip()]' <<<"$output"
+  [[ $(tail -1 <<<"$output") == '{"event":"done","exit":0,"message":""}' ]]
+}

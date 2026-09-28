@@ -13,7 +13,7 @@ case $1 in
       echo "error: The project directory \`.\` is inside the cache directory \`$UV_CACHE_DIR\`" >&2; exit 2
     fi
     [[ -f $STUB_DIR/export_fails ]] && exit 1
-    cu=cu128; [[ -f $STUB_DIR/export_cu130 ]] && cu=cu130
+    cu=cu128; [[ -f $STUB_DIR/export_cu130 ]] && cu=cu130; [[ -f $STUB_DIR/export_cu140 ]] && cu=cu140
     printf 'torch==1.0+%s ; sys_platform == '"'"'linux'"'"' \\\n    --hash=sha256:aa\nnewpkg==2.0 \\\n    --hash=sha256:bb\npywin32==9 ; sys_platform == '"'"'win32'"'"' \\\n    --hash=sha256:cc\n' "$cu" ;;
   venv)
     dir=${!#}; mkdir -p "$dir/bin"

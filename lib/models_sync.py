@@ -74,6 +74,7 @@ def main():
     ap.add_argument("--json", action="store_true", help="machine-readable summary")
     ap.add_argument("--notify", action="store_true", help="desktop notification if anything changed")
     ap.add_argument("--timeout", type=float, default=1800, help="seconds to wait for registrations")
+    ap.add_argument("--save", help="also write the summary (JSON, with a timestamp) to this file")
     args = ap.parse_args()
 
     base = f"http://127.0.0.1:{args.port}"
@@ -144,7 +145,15 @@ def main():
         "duplicates": [{"path": j["path"], "error": j.get("error")} for j in duplicates],
         "failed": [{"path": j["path"], "error": j.get("error")} for j in failed],
         "missing": missing,
+        "total": len(models) + len(registered),
     }
+    if args.save:
+        # The app's Models page shows the last sync, including the one run in the background after a start.
+        saved = dict(summary, at=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
+        os.makedirs(os.path.dirname(args.save), exist_ok=True)
+        with open(args.save + ".part", "w") as f:
+            json.dump(saved, f, indent=2)
+        os.replace(args.save + ".part", args.save)
 
     if args.json:
         print(json.dumps(summary, indent=2))

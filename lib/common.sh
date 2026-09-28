@@ -30,9 +30,65 @@ START_TIMEOUT=180
 AUTO_SYNC_MODELS=1   # `local-ig start` registers new model files in the background
 STOP_VERIFY_SECS=${LOCAL_IG_STOP_VERIFY_SECS:-10}   # how long stop waits for the driver to release VRAM
 
+# Runtime state, gone at logout or shutdown: the start/stop lock, what holds it, a stop waiting
+# for Invoke's queue, and the app's detached jobs.
+LIG_RUN=${XDG_RUNTIME_DIR:-/tmp}
+LIG_OP_FILE=$LIG_RUN/local-ig.op                 # "<command> <pid> <epoch>" while the lock is held
+LIG_STOP_WAIT=$LIG_RUN/local-ig.stop-wait        # pid of a `stop --when-idle` that is waiting
+LIG_STOP_REQUEST=$LIG_RUN/local-ig.stop-request  # "cancel-queue" or "abort", for that waiting stop
+LIG_JOBS=$LIG_RUN/local-ig/jobs
+
+# --events: long commands print JSON lines instead of text, for the app (bin/local-ig, main).
+EVENTS=${EVENTS:-0}
+LAST_ERROR=""
+
 log()  { printf '%s\n' "$*"; }
-warn() { printf 'local-ig: %s\n' "$*" >&2; }
+warn() {
+  LAST_ERROR=$*
+  if (( EVENTS )); then ev error text "$*"; else printf 'local-ig: %s\n' "$*" >&2; fi
+}
 die()  { warn "$*"; exit 1; }
+
+# json_str <text> — a JSON string literal. Control characters other than tab and newline are dropped.
+json_str() {
+  local s=$1
+  s=${s//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\t'/\\t}; s=${s//$'\n'/\\n}; s=${s//$'\r'/}
+  [[ $s == *[$'\x01'-$'\x1f']* ]] && s=$(printf '%s' "$s" | tr -d '\001-\037')
+  printf '"%s"' "$s"
+}
+
+# json_num <value> — the value if it's an integer, else null.
+json_num() { if [[ $1 =~ ^-?[0-9]+$ ]]; then printf '%s' "$1"; else printf null; fi; }
+
+# ev <type> [<key> <value>]... — one event line in --events mode; nothing otherwise. Values are
+# strings, except for the keys that are always counts (n, of, left, seconds, exit, …).
+ev() {
+  (( EVENTS )) || return 0
+  local out k v
+  out="{\"event\":$(json_str "$1")"; shift
+  while (( $# >= 2 )); do
+    k=$1 v=$2; shift 2
+    case $k in
+      n|of|left|seconds|exit|pending|in_progress|used_mb|total_mb|util) out+=",\"$k\":$(json_num "$v")" ;;
+      *) out+=",\"$k\":$(json_str "$v")" ;;
+    esac
+  done
+  printf '%s}\n' "$out"
+}
+
+# ev_step <id> <n> <of> <text> — a numbered step of a long command (update's five, start's three).
+ev_step() { ev step id "$1" n "$2" of "$3" text "$4"; }
+
+# at_exit <command> — run at exit, after any registered earlier. One EXIT trap for everything.
+_EXIT_HOOKS=()
+_EXIT_RC=0
+at_exit() { _EXIT_HOOKS+=("$1"); trap _run_exit_hooks EXIT; }
+_run_exit_hooks() {
+  _EXIT_RC=$?
+  local h
+  for h in "${_EXIT_HOOKS[@]}"; do eval "$h" || true; done
+  return "$_EXIT_RC"
+}
 
 load_config() {
   local conf="$LIG_HOME/config/local-ig.conf"
@@ -70,6 +126,20 @@ gpu_compute_pids() {
 }
 
 mb_to_gb() { awk -v m="$1" 'BEGIN { printf "%.1f", m / 1024 }'; }
+
+# Prints "<name>|<used_mb>|<total_mb>|<util_pct>|<temp_c>" for GPU 0, or nothing if nvidia-smi fails.
+gpu_info() {
+  nvidia-smi --query-gpu=name,memory.used,memory.total,utilization.gpu,temperature.gpu \
+    --format=csv,noheader,nounits -i 0 2>/dev/null | head -1 | sed 's/ *, */|/g' || true
+}
+
+# MB of VRAM held by the given PIDs (one per line on stdin), from nvidia-smi's compute apps.
+vram_of_pids() {
+  local apps
+  apps=$(nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader,nounits 2>/dev/null | tr -d ' ') || true
+  awk -F, 'NR == FNR { if ($1 != "") want[$1] = 1; next } ($1 in want) { s += $2 } END { print s + 0 }' \
+    - <(printf '%s\n' "$apps")
+}
 
 # --- releases ----------------------------------------------------------------
 

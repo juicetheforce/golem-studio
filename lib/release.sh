@@ -122,7 +122,9 @@ smoke_test() {  # <release id>
 # build_and_test <id> <lock> <source> <version> <python> — leaves nothing behind if the test fails.
 build_and_test() {
   check_disk
+  ev_step build 2 5 "Building InvokeAI $4 beside the current version"
   build_release "$@"
+  ev_step test 3 5 "Testing InvokeAI $4 on a spare port"
   if ! smoke_test "$1"; then
     rm -rf "${LIG_HOME:?}/releases/$1"
     return 1
@@ -131,12 +133,13 @@ build_and_test() {
 
 # Minimum NVIDIA driver major version for a PyTorch CUDA build tag (cu128 → 525, cu130 → 580).
 # CUDA 12.x wheels run on >= 525 through minor-version compatibility; 13.x need >= 580.
+# Empty for a CUDA major this version of local-ig doesn't know: the caller can't tell, so refuses.
 min_driver_for() {
   case $1 in
     cu11*) echo 450 ;;
     cu12*) echo 525 ;;
     cu13*) echo 580 ;;
-    *) echo 0 ;;
+    *) echo "" ;;
   esac
 }
 

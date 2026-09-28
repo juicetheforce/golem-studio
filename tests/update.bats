@@ -3,6 +3,7 @@
 # build beside, smoke test, switch, rollback.
 
 load helper
+bats_require_minimum_version 1.5.0
 
 setup() {
   common_setup
@@ -140,4 +141,84 @@ setup() {
   run "$LIG" update --check
   [ "$status" -eq 1 ]
   [[ $output == *"run the local-ig 0.2 installer"* ]]
+}
+
+# --- for the app: JSON preview, quick check, events -------------------------------
+
+jget() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
+
+@test "--check --json: the preview as JSON, with the driver check, packages and release notes" {
+  export LOCAL_IG_HELPER_PYTHON=python3
+  run --separate-stderr "$LIG" update --check --json
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [ "$(jget 'd["update"], d["current"], d["latest"], d["published"]' <<<"$output")" = "True 1.0.0 1.1.0 2026-10-01T10:00:00Z" ]
+  [ "$(jget 'd["driver"]["ok"], d["driver"]["installed"], d["driver"]["cuda"], d["driver"]["needs"]' <<<"$output")" = "True 595.99 cu128 525" ]
+  [ "$(jget '[c["name"] for c in d["packages"]["key"]]' <<<"$output")" = "['invokeai', 'torch']" ]
+  [ "$(jget 'd["packages"]["other"][0]["name"], d["packages"]["other"][0]["old"]' <<<"$output")" = "newpkg None" ]
+  [ "$(jget '[(s["kind"], s["items"]) for s in d["notes"]["sections"]]' <<<"$output")" = "[('feature', ['Custom fonts for the Canvas text tool']), ('fix', ['Fix the I hotkey'])]" ]
+  [ "$(readlink "$H/current")" = "$OLD" ]
+  ! ls -d "$H"/work/update-* 2>/dev/null
+}
+
+@test "--check --json with a CUDA build local-ig doesn't know: driver not ok, and a plain update refuses" {
+  export LOCAL_IG_HELPER_PYTHON=python3
+  touch "$STUB_DIR/export_cu140"
+  run --separate-stderr "$LIG" update --check --json
+  [ "$status" -eq 0 ]
+  [ "$(jget 'd["driver"]["ok"], d["driver"]["needs"]' <<<"$output")" = "False None" ]
+  [[ $(jget 'd["driver"]["text"]' <<<"$output") == *"doesn't know the driver requirement"* ]]
+  run "$LIG" update --yes
+  [ "$status" -eq 1 ]
+  [ "$(readlink "$H/current")" = "$OLD" ]
+}
+
+@test "--check --quick --json asks GitHub only: no lock is fetched" {
+  run --separate-stderr "$LIG" update --check --quick --json
+  [ "$status" -eq 0 ]
+  [ "$(jget 'd["update"], d["latest"], d["url"]' <<<"$output")" = "True 1.1.0 https://github.com/invoke-ai/InvokeAI/releases/tag/v1.1.0" ]
+  ! called "uv export"
+  ! called "raw.githubusercontent.com"
+}
+
+@test "--check --json when already on the newest release: update false" {
+  latest_release 1.0.0
+  run --separate-stderr "$LIG" update --check --json
+  [ "$status" -eq 0 ]
+  [ "$(jget 'd["update"], d["current"]' <<<"$output")" = "False 1.0.0" ]
+}
+
+@test "update --yes --events: the five steps as JSON lines, done with exit 0" {
+  unit_on
+  echo 1 > "$STUB_DIR/up_after"   # the restarted InvokeAI answers
+  run "$LIG" update --yes --events
+  echo "$output"
+  [ "$status" -eq 0 ]
+  python3 -c 'import json,sys; [json.loads(l) for l in sys.stdin if l.strip()]' <<<"$output"
+  local steps
+  steps=$(python3 -c 'import json,sys; print(" ".join(json.loads(l)["id"] for l in sys.stdin if "\"step\"" in l))' <<<"$output")
+  [[ $steps == "lock build test stop switch"* ]]
+  [[ $(tail -1 <<<"$output") == '{"event":"done","exit":0,"message":""}' ]]
+  [ "$(readlink "$H/current")" != "$OLD" ]
+}
+
+@test "rollback --cancel-queue cancels Invoke's queue before stopping" {
+  run "$LIG" update --yes
+  [ "$status" -eq 0 ]
+  fake_invoke_api
+  printf '{"left": 2, "polls_per_item": 0}\n' > "$FAKE_API_STATE/queue.json"
+  run "$LIG" rollback --cancel-queue
+  kill "$FAKE_API_PID"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  grep -q all_except_current "$FAKE_API_STATE/cancels.jsonl"
+  [ "$(readlink "$H/current")" = "$OLD" ]
+}
+
+@test "rollback with no previous release fails before stopping anything" {
+  unit_on
+  run "$LIG" rollback
+  [ "$status" -eq 1 ]
+  [[ $output == *"no previous release"* ]]
+  is_on
 }

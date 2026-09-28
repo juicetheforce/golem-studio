@@ -1,2 +1,4 @@
 #!/usr/bin/env bash
-echo "(stub journal)"
+# Stub: prints $STUB_DIR/journal if it exists (with -o short-unix lines already in that format).
+echo "journalctl $*" >> "$STUB_DIR/calls.log"
+if [[ -f $STUB_DIR/journal ]]; then cat "$STUB_DIR/journal"; else echo "(stub journal)"; fi
