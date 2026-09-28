@@ -3,8 +3,8 @@
 Local image generation on the gaming rig. ComfyUI runs as an on/off service: it runs when you
 turn it on, and when you turn it off it leaves no VRAM, RAM or processes behind.
 
-> **Status: planned, not yet built.** This README describes how things *will* work, and the
-> design is in [PLAN.md](PLAN.md). This notice goes away with the first release.
+> **Status: being built.** This README describes how things *will* work, and the design is in
+> [PLAN.md](PLAN.md). This notice goes away with the first release.
 
 To rebuild from scratch after a reformat, see [SETUP.md](SETUP.md).
 
@@ -23,11 +23,11 @@ To rebuild from scratch after a reformat, see [SETUP.md](SETUP.md).
 
 ## Using it from the laptop
 
-Turn it on at the rig, then open `http://<rig-ip>:8188` on the laptop. Only devices on the home
-subnet **10.10.50.0/23** can reach it; the firewall on the rig drops everything else.
+Turn it on at the rig, then open **http://10.10.51.45:8188** on the laptop. That address is the
+rig's DHCP reservation on the router.
 
-- Laptop addresses when this was set up: 10.10.51.136 (wired) and 10.10.51.56 (Wi-Fi).
-- The rig's address is recorded in SETUP.md once it's known.
+ComfyUI has no login, so anything on the home network can use it while it's on. It's off
+whenever you're not using it.
 
 ## Where things live (rig)
 
@@ -36,7 +36,7 @@ subnet **10.10.50.0/23** can reach it; the firewall on the rig drops everything 
 | Models | `~/local-ig-models/` (checkpoints, loras, vae, upscale_models, …) | Yes. Deleted only with `--purge-models` |
 | Generated images | `~/Pictures/local-ig/` | Yes. Deleted only with `--purge-images` |
 | ComfyUI, Python, venvs | `~/local-ig/` | No. Disposable, rebuilt by install |
-| Settings and saved workflows | `~/local-ig/user/` | Survives update. Uninstall behaviour: see PLAN.md §13 |
+| Settings and saved workflows | `~/local-ig-user/` | Yes. Deleted only with `--purge-user` |
 | Config | `~/local-ig/config/local-ig.conf` | Survives update and re-install |
 | Service unit | `~/.config/systemd/user/local-ig.service` | Removed by uninstall |
 

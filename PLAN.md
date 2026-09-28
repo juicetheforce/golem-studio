@@ -1,6 +1,6 @@
 # local-ig — Plan
 
-Status: **proposal, not yet built.** Nothing below has been implemented or run on the rig.
+Status: **approved 2026-09-27; being built.** Nothing has run on the rig yet.
 Researched 2026-09-27; every version below was checked against upstream that day.
 
 ## 1. Goal
@@ -17,7 +17,7 @@ launcher or a Stream Deck button on the rig, and use it from the laptop over the
 | GPU | RTX 4090 24 GB, driver 615.x | – |
 | Role | Runs ComfyUI; installs **only from GitHub release downloads** | Development, tests, cutting releases; uses ComfyUI in a browser |
 | Dev tools | None; none will be installed | Only what's needed to develop and test this repo (see §11) |
-| Address | Unknown until install; DHCP | 10.10.51.136 (wired), 10.10.51.56 (Wi-Fi), subnet **10.10.50.0/23** |
+| Address | **10.10.51.45** (DHCP reservation) | DHCP; only needs to reach the rig |
 
 ## 3. Pinned versions (verified 2026-09-27)
 
@@ -48,10 +48,12 @@ sha256 is recorded in `versions.env`, and install fails if it doesn't match.
   releases/<comfy-tag>/.venv/        venv for that release
   current  -> releases/v0.37.0       what the service runs
   previous -> releases/<older>       rollback target (only one previous kept)
-  config/local-ig.conf               port, listen address, GPU thresholds, paths
+  config/local-ig.conf               port, GPU thresholds
   config/extra_model_paths.yaml      points ComfyUI at the models folder
-  user/                              ComfyUI user dir: settings, saved workflows, comfyui.db
   input/  temp/                      ComfyUI input/temp dirs, kept outside the release so they survive updates
+
+~/local-ig-user/                     ← ComfyUI user dir: settings, saved workflows, comfyui.db;
+                                       kept by uninstall unless --purge-user
 
 ~/local-ig-models/                   ← models; NEVER touched by install/update/uninstall
   checkpoints/ diffusion_models/ text_encoders/ vae/ loras/ upscale_models/ controlnet/ …
@@ -60,7 +62,7 @@ sha256 is recorded in `versions.env`, and install fails if it doesn't match.
 ```
 
 ComfyUI is launched with `--extra-model-paths-config ~/local-ig/config/extra_model_paths.yaml`,
-`--output-directory ~/Pictures/local-ig`, `--user-directory ~/local-ig/user`,
+`--output-directory ~/Pictures/local-ig`, `--user-directory ~/local-ig-user`,
 `--input-directory`, `--temp-directory` and `--disable-auto-launch`. All of these flags are
 confirmed in v0.37.0's `comfy/cli_args.py`. The YAML marks `~/local-ig-models` with
 `is_default: true`, so downloads land there and not inside the release.
@@ -82,9 +84,9 @@ Description=local-ig (ComfyUI)
 Type=exec
 EnvironmentFile=%h/local-ig/config/local-ig.conf
 ExecStart=%h/local-ig/current/.venv/bin/python %h/local-ig/current/ComfyUI/main.py \
-  --listen ${LISTEN_ADDR} --port ${PORT} --disable-auto-launch \
+  --listen 0.0.0.0 --port ${PORT} --disable-auto-launch \
   --extra-model-paths-config %h/local-ig/config/extra_model_paths.yaml \
-  --output-directory %h/Pictures/local-ig --user-directory %h/local-ig/user \
+  --output-directory %h/Pictures/local-ig --user-directory %h/local-ig-user \
   --input-directory %h/local-ig/input --temp-directory %h/local-ig/temp
 KillMode=control-group      # SIGTERM then SIGKILL to EVERY process in the cgroup
 TimeoutStopSec=20
@@ -130,45 +132,20 @@ Notifications use `notify-send` (libnotify, present on Plasma). **Desktop launch
 `flatpak-spawn --host ~/.local/bin/local-ig toggle`. For the state display, run `local-ig status`
 and use its exit code.
 
-## 7. Laptop access and firewall (needs sudo — to be applied by you, not by scripts)
+## 7. Laptop access
 
-ComfyUI has no authentication. **Important finding:** Fedora's default desktop zone,
-`FedoraWorkstation`, accepts **all TCP/UDP ports 1025–65535 from anywhere**. Nobara is Fedora-based,
-so if the rig uses that zone, 8188 is already open to every device on the LAN. That means an
-"allow the subnet" rule on its own would not restrict anything. We need an allow rule *plus* a
-drop rule, both scoped to port 8188 only.
+ComfyUI listens on the network from the first start (`--listen 0.0.0.0`, IPv4). There's no
+localhost-only stage. The laptop connects to **http://10.10.51.45:8188**, the rig's DHCP
+reservation.
 
-We'll use rich rules in the rig's active zone. The alternative is a source-based zone, but that
-would move *all* traffic from the subnet into a new zone and could break Steam Remote Play, KDE
-Connect and similar. The proposed rules are below, where `<ZONE>` is the output of
-`firewall-cmd --get-default-zone` on the rig:
-
-```bash
-sudo firewall-cmd --permanent --zone=<ZONE> \
-  --add-rich-rule='rule priority="-100" family="ipv4" source address="10.10.50.0/23" port port="8188" protocol="tcp" accept'
-sudo firewall-cmd --permanent --zone=<ZONE> \
-  --add-rich-rule='rule priority="-99" port port="8188" protocol="tcp" drop'
-sudo firewall-cmd --reload
-```
-
-Rich rules with negative priority are evaluated before the zone's port ranges. The first rule
-admits the home subnet. The second drops 8188 from anywhere else, over IPv4 and IPv6. ComfyUI
-listens on IPv4 only (`0.0.0.0`), not `::`. This is the **only** system-wide change in the project.
-
-Delivery: `firewall.sh` in the release only **prints** these commands, filled in with the rig's
-real zone, plus the matching `--remove-rich-rule` commands. You run them yourself.
-
-**Safe default:** `LISTEN_ADDR=127.0.0.1` until you've applied the rule. After that, you set
-`LISTEN_ADDR=0.0.0.0` in `local-ig.conf`, and SETUP.md walks through it. ComfyUI is never exposed
-before the firewall is in place.
-
-Laptop use: `http://<rig-ip>:8188`. A DHCP reservation for the rig on the router is recommended,
-so the address stays fixed.
+**No firewall changes.** The project adds, changes and proposes no firewall rules, and it makes
+no system-wide changes of any kind. The rig's existing network access is relied on as-is.
+`local-ig verify` reports whether ComfyUI answers on the rig's LAN address, for diagnosis only.
 
 ## 8. install.sh / update / uninstall.sh
 
 The release artifact is `local-ig-<version>.tar.gz`, containing `install.sh`, `uninstall.sh`,
-`update.sh`, `firewall.sh`, `bin/local-ig`, `systemd/local-ig.service`, `desktop/`, `lock/`
+`update.sh`, `bin/local-ig`, `systemd/local-ig.service`, `desktop/`, `lock/`
 and `versions.env`. On the rig: download it from the GitHub release page in the browser,
 extract it, and run `./install.sh`.
 
@@ -179,11 +156,11 @@ extract it, and run `./install.sh`.
 3. If `releases/<tag>` is missing or incomplete, download the ComfyUI tarball, check its sha256,
    extract it, create the venv and `uv pip sync --require-hashes` the lock.
 4. Write config files **only if absent**, so your edits survive. Create the models, output,
-   user, input and temp folders.
+   user (`~/local-ig-user`), input and temp folders.
 5. Install the unit, launcher and `~/.local/bin` symlink. Run `systemctl --user daemon-reload`.
    **Never** `enable`.
 6. Point `current` at the new release, via the same staged path as update.
-7. Print the firewall step and next steps.
+7. Print next steps, including the laptop URL.
 
 **update.sh** comes from a newer release download:
 1. Build the new release dir alongside the running one (step 3 above).
@@ -196,15 +173,16 @@ extract it, and run `./install.sh`.
    release is kept; older ones are pruned.
 
 **uninstall.sh** stops the service and removes the unit, launcher, symlink and all of
-`~/local-ig`, including `python/` and `cache/`. It keeps `~/local-ig-models` and
-`~/Pictures/local-ig` unless given `--purge-models` or `--purge-images`, each with a typed
-confirmation. It prints the firewall `--remove-rich-rule` commands for you to run with sudo.
+`~/local-ig`, including `python/` and `cache/`. By default it **keeps** `~/local-ig-models`,
+`~/Pictures/local-ig` and `~/local-ig-user` (settings, saved workflows). Removing any of them is
+an explicit option: `--purge-models`, `--purge-images` or `--purge-user`. Each asks for a typed
+confirmation.
 
 ## 9. Repo layout (planned)
 
 ```
 bin/local-ig              control script
-install.sh update.sh uninstall.sh firewall.sh
+install.sh update.sh uninstall.sh
 lib/common.sh             shared helpers (paths, logging, uv env)
 systemd/local-ig.service
 desktop/local-ig.desktop  desktop/local-ig.svg
@@ -222,19 +200,19 @@ workflows/                (later phase) saved ComfyUI workflows
 1. Docs (this commit): PLAN.md, CLAUDE.md, README.md, SETUP.md.
 2. `versions.env` + `scripts/lock.sh` + lock file.
 3. `lib/common.sh`, `bin/local-ig`, unit file, desktop file, with bats tests using stubs.
-4. `install.sh`, `update.sh`, `uninstall.sh`, `firewall.sh`, tested against a fake `$HOME` on
+4. `install.sh`, `update.sh`, `uninstall.sh`, tested against a fake `$HOME` on
    the laptop, with a dummy HTTP server standing in for ComfyUI.
 5. Laptop-side systemd check: a throwaway user unit with a process tree (a parent plus forked
    children), run to prove `KillMode=control-group` leaves nothing behind. It's removed afterwards.
 6. `scripts/release.sh`, then cut `v0.1.0`.
 7. **On the rig (you):** install → `local-ig verify` → start/stop cycles with `nvidia-smi` →
-   firewall → laptop access. Paste the output back, and fix anything it turns up.
+   laptop access. Paste the output back, and fix anything it turns up.
 
 ## 11. Testing — what can and can't be proven on the laptop
 
 | On the laptop | Only on the rig |
 |---|---|
-| shellcheck on every script; bats tests of each command's logic, exit codes and notifications via stubs; install/uninstall/update/rollback against a temp `$HOME`; the lock resolves for the cu130/py3.13 target; cgroup kill semantics with a dummy unit | Real CUDA init; real VRAM freed after stop (`nvidia-smi`); GPU-busy threshold against an actual game; firewall rule; laptop → rig access |
+| shellcheck on every script; bats tests of each command's logic, exit codes and notifications via stubs; install/uninstall/update/rollback against a temp `$HOME`; the lock resolves for the cu130/py3.13 target; cgroup kill semantics with a dummy unit | Real CUDA init; real VRAM freed after stop (`nvidia-smi`); GPU-busy threshold against an actual game; laptop → rig access |
 
 Laptop dev tools, all user-local and removable: **uv** in `~/.local/bin`, **shellcheck** via
 `uv tool install shellcheck-py`, and **bats-core** as a git submodule under `tests/`. Nothing
@@ -271,15 +249,12 @@ Suggested starting set: Z-Image or FLUX.2 klein 4B for dark and painterly images
 anime, FLUX.1 Fill for the sides, and UltraSharpV2 for the upscale. We'll re-verify all of this
 when the phase starts.
 
-## 13. Open questions for you
+## 13. Decisions (2026-09-27)
 
-1. **Is 10.10.50.0/23 your home network?** It's what the laptop is on right now, via both wired and
-   Wi-Fi, and it's the subnet the firewall rule would allow.
-2. **Private repo vs rig downloads:** the rig has no `gh` and no token. Downloading private
-   release assets through the browser, while logged in to GitHub, works. That's the plan unless
-   you'd rather make the repo public.
-3. **Uninstall and saved workflows:** you said to remove everything except models and images.
-   ComfyUI's saved workflows and settings (`~/local-ig/user/`) would therefore be deleted.
-   Keep that, or keep `user/` by default too?
-4. **Folder names:** are `~/local-ig`, `~/local-ig-models` and `~/Pictures/local-ig` OK?
-5. **GPU busy thresholds:** 8 GB VRAM / 50 % utilization. OK as starting values?
+- **No firewall rules**, now or later. ComfyUI listens on the LAN from the start.
+- The rig is at **10.10.51.45** (DHCP reservation).
+- Browser downloads of private-repo releases are fine.
+- Uninstall keeps models, images **and** ComfyUI settings/workflows by default. Each can be
+  purged with an explicit option.
+- Folder names and GPU thresholds (8 GB VRAM / 50 % utilization) are approved.
+- Laptop tools are approved: uv in `~/.local/bin`, shellcheck via uv, bats as a submodule.

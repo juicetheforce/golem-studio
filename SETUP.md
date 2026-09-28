@@ -2,7 +2,7 @@
 
 For future me, after a reformat of the rig or the laptop. Keep this in step with README.md.
 
-> **Status: planned, not yet built.** These steps are the intended procedure (see PLAN.md). They
+> **Status: being built.** These steps are the intended procedure (see PLAN.md). They
 > will be checked and corrected on the first real install.
 
 ## Rig (Nobara)
@@ -21,22 +21,19 @@ and 615.x is current. Nothing else is needed; don't install dev tools.
    into `~/local-ig`, which is several GB on the first run.
 3. **Check it:** `local-ig start --open`, generate something, then `local-ig stop` and confirm
    `nvidia-smi` shows no python process. Or run `local-ig verify`.
-4. **Firewall (needs sudo):** run `./firewall.sh`. It *prints* the exact commands for this rig's
-   firewall zone and doesn't run them. Read them, then run them yourself. They allow port 8188
-   only from 10.10.50.0/23 and drop it from everywhere else.
-5. **Open it to the LAN:** in `~/local-ig/config/local-ig.conf`, set `LISTEN_ADDR=0.0.0.0`. Do
-   this only after step 4.
-6. **Record the rig's IP** here: `ip -4 addr` → `__________`. Consider a DHCP reservation on
-   the router.
-7. **Models:** put them in `~/local-ig-models/<type>/`. If that folder survived the reformat, or
-   you restored it from backup, there's nothing to do.
-8. **Stream Deck (StreamController Flatpak):** add a "Run command" action with the command
+4. **Rig address:** the router has a DHCP reservation giving the rig **10.10.51.45**. If you
+   replace the router or the rig's network card, recreate it. ComfyUI listens on the network as
+   soon as it starts, and no firewall changes are needed or made.
+5. **Models:** put them in `~/local-ig-models/<type>/`. If that folder survived the reformat, or
+   you restored it from backup, there's nothing to do. The same goes for `~/local-ig-user/`
+   (settings, saved workflows).
+6. **Stream Deck (StreamController Flatpak):** add a "Run command" action with the command
    `flatpak-spawn --host ~/.local/bin/local-ig toggle`. For the state display, use
    `local-ig status` (exit 0 = on).
 
 ## Laptop (Fedora)
 
-Nothing is needed just to *use* it: a browser pointed at `http://<rig-ip>:8188`.
+Nothing is needed just to *use* it: a browser pointed at `http://10.10.51.45:8188`.
 
 To *develop* this repo (user-local tools only, no sudo):
 ```bash
@@ -47,6 +44,5 @@ gh repo clone juicetheforce/local-ig && cd local-ig && git submodule update --in
 
 ## Removing it
 
-Run `./uninstall.sh` from a release folder. It keeps models and images, and prints the firewall
-removal commands for you to run with sudo. Add `--purge-models` or `--purge-images` to delete
-those too.
+Run `./uninstall.sh` from a release folder. It keeps models, images and ComfyUI settings/saved
+workflows. Add `--purge-models`, `--purge-images` or `--purge-user` to delete those too.

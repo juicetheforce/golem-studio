@@ -6,19 +6,22 @@ read it before changing anything.
 
 ## Hard rules
 
-- **No sudo without asking first.** That covers anything needing root: dnf, firewall-cmd,
-  writes outside `$HOME`. Scripts never call sudo themselves. They print the command and the
-  owner runs it.
+- **No sudo without asking first.** That covers anything needing root: dnf, writes outside
+  `$HOME`. Scripts never call sudo.
 - **Nothing starts at boot or login.** The unit file has no `[Install]` section. Never run
   `systemctl --user enable`, never enable lingering, never add autostart entries.
-- **Nothing system-wide except the firewall rule** (PLAN.md §7). Everything else lives under
-  `$HOME`: `~/local-ig`, `~/local-ig-models`, `~/Pictures/local-ig`, `~/.config/systemd/user`,
+- **Nothing system-wide at all.** Everything lives under `$HOME`: `~/local-ig`,
+  `~/local-ig-models`, `~/local-ig-user`, `~/Pictures/local-ig`, `~/.config/systemd/user`,
   `~/.local/share/applications`, `~/.local/bin`.
+- **Never add, change or propose firewall rules on any of the owner's machines** unless the
+  owner explicitly asks. The owner runs many servers on the home network, and restricting ports
+  risks breaking access between machines. ComfyUI listens on `0.0.0.0` from the start.
 - **README.md and SETUP.md are written for the owner rebuilding after a reformat.** Update them
   together, in the same commit, whenever behaviour, paths, versions or steps change.
 - **No containers, no distrobox, no SwarmUI.** Plain ComfyUI in a uv-managed venv.
-- **Never delete models or generated images** in install, update or uninstall. They go only on
-  an explicit `--purge-*` flag with a typed confirmation.
+- **Never delete models, generated images or ComfyUI settings/workflows** (`~/local-ig-user`)
+  in install, update or uninstall. They go only on an explicit `--purge-*` flag with a typed
+  confirmation.
 
 ## Rig constraints
 
