@@ -35,30 +35,33 @@ sha=$(sha256sum "dist/$file" | cut -d' ' -f1)
 notes=$(cat <<EOF
 Download \`$file\` below. It's the only file you need.
 
-**Install, or upgrade an existing install:**
+**Install, or upgrade an existing install** (a terminal on the rig):
 \`\`\`
 bash ~/Downloads/$file
 \`\`\`
 
-**Move to the newest InvokeAI release** (any time, no new installer needed; shows the changes, including a driver check, and asks first):
+After that, everything is in the **Local IG** app (app launcher or Stream Deck): start and stop,
+updates, verify, models, rollback and uninstall. The same as commands, for troubleshooting:
+
+**Move to the newest InvokeAI release** (app: Maintenance → Updates; no new installer needed; shows the changes, including a driver check, and asks first):
 \`\`\`
 local-ig update
 \`\`\`
-Undo: \`local-ig rollback\`
+Undo: Maintenance → Rollback, or \`local-ig rollback\`
 
-**Uninstall** (keeps models, images, workflows and settings unless you add \`--purge-models\`, \`--purge-images\` or \`--purge-user\`):
+**Uninstall** (app: Maintenance → Uninstall; keeps models, images, workflows and settings unless you choose otherwise):
 \`\`\`
 local-ig uninstall
 \`\`\`
 or \`bash ~/Downloads/$file --uninstall\`
 
 The installer checks its own contents before touching anything and is safe to re-run. An upgrade
-stops the service first if it's running and never touches your config, models, images, workflows or
-settings. Upgrading from 0.1.x (ComfyUI) migrates to InvokeAI in place: the ComfyUI engine is removed,
-its settings and workflows move to ~/local-ig-user/comfyui-legacy/, and models and images stay.
-Details: README.md and SETUP.md.
+stops InvokeAI (and closes the app) first if they're running, starts them again afterwards, and
+never touches your config, models, images, workflows or settings. From 0.2, the old toggle launcher
+is replaced by the Local IG app; point the Stream Deck key at the app. Upgrading from 0.1.x
+(ComfyUI) migrates to InvokeAI in place. Details: README.md and SETUP.md.
 
-InvokeAI $INVOKE_VERSION · PyTorch from Invoke's lock ($TORCH_EXTRA, $TORCH_BACKEND; needs NVIDIA driver ≥ $MIN_DRIVER_MAJOR) · Python $PYTHON_VERSION · uv $UV_VERSION
+InvokeAI $INVOKE_VERSION · PyTorch from Invoke's lock ($TORCH_EXTRA, $TORCH_BACKEND; needs NVIDIA driver ≥ $MIN_DRIVER_MAJOR) · Python $PYTHON_VERSION · uv $UV_VERSION · app: PySide6 from lock/admin.txt, Phosphor $PHOSPHOR_VERSION
 
 <sub>sha256 of $file: \`$sha\`</sub>
 EOF
