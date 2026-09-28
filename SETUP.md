@@ -8,7 +8,7 @@ For future me, after a reformat of the rig or the laptop. Keep this in step with
 ## Rig (Nobara)
 
 Prerequisites: the NVIDIA driver is installed and `nvidia-smi` works. Driver ≥ 580 is required,
-and 615.x is current. Nothing else is needed; don't install dev tools.
+and the rig has 595.99. Nobara's packaged driver lags upstream a little on purpose, for stability. Nothing else is needed; don't install dev tools.
 
 1. **Download** the one file on the latest GitHub release, `local-ig-install-<version>.sh`,
    from the repo's Releases page. The repo is private, so be logged in to GitHub in the browser.

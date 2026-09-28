@@ -14,7 +14,7 @@ launcher or a Stream Deck button on the rig, and use it from the laptop over the
 | | Rig | Laptop |
 |---|---|---|
 | OS | Nobara 44, Plasma 6.7.4 | Fedora 44 KDE |
-| GPU | RTX 4090 24 GB, driver 615.x | – |
+| GPU | RTX 4090 24 GB, driver 595.99 (Nobara's packaged driver; it lags upstream on purpose, for stability) | – |
 | Role | Runs ComfyUI; installs **only from GitHub release downloads** | Development, tests, cutting releases; uses ComfyUI in a browser |
 | Dev tools | None; none will be installed | Only what's needed to develop and test this repo (see §11) |
 | Address | **10.10.51.45** (DHCP reservation) | DHCP; only needs to reach the rig |
@@ -25,7 +25,7 @@ launcher or a Stream Deck button on the rig, and use it from the laptop over the
 |---|---|---|
 | ComfyUI | **v0.37.0** (released 2026-09-21) | `gh release list -R Comfy-Org/ComfyUI`. The repo moved from `comfyanonymous/ComfyUI` to `Comfy-Org/ComfyUI`. |
 | PyTorch | **torch 2.14.0 + cu130** (released 2026-09-02) | ComfyUI README, Linux NVIDIA section: `pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu130`. The README says to use the latest stable torch unless it's less than 2 weeks old. 2.14.0 is 25 days old. Nightly cu132 is also offered; we won't use it. |
-| CUDA runtime | 13.0, bundled in the torch wheels | CUDA 13.0 needs Linux driver ≥ 580.65.06. Your 615.x is well above that. No system CUDA toolkit needed. The 4090 (Ada, sm_89) is supported by CUDA 13. |
+| CUDA runtime | 13.0, bundled in the torch wheels | CUDA 13.0 needs Linux driver ≥ 580.65.06. The rig's 595.99 meets that. No system CUDA toolkit needed. The 4090 (Ada, sm_89) is supported by CUDA 13. |
 | Python | **3.13**, uv-managed | The ComfyUI README calls 3.13 "very well supported". 3.14 works, but some custom nodes may break. |
 | uv | Latest release at build time, pinned by version + sha256 | A single static binary downloaded to `~/local-ig/bin/uv`. Nothing is installed system-wide. |
 | Frontend etc. | Whatever ComfyUI v0.37.0's `requirements.txt` pins (`comfyui-frontend-package==1.52.7`, …) | Frozen into our lock file. |
@@ -378,7 +378,11 @@ This is a summary of the proposal. When it's approved and built, it replaces the
   1. The update source: Invoke's lock (recommended), or a fresh resolution.
   2. The port: 8188 (recommended), or 9090.
   3. ComfyUI's legacy user data: move it (recommended), or delete it.
-  4. The rig's driver: 595.99 or 615.x.
+  4. ~~The rig's driver~~: answered 2026-09-28. It's 595.99, which meets cu128's ≥ 570.
+- **Driver lag:** Nobara ships NVIDIA drivers a little behind upstream. If a future Invoke
+  release needs a newer CUDA build than the driver supports, `local-ig update` must catch it
+  before switching. The smoke test already fails if CUDA is unavailable; the detailed plan adds
+  a driver check to the update preview.
 
 ## 16. Admin app (next phase after v0.2.0; outline only)
 
