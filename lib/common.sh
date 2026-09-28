@@ -72,7 +72,7 @@ uv_env() {
   export UV_CACHE_DIR="$LIG_HOME/cache"
   export UV_PYTHON_INSTALL_DIR="$LIG_HOME/python"
   export UV_PYTHON_BIN_DIR="$LIG_HOME/python/bin"
-  export UV_PYTHON_PREFERENCE=only-managed
+  export UV_MANAGED_PYTHON=1
   export UV_NO_CONFIG=1
   export UV_NO_MODIFY_PATH=1
 }

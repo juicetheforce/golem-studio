@@ -87,7 +87,7 @@ build_release() {  # <release id>
   uv_env
   local uv=$LIG_HOME/bin/uv
   "$uv" python install --no-bin "$PYTHON_VERSION"
-  "$uv" venv --quiet --managed-python --python "$PYTHON_VERSION" "$dir/.venv"
+  "$uv" venv --quiet --python "$PYTHON_VERSION" "$dir/.venv"
   log "installing Python packages (PyTorch $TORCH_VERSION $TORCH_BACKEND; several GB the first time)"
   "$uv" pip sync --require-hashes --torch-backend "$TORCH_BACKEND" \
     --python "$dir/.venv/bin/python" "$src/lock/requirements-$COMFY_TAG.txt"
