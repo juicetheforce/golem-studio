@@ -29,9 +29,9 @@ read it before changing anything.
 
 ## Rig constraints
 
-Nobara 44, RTX 4090 24 GB, NVIDIA driver 595.99. Nobara lags upstream drivers on purpose, so never
-assume a new CUDA build is supported: check its minimum driver. It's a gaming machine and is shut down nightly. It has
-no dev tools, no git clones and no GitHub token. Scripts may rely only on bash, coreutils, curl,
+Nobara 44, RTX 4090 24 GB, NVIDIA driver 595.99. Nobara lags upstream drivers on purpose, so
+never assume a new CUDA build is supported: check its minimum driver. It's a gaming machine and
+is shut down nightly. It has no dev tools, no git clones and no GitHub token. Scripts may rely only on bash, coreutils, curl,
 tar, gzip, systemd, notify-send, xdg-open and nvidia-smi.
 - **Nothing on the rig may fetch from this private repo**; everything it needs from the repo is
   inside the installer.
