@@ -1,6 +1,7 @@
 # Admin app: detailed plan
 
-Status: **approved 2026-09-28, with the owner's answers and changes (§11). Building.** It expands
+Status: **approved 2026-09-28, with the owner's answers and changes (§11). Built on the laptop
+(§12); the frameless title bar waits for the owner's OK on §3.** It expands
 PLAN.md §16. The design is in [design/admin/MOCKUPS.md](../design/admin/MOCKUPS.md): the export's
 artboards 1a–1l, and the states it doesn't draw, s1–s19.
 
@@ -276,3 +277,25 @@ passes the driver check. An unknown CUDA major becomes "can't tell", and `update
 - **Single instance.** A second launch brings the running window forward.
 - **Fonts:** Google Sans Flex and Google Sans Code, falling back to Noto Sans and Noto Sans Mono.
   Phosphor is downloaded at install time with checksums.
+
+## 12. Build status and deviations (2026-09-28)
+
+Built on the laptop, steps 1–5 of §10: the engine commands (§5), the app with every screen, the
+tray, single instance and the close/quit rules, and the installer, verify and docs. Tests: 134 bats
+tests, 15 app tests (`scripts/test-app.sh`), and the end-to-end test with the app's steps.
+
+Where the build differs from the plan above:
+- **The title bar** is the design's brand and app menu, but the window keeps KWin's frame until
+  the owner OKs §3. The frameless version (the window buttons, dragging, resize edges) is switched
+  on with `LOCAL_IG_FRAMELESS=1` once it's built.
+- **"Invoke stopped unexpectedly" has no Start button.** PySide6 can't send the notification
+  server's unsigned id over D-Bus (checked 2026-09-28), so notifications go through
+  `QSystemTrayIcon.showMessage`: clicking one opens the window, where Start is.
+- **Release notes:** sections of GitHub's generated "What's Changed" PR lists are left out of the
+  highlights; security sections come first.
+- **The laptop address** in the rail footer comes from `ip route` in `status --json`, as `verify`
+  already did.
+- **The design export gained turn 2** ("Adding models from Downloads": an Add models dialog that
+  copies files into the model folders, guesses their type and can delete the originals). It isn't
+  part of this plan and hasn't been built; it waits for the owner.
+

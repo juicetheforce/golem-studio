@@ -4,25 +4,40 @@ Local image generation on the gaming rig. InvokeAI runs as an on/off service: it
 turn it on, and when you turn it off it leaves no VRAM, RAM or processes behind. You use it in a
 browser, on the rig or on the laptop.
 
-> **Status: v0.2.0.** InvokeAI replaces ComfyUI. Proven on the rig and from the laptop on
-> 2026-09-28. The design is in [PLAN.md](PLAN.md); progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
+**The Local IG app is the one place to run it:** start and stop, updates, verify, model sync,
+rollback and uninstall. The `local-ig` commands underneath are the engine the app drives; they're
+listed at the end for troubleshooting.
+
+> **Status: v0.3.0 in progress: the Local IG app** ([docs/ADMIN-PLAN.md](docs/ADMIN-PLAN.md)).
+> v0.2.0 (InvokeAI) is proven on the rig and from the laptop since 2026-09-28. The design is in
+> [PLAN.md](PLAN.md); progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 To rebuild from scratch after a reformat, see [SETUP.md](SETUP.md).
 
 ## Daily use (on the rig)
 
-| Want to… | Do |
-|---|---|
-| Turn it on or off | Click **local-ig** in the app launcher, press the Stream Deck button, or run `local-ig toggle` |
-| Turn it on and open the UI | The launcher does this automatically. From a terminal: `local-ig start --open` |
-| Check whether it's running | `local-ig status` prints `on` or `off` (exit code 0 or 1) |
-| Turn it off | `local-ig stop`. A notification confirms how much VRAM was freed. |
-| Register new model files | Happens by itself at every start. By hand: `local-ig models sync` |
-| Find out what a downloaded model is | `local-ig inspect <file.safetensors>` (see [Models](#models-from-civitai-illustrious-and-noobai)) |
+Open **Local IG** from the app launcher, or press its Stream Deck key (Deckhand opens it like any
+other app). Launching it again while it's open brings the open window forward.
 
-- **It won't start while a game is using the GPU.** You get a warning notification instead.
-  To start anyway, run `local-ig start --force`.
-- **It never starts on its own.** It stays off at boot and at login, and a crash leaves it off.
+| Want to… | In the app |
+|---|---|
+| Turn InvokeAI on | **Start** on the Overview |
+| Use it | **Open Invoke** (it opens in the browser) |
+| See what it's doing | The Overview: VRAM (Invoke's own and everything else's), GPU load, uptime, the queue, the latest log lines. **Logs** has the full log. |
+| Turn it off | **Stop**. If Invoke is generating, it asks: **wait for the queue, then stop**, or **cancel the queue and stop** (the image in progress and the queued ones, so nothing runs by surprise next time). A notification confirms the VRAM was freed. |
+| Update InvokeAI, check the install, register models, roll back, uninstall | **Maintenance** in the side rail: Updates, Verify, Models, Rollback, Uninstall |
+
+- **Closing the window (X) doesn't quit.** The app stays in the tray, and InvokeAI is left
+  alone. The first time, a notification says so. Left-click the tray icon to show the window.
+- **Quit** is in the tray icon's menu and the app menu (click **Local IG** at the top left, or
+  Ctrl+Q). If InvokeAI is running, it asks: **Stop Invoke and quit**, **Quit and leave Invoke
+  running**, or **Cancel**.
+- **Quitting or a crash of the app never stops InvokeAI.** Everything the app changes (start,
+  stop, update, rollback, sync, uninstall) runs on its own, so it finishes even if the app closes.
+- **It won't start while a game is using the GPU.** The Overview says so and offers **Start
+  anyway**.
+- **Nothing starts on its own.** Not InvokeAI, and not the app: it runs only from when you open
+  it until you quit it. A crash of InvokeAI leaves it off, and the app shows the last error.
 
 ## Using it from the laptop
 
@@ -44,7 +59,10 @@ including its model manager. It's off whenever you're not using it.
 | Old ComfyUI settings, workflows and database | `~/local-ig-user/comfyui-legacy/` | Yes. Deleted only with `--purge-user` |
 | InvokeAI, Python, venvs | `~/local-ig/` | No. Disposable, rebuilt by install |
 | local-ig settings: port, GPU-busy limits | `~/local-ig/config/local-ig.conf` | Survives update and re-install. Removed by uninstall |
+| The Local IG app (its own Python, Qt and icon font) | `~/local-ig/admin/` | No. Rebuilt by install |
+| The app's window size and "tray notice shown" | `~/local-ig/config/admin.ini` | Survives update and re-install. Removed by uninstall |
 | Service unit | `~/.config/systemd/user/local-ig.service` | Removed by uninstall |
+| App launcher | `~/.local/share/applications/local-ig.desktop` | Removed by uninstall |
 
 The gallery lives in Invoke's database. The image files alone are all still there, but Invoke's
 gallery, boards and image details need the database in `~/local-ig-user/invokeai/`, so keep the
@@ -87,12 +105,12 @@ v-pred:    no marker. InvokeAI will treat it as a normal (epsilon) model. …
 Your files stay where they are. They're **registered in place**: Invoke records each file's path
 and never copies or moves it.
 
-- **Automatic:** every `local-ig start` registers any file in `~/local-ig-models` that Invoke
+- **Automatic:** every start registers any file in `~/local-ig-models` that Invoke
   doesn't know yet. It runs in the background once Invoke is up, and a notification says what
   it registered. Invoke hashes each new file once, which takes a few seconds per checkpoint.
-- **By hand**, while it's running: `local-ig models sync`. It prints what it registered, what
-  Invoke already knew, what it couldn't register and why, and which registered files have gone
-  missing. It never removes anything.
+- **By hand**, while it's running: **Maintenance → Models → Sync now**. The Models page shows what
+  the last sync registered, what Invoke already knew, what it couldn't register and why, and which
+  registered files have gone missing. It never removes anything.
 - **V-pred checkpoints:** files carrying the `v_pred` marker are registered with Prediction Type
   `v_prediction` automatically. See [V-prediction](#v-prediction-noobai-v-pred-checkpoints).
 
@@ -101,7 +119,7 @@ and never copies or moves it.
 Either of these works:
 
 1. **Drop the file into the right folder**, e.g. `~/local-ig-models/checkpoints/`, then start
-   local-ig. If it's already running, run `local-ig models sync`.
+   InvokeAI. If it's already running: **Maintenance → Models → Sync now**.
 2. **Use Invoke's Model Manager** (the **Models** tab):
    - **Add Model → URL or Local Path.**
      - For a file on the rig, paste its **full path** and tick **In-place install**, so it stays
@@ -132,11 +150,11 @@ Either of these works:
 - For your files, it only removes the registration; the file stays in `~/local-ig-models`.
 - Only files in Invoke's own folder, `~/local-ig-models/invoke/`, are actually deleted.
 - To really remove one of your models, delete it in Invoke, then delete the file. If you delete
-  the file first, `local-ig models sync` reports it as missing.
+  the file first, the Models page reports it as missing.
 
 ## Your first image
 
-1. **Open Invoke** (`local-ig start --open`, or the launcher) and go to the **Generate** tab.
+1. **Open Invoke** (**Start**, then **Open Invoke** in the app) and go to the **Generate** tab.
 2. **Pick your checkpoint** in the model picker at the top of the settings panel.
 3. **Write a tag prompt** in **Positive Prompt**. See
    [Prompting](#prompting-danbooru-tags-not-sentences).
@@ -187,7 +205,7 @@ thing, including merges built on NoobAI v-pred.
 
 **InvokeAI never detects v-pred by itself**: 6.14.2 treats every SDXL checkpoint as eps. So:
 - **Files with the `v_pred` marker** (`local-ig inspect` says `v-pred: YES`) are registered with
-  Prediction Type `v_prediction` by `local-ig models sync`. There's nothing to do. The official
+  Prediction Type `v_prediction` by the model sync. There's nothing to do. The official
   NoobAI-XL V-Pred 1.0 file has the marker.
 - **Files without it** need it set by hand if the Civitai page says v-pred (`V-Pred`, `vpred`,
   `v-prediction` in the name or description). Many merges and fine-tunes lose the marker.
@@ -349,39 +367,49 @@ self-extracting installer containing this repo's files. Download it from the rel
 browser on the rig (the repo is private, so be logged in to GitHub). The same commands are in
 the release notes, next to the download.
 
-| To… | Run |
+| To… | Do |
 |---|---|
-| **Install**, or **upgrade** an existing install (including a 0.1.x ComfyUI install) | `bash ~/Downloads/local-ig-install-0.2.0.sh` |
-| **Update InvokeAI** to its newest release (no new installer needed) | `local-ig update` |
-| Undo the last InvokeAI update or upgrade | `local-ig rollback` |
-| **Uninstall** (keeps models, images, Invoke's settings and database, and the old ComfyUI data) | `local-ig uninstall`, or `bash ~/Downloads/local-ig-install-0.2.0.sh --uninstall` |
-| Also delete models / images / settings | add `--purge-models`, `--purge-images`, `--purge-user` (each asks you to type a confirmation) |
-| Check a downloaded installer isn't damaged | `bash ~/Downloads/local-ig-install-0.2.0.sh --check` |
+| **Install**, or **upgrade** an existing install (including 0.2 and 0.1.x) | In a terminal: `bash ~/Downloads/local-ig-install-0.3.0.sh` |
+| **Update InvokeAI** to its newest release (no new installer needed) | **Maintenance → Updates** |
+| Undo the last InvokeAI update or upgrade | **Maintenance → Rollback** |
+| **Uninstall** (keeps models, images, Invoke's settings and database, and the old ComfyUI data) | **Maintenance → Uninstall**, or `bash ~/Downloads/local-ig-install-0.3.0.sh --uninstall` |
+| Also delete models / images / settings | In the Uninstall dialog, untick what to delete and type the phrase it asks for |
+| Check a downloaded installer isn't damaged | `bash ~/Downloads/local-ig-install-0.3.0.sh --check` |
 
-**`--purge-user`** deletes all of `~/local-ig-user/`: InvokeAI's settings and database (gallery,
-boards, model list, workflows) **and the old ComfyUI data in `~/local-ig-user/comfyui-legacy/`**.
-Your image files and model files are separate and stay unless you purge those too.
+**Deleting Invoke's settings** removes all of `~/local-ig-user/`: InvokeAI's settings and database
+(gallery, boards, model list, workflows) **and the old ComfyUI data in
+`~/local-ig-user/comfyui-legacy/`**. Your image files and model files are separate and stay unless
+you delete those too.
 
-**Installing** sets up the InvokeAI version this release was tested with (6.14.2). It downloads:
+**Installing** sets up the InvokeAI version this release was tested with (6.14.2), and the Local
+IG app. It downloads:
 - uv, from its public GitHub release, checked against the checksum in `versions.env`.
 - Python 3.12, through uv, which checks its own built-in checksums.
 - InvokeAI and its Python packages, several GB the first time. The versions come from **Invoke's
   own lock file** for that release (the same set Invoke's launcher installs, with torch 2.7.1 for
   CUDA 12.8), and every package is checked against its hash. The InvokeAI package's hash is the
   one PyPI publishes.
+- The app's packages: PySide6 (Qt for Python), about 80 MB, with its own Qt, so a Nobara Qt update
+  can't break the app. Hashes are checked against `lock/admin.txt`.
+- The Phosphor icon font, from npm, checked against its checksum. The app's text uses Google Sans
+  Flex and Google Sans Code if they're installed, and Noto Sans otherwise.
 
 It's safe to re-run, and it removes its temporary files afterwards. It checks its own contents
 against a SHA-256 checksum first, and refuses if the download is damaged. It needs NVIDIA driver
 570 or newer; the rig has 595.99.
 
 **Upgrading** means running a newer installer over an existing install. There's no uninstall
-first, and this includes future versions such as the admin app.
-- If the service is running, it stops it first and starts it again at the end.
+first.
+- If InvokeAI is running, the upgrade stops it first and starts it again at the end.
+- If the app is open, it's closed for the upgrade and opened again afterwards, the way it was.
+  Closing it doesn't touch InvokeAI.
 - It updates local-ig's own files and never touches your config, models, images, workflows or
   settings.
 - If the installer's tested InvokeAI is newer than yours, it's built next to the current one,
-  smoke-tested and switched to. The previous one is kept for `local-ig rollback`.
-- It never downgrades a newer InvokeAI that `local-ig update` installed.
+  smoke-tested and switched to. The previous one is kept for Rollback.
+- It never downgrades a newer InvokeAI that an update installed.
+- **From 0.2:** the old "local-ig" launcher (which toggled InvokeAI on and off) is replaced by the
+  **Local IG** app. Point the Stream Deck key at the app instead (SETUP.md).
 
 **Upgrading from 0.1.x (ComfyUI)** happens the same way, in place:
 1. It installs and tests InvokeAI, and switches only if that passes.
@@ -395,49 +423,64 @@ first, and this includes future versions such as the admin app.
 
 There's no rollback to ComfyUI.
 
-**`local-ig update`** moves to InvokeAI's newest release between installers:
-1. It asks GitHub for the latest release. If you're already on it, it stops there.
-2. It fetches that release's **own lock file** from Invoke, the set Invoke tested and its launcher
-   installs, and the InvokeAI package's hash from PyPI.
-3. **It shows what would change**, then asks before doing anything:
-   - the InvokeAI version, release date and link;
-   - the Python version;
+**Updating InvokeAI** (Maintenance → Updates) moves to its newest release between installers. The
+app checks for one each time it starts and shows a badge; it never applies anything by itself.
+1. The Updates page shows what would change:
+   - the InvokeAI version, release date and link, and the highlights of Invoke's release notes;
    - a **driver check**: whether the rig's NVIDIA driver can run the new PyTorch CUDA build.
-     Nobara's drivers lag a little behind, and if the driver is too old, the update isn't
-     offered;
-   - every package that changes.
-
-   `local-ig update --check` shows the preview and stops; `--yes` applies without asking.
-4. It builds the new version next to the running one and smoke-tests it on a spare port. It
-   switches only if the test passes, stopping InvokeAI briefly if it's running and starting it
-   again afterwards.
-5. Invoke upgrades its database the first time a new version starts, so local-ig backs the
-   database up first. The previous version stays installed: `local-ig rollback` switches back and
+     Nobara's drivers lag a little behind, and if the driver is too old, or local-ig doesn't know
+     what the new build needs, **Update now** is disabled and the page says why;
+   - the Python version;
+   - the packages that change, key ones first. The versions come from that release's **own lock
+     file** from Invoke, the set Invoke tested and its launcher installs, and the InvokeAI
+     package's hash from PyPI.
+2. **Update now** builds the new version next to the running one and smoke-tests it on a spare
+   port, while InvokeAI keeps running. Only if the test passes does it switch: it waits for
+   Invoke's queue to finish (the Overview offers to cancel it instead), stops InvokeAI, switches,
+   and starts it again. Closing the app doesn't interrupt it.
+3. Invoke upgrades its database the first time a new version starts, so local-ig backs the
+   database up first. The previous version stays installed: **Rollback** switches back and
    restores that backup. Images made after the update keep their files, but the restored gallery
    won't list them.
 
 ## Troubleshooting
 
-- Logs: `journalctl --user -u local-ig -e`
-- Is anything still on the GPU? `nvidia-smi`. After `local-ig stop` it should show no python process.
-- Full self-check: `local-ig verify`
-- It says "GPU busy" but no game is running: check `nvidia-smi`. The limits are
-  `GPU_MAX_VRAM_MB` and `GPU_MAX_UTIL` in `local-ig.conf`.
-- A model doesn't show up in Invoke: run `local-ig models sync` and read what it says. Check the
-  file is in the right folder with `local-ig inspect`.
+- **Maintenance → Verify** checks the install. **Copy report** copies the full text to paste into
+  a bug report.
+- **Logs** shows InvokeAI's log live, with filters; **Save** writes it to `~/Downloads`.
+- It says a game is using the GPU but none is running: check `nvidia-smi`. The limits are
+  `GPU_MAX_VRAM_MB` and `GPU_MAX_UTIL` in `~/local-ig/config/local-ig.conf`.
+- A model doesn't show up in Invoke: **Maintenance → Models → Sync now**, and read what it says.
+  Check the file is in the right folder with `local-ig inspect <file>`.
 - Grey or brown mush from a NoobAI model: see [V-prediction](#v-prediction-noobai-v-pred-checkpoints).
-- Stopping while Invoke is generating: `local-ig stop --when-idle` waits until its queue is empty;
-  `local-ig stop --cancel-queue` cancels the image in progress and everything queued first (Invoke
-  would otherwise run queued images at its next start). Plain `stop` doesn't wait.
-- Machine-readable output, used by the coming admin app: `local-ig status --json`, `queue --json`,
-  `update --check --json`, `releases --json`, `verify --json`, `models last --json`,
-  `logs --json`, and `uninstall --plan --json`. `--events` turns a long command's output into JSON
-  lines, and `local-ig job run <command>` runs one detached, so it finishes even if the app closes.
 - InvokeAI's own settings live in `~/local-ig-user/invokeai/invokeai.yaml`; after editing, stop and
-  start local-ig. The host, port, image folder and Invoke's models folder are set by local-ig, so
+  start InvokeAI. The host, port, image folder and Invoke's models folder are set by local-ig, so
   changing those there has no effect. The port is `PORT` in `~/local-ig/config/local-ig.conf`.
+- The app won't open: run `local-ig app` in a terminal to see why, and `local-ig verify`.
+
+### The commands underneath (internal reference)
+
+The app runs these; you don't need them day to day. They're here for troubleshooting from a
+terminal, e.g. over SSH from the laptop.
+
+| Command | What it does |
+|---|---|
+| `local-ig app [--hidden]` | Opens the app (what the launcher and the Stream Deck run) |
+| `local-ig status [--json]` | `on`/`off` (exit 0/1); `--json` is everything the Overview shows |
+| `local-ig start [--force]` / `local-ig stop [--when-idle \| --cancel-queue]` | Start (refuses while a game uses the GPU, unless `--force`) / stop, optionally waiting for or cancelling Invoke's queue |
+| `local-ig queue [--json]` | Invoke's queue |
+| `local-ig update [--check]` | The update preview, and applying it (asks first in a terminal) |
+| `local-ig rollback` · `local-ig releases --json` | Switch back to the previous InvokeAI · what's kept |
+| `local-ig models sync` · `local-ig inspect <file>` | Register model files · what a `.safetensors` file is |
+| `local-ig verify [--json]` · `local-ig logs [--follow]` | Self-check · the service journal |
+| `local-ig uninstall [--purge-models] [--purge-images] [--purge-user]` | Uninstall; each purge asks you to type a confirmation |
+| `local-ig job run <command>` · `local-ig job list --json` | How the app runs changes detached (as transient user units) |
+
+Most take `--json`, and long ones `--events` (progress as JSON lines), for the app.
+`journalctl --user -u local-ig -e` and `nvidia-smi` work as usual.
 
 ## Versions
 
 InvokeAI 6.14.2 with PyTorch 2.7.1 for CUDA 12.8 (from Invoke's own lock), Python 3.12 managed
-by uv. The exact pins are in `versions.env` and `lock/`.
+by uv. The app: PySide6 6.11.2 (Qt 6.11, Qt Quick) on its own Python 3.12, and the Phosphor 2.1.2
+icon font. The exact pins are in `versions.env` and `lock/`.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Control script: start/stop/toggle/status/rollback against stubbed systemctl, nvidia-smi, curl.
+# Control script: start/stop/status/rollback against stubbed systemctl, nvidia-smi, curl.
 
 load helper
 
@@ -125,24 +125,28 @@ setup() {
   ! called "systemctl --user stop"
 }
 
-@test "toggle: off → on → off" {
-  echo 1 > "$STUB_DIR/up_after"
+@test "there is no toggle any more: the app is the interface" {
   run "$LIG" toggle
-  [ "$status" -eq 0 ]; is_on
-  run "$LIG" toggle
-  [ "$status" -eq 0 ]; ! is_on
+  [ "$status" -eq 64 ]
+  ! is_on
+}
+
+@test "app: refuses clearly when the app isn't installed" {
+  run "$LIG" app
+  [ "$status" -eq 1 ]
+  [[ $output == *"the Local IG app isn't installed"* ]]
 }
 
 @test "a second command while one is running reports busy" {
   exec 8>"$XDG_RUNTIME_DIR/local-ig.lock"
   flock 8
-  run "$LIG" toggle
+  run "$LIG" start
   exec 8>&-
   [ "$status" -eq 1 ]
   notified "local-ig is busy"
 }
 
-@test "status does not wait for the lock (Stream Deck polling)" {
+@test "status does not wait for the lock (the app polls it)" {
   exec 8>"$XDG_RUNTIME_DIR/local-ig.lock"
   flock 8
   run "$LIG" status

@@ -18,6 +18,12 @@ unit_on()  { touch "$STUB_DIR/active.local-ig.service" "$STUB_DIR/http_up.8188";
 is_on()    { [[ -f $STUB_DIR/active.local-ig.service ]]; }
 gpu()      { echo "$1 24564 $2" > "$STUB_DIR/vram"; }            # gpu <used MB> <util %>
 cg_pids()  { printf '%s\n' "$@" > "$LOCAL_IG_CGROUP_ROOT/fake.slice/local-ig.service/cgroup.procs"; }
+# fake_app <shown|hidden> — a process that looks like the running Local IG app, with its pid file.
+fake_app() {
+  python3 -c 'import sys, time; time.sleep(120)' -m local_ig_admin &
+  FAKE_APP_PID=$!
+  printf '%s\n%s\n' "$FAKE_APP_PID" "$1" > "$XDG_RUNTIME_DIR/local-ig-admin.pid"
+}
 notified() { grep -qE -- "$1" "$STUB_DIR/notify.log"; }
 called()   { grep -q -- "$1" "$STUB_DIR/calls.log"; }
 
@@ -56,6 +62,15 @@ make_release() {
   for f in bin lib systemd desktop config install.sh uninstall.sh README.md SETUP.md; do
     cp -r "$REPO/$f" "$rel/"
   done
+  mkdir -p "$rel/app"
+  cp -r "$REPO/app/local_ig_admin" "$REPO/app/qml" "$rel/app/"
+  cp "$REPO/lock/admin.txt" "$rel/lock/"
+  # The Phosphor icon font, as npm's tarball lays it out.
+  mkdir -p "$BATS_TEST_TMPDIR/phpkg/package/src/regular" "$BATS_TEST_TMPDIR/phpkg/package/src/fill"
+  echo ttf > "$BATS_TEST_TMPDIR/phpkg/package/src/regular/Phosphor.ttf"
+  echo ttf > "$BATS_TEST_TMPDIR/phpkg/package/src/fill/Phosphor-Fill.ttf"
+  echo MIT > "$BATS_TEST_TMPDIR/phpkg/package/LICENSE"
+  tar -czf "$STUB_DIR/downloads/web-9.9.9.tgz" -C "$BATS_TEST_TMPDIR/phpkg" package
   mkdir -p "$BATS_TEST_TMPDIR/uvpkg/uv-x86_64-unknown-linux-gnu"
   cp "$REPO/tests/fake-uv" "$BATS_TEST_TMPDIR/uvpkg/uv-x86_64-unknown-linux-gnu/uv"
   tar -czf "$STUB_DIR/downloads/uv-x86_64-unknown-linux-gnu.tar.gz" -C "$BATS_TEST_TMPDIR/uvpkg" uv-x86_64-unknown-linux-gnu
@@ -72,6 +87,10 @@ PYTHON_VERSION=3.12.14
 UV_VERSION=9.9.9
 UV_URL=https://github.com/astral-sh/uv/releases/download/9.9.9/uv-x86_64-unknown-linux-gnu.tar.gz
 UV_SHA256=$(sha256sum "$STUB_DIR/downloads/uv-x86_64-unknown-linux-gnu.tar.gz" | cut -d' ' -f1)
+ADMIN_PYTHON_VERSION=3.12.14
+PHOSPHOR_VERSION=9.9.9
+PHOSPHOR_URL=https://registry.npmjs.org/@phosphor-icons/web/-/web-9.9.9.tgz
+PHOSPHOR_SHA256=$(sha256sum "$STUB_DIR/downloads/web-9.9.9.tgz" | cut -d' ' -f1)
 EOF
 }
 

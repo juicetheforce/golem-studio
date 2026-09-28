@@ -77,6 +77,8 @@ confirm_purge() {
   "That is InvokeAI's settings and database (gallery, boards, model list), your workflows, and the old ComfyUI data. Image files in ~/Pictures/local-ig stay unless you purge those too." \
   || purge_user=0; }
 
+app_was=$(stop_app)
+[[ -n $app_was ]] && log "Closed the Local IG app"
 log "Stopping local-ig"
 if systemctl --user is-active --quiet "$LIG_UNIT" 2>/dev/null; then
   if [[ -x $LIG_HOME/bin/local-ig ]]; then

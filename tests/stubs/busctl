@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Stub: Plasma's tray host is there unless $STUB_DIR/no_tray exists.
+echo "busctl $*" >> "$STUB_DIR/calls.log"
+[[ -f $STUB_DIR/no_tray ]] && exit 1
+exit 0

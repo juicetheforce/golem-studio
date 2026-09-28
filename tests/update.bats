@@ -222,3 +222,14 @@ jget() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
   [[ $output == *"no previous release"* ]]
   is_on
 }
+
+@test "an InvokeAI update and a rollback never touch the app" {
+  local sha; sha=$(cat "$H/admin/.lock-sha")
+  run "$LIG" update --yes
+  [ "$status" -eq 0 ]
+  run "$LIG" rollback
+  [ "$status" -eq 0 ]
+  ! called "uv venv --quiet --python 3.12.14 $H/admin/.venv"
+  [ "$(cat "$H/admin/.lock-sha")" = "$sha" ]
+  [ -f "$H/admin/app/qml/Main.qml" ]
+}

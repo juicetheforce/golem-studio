@@ -1,10 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=local-ig
-GenericName=InvokeAI on/off
-Comment=Start or stop InvokeAI (opens it in the browser when starting)
-Exec=@LIG_HOME@/bin/local-ig toggle --open
+Name=Local IG
+GenericName=InvokeAI on this rig
+Comment=Start, stop, update and check InvokeAI
+Exec=@LIG_HOME@/bin/local-ig app
 Icon=@LIG_HOME@/share/local-ig.svg
 Terminal=false
+SingleMainWindow=true
+StartupNotify=true
 Categories=Graphics;
-Keywords=invokeai;invoke;stable diffusion;image;
+Keywords=invokeai;invoke;stable diffusion;image;local-ig;

@@ -55,6 +55,7 @@ class Controller(QObject):
         super().__init__()
         self.app, self.state, self.tray, self.settings = app, state, tray, settings
         self.window = None
+        self.instance = None
         self.quitting = False
         self._quit_after_choice = False
         self._geometry_timer = QTimer(self)
@@ -81,7 +82,13 @@ class Controller(QObject):
         window.widthChanged.connect(lambda *_: self._geometry_timer.start())
         window.heightChanged.connect(lambda *_: self._geometry_timer.start())
         window.visibilityChanged.connect(lambda *_: self._geometry_timer.start())
-        window.visibleChanged.connect(lambda *_: self.state.setWindowVisible(window.isVisible()))
+        window.visibleChanged.connect(self._visible_changed)
+
+    def _visible_changed(self, *_):
+        visible = self.window.isVisible()
+        self.state.setWindowVisible(visible)
+        if self.instance:
+            self.instance.set_visible(visible)
 
     def _save_geometry(self):
         """Size and maximised, never position: Wayland places windows. Written once it settles."""
@@ -222,8 +229,40 @@ class Controller(QObject):
             self.tray.notify("Invoke stopped unexpectedly", f"{why} It stays off until you start it.")
 
 
+def use_own_cache():
+    """Before Qt starts: its caches go to ~/local-ig/cache/app (paths.CACHE)."""
+    os.environ["XDG_CACHE_HOME"] = str(paths.CACHE)
+
+
+def self_check():
+    """--self-check (for `local-ig verify`): load the QML components offscreen and report the fonts
+    and plugins as one JSON line. Starts no window, no tray and no second instance."""
+    import json
+    use_own_cache()
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    QQuickStyle.setStyle("Basic")
+    app = QGuiApplication(["local-ig-admin"])
+    load_icon_fonts()
+    fams = set(QFontDatabase.families())
+    engine = QQmlApplicationEngine()
+    engine.addImportPath(str(paths.APP_DIR / "qml"))
+    errors = []
+    engine.warnings.connect(lambda ws: errors.extend(w.toString() for w in ws))
+    engine.load(QUrl.fromLocalFile(str(paths.APP_DIR / "qml" / "SelfCheck.qml")))
+    out = {"qml": bool(engine.rootObjects()) and not errors, "errors": errors[:3],
+           "ui_font": pick_font(UI_FONTS), "mono_font": pick_font(MONO_FONTS),
+           "preferred_fonts": UI_FONTS[0] in fams and MONO_FONTS[0] in fams,
+           "phosphor": "Phosphor" in fams and "Phosphor-Fill" in fams}
+    print(json.dumps(out))
+    del engine, app
+    return 0 if out["qml"] and out["phosphor"] else 1
+
+
 def main(argv=None):
     argv = list(sys.argv if argv is None else argv)
+    if "--self-check" in argv:
+        return self_check()
+    use_own_cache()
     QQuickStyle.setStyle("Basic")
     app = QApplication(argv)
     app.setApplicationName("Local IG")
@@ -236,8 +275,10 @@ def main(argv=None):
     inst = instance.Instance()
 
     # SIGTERM (install.sh / uninstall.sh) and Ctrl+C: quit quietly; the service is left alone.
-    signal.signal(signal.SIGTERM, lambda *_: app.quit())
-    signal.signal(signal.SIGINT, lambda *_: app.quit())
+    # Queued, not called: a quit() before app.exec() has started is ignored, and the installer can
+    # send SIGTERM while the app is still loading.
+    signal.signal(signal.SIGTERM, lambda *_: QTimer.singleShot(0, app.quit))
+    signal.signal(signal.SIGINT, lambda *_: QTimer.singleShot(0, app.quit))
     tick = QTimer()
     tick.start(250)          # lets Python run its signal handlers while Qt's loop is busy
     tick.timeout.connect(lambda: None)
@@ -260,6 +301,7 @@ def main(argv=None):
     tray.quit.connect(ctl.requestQuit)
     tray.icon.messageClicked.connect(ctl.show)
     inst.show_requested.connect(ctl.show)
+    ctl.instance = inst
 
     engine = QQmlApplicationEngine()
     engine.addImportPath(str(paths.APP_DIR / "qml"))

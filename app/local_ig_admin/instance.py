@@ -39,7 +39,12 @@ class Instance(QObject):
         if not self.server.listen(str(paths.SOCKET)):
             raise RuntimeError(f"can't listen on {paths.SOCKET}: {self.server.errorString()}")
         self.server.newConnection.connect(self._accept)
-        paths.PID_FILE.write_text(f"{os.getpid()}\n")
+        self.set_visible(False)
+
+    def set_visible(self, visible):
+        """The pid file: pid, then whether the window is showing, so an upgrade that restarts the
+        app can bring it back the way it was (install.sh)."""
+        paths.PID_FILE.write_text(f"{os.getpid()}\n{'shown' if visible else 'hidden'}\n")
 
     def _accept(self):
         conn = self.server.nextPendingConnection()
@@ -59,7 +64,7 @@ class Instance(QObject):
     def close(self):
         self.server.close()
         try:
-            if paths.PID_FILE.read_text().strip() == str(os.getpid()):
+            if paths.PID_FILE.read_text().split()[0] == str(os.getpid()):
                 paths.PID_FILE.unlink()
         except OSError:
             pass

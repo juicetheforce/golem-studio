@@ -73,8 +73,10 @@ Single source of truth: `versions.env`. Don't pick versions from memory. Check u
   desktop app; nothing local-ig-specific goes into Deckhand. There is no toggle command or toggle
   launcher.
 - Plain `local-ig status` still prints exactly `on`/`off` and exits 0/1.
-- Test with bats plus stubs (`tests/stubs/`) for nvidia-smi, systemctl, notify-send and curl,
-  plus `tests/fake-invoke-api.py` for Invoke's model API, against a temporary `$HOME`.
+- Test with bats plus stubs (`tests/stubs/`) for nvidia-smi, systemctl, systemd-run, journalctl,
+  busctl, notify-send and curl, plus `tests/fake-invoke-api.py` for Invoke's model and queue API,
+  against a temporary `$HOME`. The app has its own tests (`scripts/test-app.sh`: stdlib unittest,
+  Qt offscreen, `app/tests/fake_local_ig.py` in place of the CLI).
 - The admin app (docs/ADMIN-PLAN.md) must only call `local-ig` commands; any logic it needs goes
   into the CLI first. It never stops the service as a side effect of quitting or crashing, and
   every stop it causes is graceful (`local-ig stop`, queue-aware). It's single-instance, and the

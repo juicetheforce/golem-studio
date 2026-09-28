@@ -5,7 +5,9 @@
 #   2. run this working copy's installer, pinned to the second-newest InvokeAI: migration;
 #   3. start, LAN access, `models sync` with a real SDXL LoRA (in place), stop leaves no processes;
 #   4. `local-ig update` to the newest InvokeAI, re-run the older installer (no downgrade), rollback;
-#   5. `--uninstall` keeps models, images and user data, and leaves nothing else behind.
+#   5. the Local IG app: it loads (verify), a kill -9 of the app leaves InvokeAI and a running job
+#      alone, an upgrade reopens it;
+#   6. `--uninstall` keeps models, images and user data, and leaves nothing else behind.
 # Installs into a throwaway $HOME under <work dir> (use a real disk: ~8 GB); the unit goes into
 # $XDG_RUNTIME_DIR (cleared at logout). nvidia-smi and notify-send are stubbed. Needs network.
 # Cleans up after itself, including on failure.
@@ -18,6 +20,9 @@ mkdir -p "$work"; work=$(cd "$work" && pwd)
 run_dir=${XDG_RUNTIME_DIR:?}/systemd/user
 
 cleanup() {
+  pkill -f "$work/home/local-ig/admin/.venv/bin/python" 2>/dev/null || true
+  rm -rf "${XDG_RUNTIME_DIR:?}/local-ig-admin.pid" "$XDG_RUNTIME_DIR/local-ig-admin.sock" "$XDG_RUNTIME_DIR/local-ig" \
+    "$XDG_RUNTIME_DIR"/local-ig.{op,stop-wait,stop-request,lock}
   systemctl --user stop local-ig.service local-ig-smoke.service >/dev/null 2>&1 || true
   rm -f "$run_dir/local-ig.service"
   systemctl --user daemon-reload || true
@@ -39,8 +44,10 @@ sed -i 's/^TORCH_BACKEND=.*/TORCH_BACKEND=cpu/' "$work/old/versions.env"
 "$work/old/scripts/build-installer.sh" "$work/old" "$work/local-ig-install-0.1.2.sh" >/dev/null
 
 cp -r "$repo"/{install.sh,uninstall.sh,bin,lib,systemd,desktop,config,scripts,versions.env,README.md,SETUP.md,PLAN.md} "$work/new/"
-rm -rf "$work/new/lib/__pycache__"
-mkdir -p "$work/new/lock"
+mkdir -p "$work/new/app" "$work/new/lock"
+cp -r "$repo/app/local_ig_admin" "$repo/app/qml" "$work/new/app/"
+cp "$repo/lock/admin.txt" "$work/new/lock/"
+find "$work/new" -name __pycache__ -prune -exec rm -rf {} +
 sed -i -e "s/^INVOKE_VERSION=.*/INVOKE_VERSION=$older/" -e 's/^TORCH_EXTRA=.*/TORCH_EXTRA=cpu/' \
   -e 's/^TORCH_BACKEND=.*/TORCH_BACKEND=cpu/' "$work/new/versions.env"
 "$work/new/scripts/lock.sh" >/dev/null
@@ -58,6 +65,7 @@ printf 'PORT=%s\nEXTRA_ARGS="--cpu"\n' "$port" > "$work/home/local-ig/config/loc
 export HOME=$work/home STUB_DIR=$work/stub PATH=$work/stubbin:$PATH TMPDIR=$work/tmp
 export LOCAL_IG_UNIT_DIR=$run_dir LOCAL_IG_APPS_DIR=$work/apps LOCAL_IG_BIN_LINK=$work/bin/local-ig
 export LOCAL_IG_MIN_FREE_GB=4
+export LOCAL_IG_JOB_ENV=STUB_DIR QT_QPA_PLATFORM=offscreen
 unset XDG_CONFIG_HOME XDG_DATA_HOME
 L=$HOME/local-ig/bin/local-ig
 
@@ -144,8 +152,53 @@ api /api/v2/models/ | grep -q anime-slider || fail "model registration lost in t
 "$L" stop >/dev/null
 pass "rollback returns to $older with its database; it starts and still knows the LoRA"
 
-# --- 5. uninstall --------------------------------------------------------------------------------
+# --- 5. the Local IG app -------------------------------------------------------------------------
+app_pid() { head -1 "$XDG_RUNTIME_DIR/local-ig-admin.pid" 2>/dev/null; }
+wait_app() {  # until an app other than $1 has written its pid file
+  local _; for _ in $(seq 60); do [[ -n $(app_pid) && $(app_pid) != "${1:-}" ]] && kill -0 "$(app_pid)" 2>/dev/null && return 0; sleep 0.5; done
+  fail "the app didn't start"
+}
+"$L" verify --json > "$work/verify.json" || fail "verify --json"
+python3 -c 'import json,sys; c={x["id"]: x for x in json.load(open(sys.argv[1]))["checks"]}; sys.exit(c["app"]["status"] == "fail")' "$work/verify.json" \
+  || { cat "$work/verify.json"; fail "the app's self-check (real PySide6, offscreen)"; }
+pass "the app is installed with its own Qt and loads its screens (verify)"
+
+"$L" start >/dev/null || fail "start before the app tests"
+setsid -f "$L" app --hidden </dev/null >"$work/app1.log" 2>&1
+wait_app
+kill -9 "$(app_pid)"; sleep 2
+[[ $("$L" status) == on ]] || fail "killing the app stopped InvokeAI"
+pass "kill -9 on the app leaves InvokeAI running"
+
+# The app starts a stop as a job; killed while it runs, the job still finishes.
+old=$(app_pid)
+LOCAL_IG_ADMIN_SHOT=/dev/null,overview,call:requestStop LOCAL_IG_ADMIN_SHOT_MS=600000 \
+  setsid -f "$L" app --hidden </dev/null >"$work/app2.log" 2>&1
+wait_app "$old"
+for _ in $(seq 40); do compgen -G "$XDG_RUNTIME_DIR/local-ig/jobs/*-stop-*.cmd" >/dev/null && break; sleep 0.5; done
+compgen -G "$XDG_RUNTIME_DIR/local-ig/jobs/*-stop-*.cmd" >/dev/null || { cat "$work/app2.log"; fail "the app didn't start a stop job"; }
+kill -9 "$(app_pid)"
+# "off" comes as soon as systemd has stopped the unit; the job then checks the VRAM was freed.
+for _ in $(seq 60); do compgen -G "$XDG_RUNTIME_DIR/local-ig/jobs/*-stop-*.exit" >/dev/null && break; sleep 1; done
+[[ $("$L" status) == off ]] || fail "the stop job didn't stop InvokeAI after the app was killed"
+[[ $("$L" job list --json) == *'"state":"done","exit":0'* ]] || fail "job list: $("$L" job list --json)"
+pass "a stop started by the app finishes after the app is killed"
+
+old=$(app_pid)
+setsid -f "$L" app --hidden </dev/null >"$work/app3.log" 2>&1
+wait_app "$old"
+running=$(app_pid)
+
+# --- 6. uninstall --------------------------------------------------------------------------------
+bash "$work/local-ig-install-new.sh" > "$work/install4.log" 2>&1 || fail "installer with the app running"
+grep -q "closed the Local IG app for the upgrade" "$work/install4.log" || fail "the upgrade didn't close the app"
+! kill -0 "$running" 2>/dev/null || fail "the old app is still running after the upgrade"
+wait_app "$running"
+pass "an upgrade closes the app and opens it again (hidden, as it was)"
+
+running=$(app_pid)
 bash "$work/local-ig-install-new.sh" --uninstall > "$work/uninstall.log" 2>&1 || fail "installer --uninstall"
+! kill -0 "$running" 2>/dev/null || fail "uninstall left the app running"
 [[ ! -e $HOME/local-ig && ! -e $run_dir/local-ig.service ]] || fail "uninstall left files"
 [[ -f $lora && -f $HOME/Pictures/local-ig/ComfyUI_00001_.png \
    && -f $HOME/local-ig-user/invokeai/databases/invokeai.db && -d $HOME/local-ig-user/comfyui-legacy ]] \

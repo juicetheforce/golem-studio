@@ -34,23 +34,27 @@ Last updated 2026-09-28. The full design is in [PLAN.md](../PLAN.md); how to use
   - The Negative Prompt box is hidden behind a button, and a Prompt Template can hold a standard
     negative.
 
-## Next: the admin app (PLAN.md §16)
+## The admin app: Local IG (0.3.0, built on the laptop 2026-09-28)
 
-A PySide6 desktop app with a tray icon, for managing local-ig without a terminal. It runs the
-`local-ig` commands and never duplicates their logic.
+Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../design/admin/MOCKUPS.md)
+(the export's artboards 1a–1l and the derived states s1–s19).
+- **Engine:** `status --json`, the queue and graceful stops (`--when-idle`, `--cancel-queue`),
+  `--events`, detached jobs (`job run`), the update preview as JSON with Invoke's release notes,
+  `releases`, `verify --json`, `logs --json`, `open`, `app`, and uninstall plans and confirmations.
+  `toggle` is gone.
+- **App:** PySide6 + QML in `~/local-ig/admin`, every screen of the design, the tray, single
+  instance, the close and quit rules. It only runs `local-ig` commands.
+- **Installer:** installs, upgrades (closing and reopening a running app) and removes it.
+- **Tests:** 134 bats tests, 15 app tests offscreen, the end-to-end test with the app.
 
-- **Plan approved 2026-09-28: [ADMIN-PLAN.md](ADMIN-PLAN.md)** (decisions in its §11), with the
-  design in [design/admin/](../design/admin/MOCKUPS.md) (artboards 1a–1l, derived states s1–s19).
-  Building in the order of its §10. The title bar (§3) waits for the owner's OK on what carries over
-  from Deckhand and Fleuron (Electron).
-- It needs `--json` and non-interactive modes added to the CLI first, with tests. That includes
-  the update preview with its driver check, `uninstall --plan`, and typed purge confirmations
-  passed from the app's dialog.
-- Open questions are listed in §16:
-  - tray at login vs the "nothing starts at login" rule;
-  - uninstalling from inside the app;
-  - notifications;
-  - UI testing.
+## Next
+
+1. **The owner's OK on the title bar** (ADMIN-PLAN.md §3): Deckhand and Fleuron are Electron, and
+   §3 says what carries over to Qt Quick. Until then the window has KWin's frame.
+2. **Pre-release 0.3.0** (`scripts/release.sh --prerelease`) and the rig checklist
+   (ADMIN-PLAN.md §9): the tray, notifications, the Stream Deck launching the app, stopping during
+   a real queue, "Start anyway" with a game.
+3. **Turn 2 of the design** (adding models from Downloads) is new and not planned yet.
 
 ## Later
 

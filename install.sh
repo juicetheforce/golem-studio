@@ -104,6 +104,43 @@ migrate_from_comfyui() {
   return 0
 }
 
+# The Local IG app: its own venv (PySide6 from lock/admin.txt, hashes checked), rebuilt only when
+# that lock changes; its code; and the Phosphor icon font. Engine updates and rollbacks never
+# touch it.
+install_app() {
+  local admin=$LIG_HOME/admin lock=$src/lock/admin.txt sha
+  uv_env
+  "$LIG_HOME/bin/uv" python install --no-bin "$ADMIN_PYTHON_VERSION"
+  sha=$(sha256sum "$lock" | cut -c1-64)
+  if [[ -x $admin/.venv/bin/python && $(cat "$admin/.lock-sha" 2>/dev/null) == "$sha" ]]; then
+    log "the app's packages are up to date"
+  else
+    rm -rf "$admin/.venv"
+    mkdir -p "$admin"
+    "$LIG_HOME/bin/uv" venv --quiet --python "$ADMIN_PYTHON_VERSION" "$admin/.venv"
+    "$LIG_HOME/bin/uv" pip sync --require-hashes --python "$admin/.venv/bin/python" "$lock"
+    echo "$sha" > "$admin/.lock-sha"
+    log "installed the app's packages (PySide6, with its own Qt)"
+  fi
+  rm -rf "$admin/app"
+  mkdir -p "$admin/app"
+  cp -r "$src/app/local_ig_admin" "$src/app/qml" "$admin/app/"
+  find "$admin/app" -name __pycache__ -prune -exec rm -rf {} +
+
+  if [[ ! -f $admin/fonts/.phosphor-$PHOSPHOR_VERSION ]]; then
+    local tgz=$LIG_HOME/cache/downloads/phosphor-$PHOSPHOR_VERSION.tgz tmp
+    download "$PHOSPHOR_URL" "$PHOSPHOR_SHA256" "$tgz"
+    tmp=$(mktemp -d)
+    tar -xzf "$tgz" -C "$tmp" package/src/regular/Phosphor.ttf package/src/fill/Phosphor-Fill.ttf package/LICENSE
+    mkdir -p "$admin/fonts"
+    install -m 644 "$tmp/package/src/regular/Phosphor.ttf" "$tmp/package/src/fill/Phosphor-Fill.ttf" "$admin/fonts/"
+    install -m 644 "$tmp/package/LICENSE" "$admin/fonts/Phosphor-LICENSE"
+    rm -rf "$tmp"
+    rm -f "$admin"/fonts/.phosphor-*; touch "$admin/fonts/.phosphor-$PHOSPHOR_VERSION"
+    log "installed the Phosphor icon font $PHOSPHOR_VERSION"
+  fi
+}
+
 fill() {  # <template> — replace @LIG_*@ placeholders with this install's paths
   sed -e "s|@LIG_HOME@|$LIG_HOME|g" -e "s|@LIG_USER@|$LIG_USER|g" -e "s|@LIG_OUTPUT@|$LIG_OUTPUT|g" \
       -e "s|@LIG_MODELS@|$LIG_MODELS|g" "$1"
@@ -128,9 +165,12 @@ main() {
   step "Checking the system"
   preflight
 
-  local was_on=0 upgrading=0
+  local was_on=0 upgrading=0 app_was=""
   if [[ -f $LIG_HOME/$LIG_MARKER ]]; then
     upgrading=1
+    # The app quits on SIGTERM without touching the service; it's started again at the end.
+    app_was=$(stop_app)
+    [[ -n $app_was ]] && log "closed the Local IG app for the upgrade"
     if unit_active; then
       was_on=1
       step "Stopping the running service for the upgrade"
@@ -168,6 +208,9 @@ main() {
     migrate_from_comfyui
   fi
 
+  step "Installing the Local IG app"
+  install_app
+
   step "Installing the service, launcher and command"
   install_integration
 
@@ -175,18 +218,21 @@ main() {
     step "Starting InvokeAI again"
     "$LIG_HOME/bin/local-ig" start --force || true
   fi
+  if [[ -n $app_was ]]; then
+    local hidden=(); [[ $app_was == hidden ]] && hidden=(--hidden)
+    setsid -f "$LIG_HOME/bin/local-ig" app "${hidden[@]}" </dev/null >/dev/null 2>&1 || true
+    log "opened the Local IG app again"
+  fi
 
   cat <<EOF
 
 Done. local-ig $LOCAL_IG_VERSION$( (( upgrading )) && echo " (upgraded)"), InvokeAI $(release_version "$(release_target current)").
 
-  Turn on/off:  the "local-ig" app launcher, or: local-ig toggle
-  Status:       local-ig status
+  Everything:   the "Local IG" app (app launcher, or the Stream Deck): start, stop, updates,
+                verify, models, rollback, uninstall
   Laptop:       http://10.10.51.45:$PORT
   Your models:  $LIG_MODELS (registered with InvokeAI in place at each start)
   Images:       $LIG_OUTPUT/images
-  New InvokeAI: local-ig update
-  Uninstall:    local-ig uninstall
 EOF
 }
 

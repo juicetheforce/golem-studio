@@ -110,6 +110,23 @@ http_ok() { curl -fsS -o /dev/null -m 2 "http://127.0.0.1:$1/api/v1/app/version"
 
 unit_active() { systemctl --user is-active --quiet "$LIG_UNIT"; }
 
+# --- the Local IG app -----------------------------------------------------------
+
+LIG_APP_PID=$LIG_RUN/local-ig-admin.pid   # "<pid>\n<shown|hidden>", written by the running app
+
+# stop_app — ask a running Local IG app to quit (SIGTERM; it never stops the service when it
+# quits) and wait for it. Prints "shown" or "hidden" if it was running, so it can be restarted
+# the same way. The pid must really be the app's (its command line names local_ig_admin).
+stop_app() {
+  local pid vis i
+  [[ -r $LIG_APP_PID ]] || return 0
+  pid=$(sed -n 1p "$LIG_APP_PID"); vis=$(sed -n 2p "$LIG_APP_PID")
+  [[ $pid =~ ^[0-9]+$ ]] && grep -qa local_ig_admin "/proc/$pid/cmdline" 2>/dev/null || return 0
+  kill -TERM "$pid" 2>/dev/null || return 0
+  for i in $(seq 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+  echo "${vis:-hidden}"
+}
+
 # --- GPU -------------------------------------------------------------------
 
 # Prints "<used_mb> <total_mb> <util_pct>" for GPU 0.

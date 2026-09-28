@@ -14,3 +14,5 @@ PID_FILE = RUN / "local-ig-admin.pid"     # install.sh / uninstall.sh send SIGTE
 SETTINGS = Path(os.environ.get("LOCAL_IG_ADMIN_SETTINGS", LIG_HOME / "config" / "admin.ini"))
 APP_DIR = Path(__file__).resolve().parent.parent           # app/ (qml/, icons/)
 FONTS = Path(os.environ.get("LOCAL_IG_ADMIN_FONTS", LIG_HOME / "admin" / "fonts"))
+# Qt's caches (compiled QML, GPU pipelines) go inside the install, not ~/.cache (CLAUDE.md).
+CACHE = Path(os.environ.get("LOCAL_IG_ADMIN_CACHE", LIG_HOME / "cache" / "app"))

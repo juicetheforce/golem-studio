@@ -32,7 +32,62 @@ setup() {
   [ -d "$HOME/local-ig-models/invoke" ]
   [ -d "$HOME/Pictures/local-ig" ]
   [ "$(readlink "$HOME/.local/bin/local-ig")" = "$H/bin/local-ig" ]
-  grep -q "^Exec=$H/bin/local-ig toggle --open$" "$HOME/.local/share/applications/local-ig.desktop"
+  grep -q "^Exec=$H/bin/local-ig app$" "$HOME/.local/share/applications/local-ig.desktop"
+  grep -q "^Name=Local IG$" "$HOME/.local/share/applications/local-ig.desktop"
+}
+
+@test "installs the Local IG app: its own venv from the hashed lock, its code, the icon font" {
+  run "$REL1/install.sh"
+  [ "$status" -eq 0 ]
+  called "uv python install --no-bin 3.12.14"
+  called "uv venv --quiet --python 3.12.14 $H/admin/.venv"
+  called "uv pip sync --require-hashes --python $H/admin/.venv/bin/python .*/lock/admin.txt"
+  [ -f "$H/admin/app/local_ig_admin/main.py" ]
+  [ -f "$H/admin/app/qml/Main.qml" ]
+  [ -f "$H/admin/fonts/Phosphor.ttf" ] && [ -f "$H/admin/fonts/Phosphor-Fill.ttf" ] && [ -f "$H/admin/fonts/Phosphor-LICENSE" ]
+  called "curl .*registry.npmjs.org/@phosphor-icons/web/-/web-9.9.9.tgz"
+}
+
+@test "an upgrade keeps the app's venv when its lock is unchanged, and replaces its code" {
+  "$REL1/install.sh"
+  echo stale > "$H/admin/app/local_ig_admin/stale.py"
+  : > "$STUB_DIR/calls.log"
+  run "$REL1/install.sh"
+  [ "$status" -eq 0 ]
+  ! called "uv venv --quiet --python 3.12.14 $H/admin/.venv"
+  [ ! -e "$H/admin/app/local_ig_admin/stale.py" ]
+  ! called "curl .*web-9.9.9.tgz"
+}
+
+@test "an upgrade closes a running app (SIGTERM) and opens it again the way it was" {
+  "$REL1/install.sh"
+  fake_app hidden
+  unit_on
+  run "$REL1/install.sh"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  ! kill -0 "$FAKE_APP_PID" 2>/dev/null
+  [[ $output == *"closed the Local IG app for the upgrade"* ]]
+  sleep 0.5
+  called "python -m local_ig_admin --hidden"
+}
+
+@test "a pid file that isn't the app's is never signalled" {
+  "$REL1/install.sh"
+  sleep 60 & local other=$!
+  printf '%s\nshown\n' "$other" > "$XDG_RUNTIME_DIR/local-ig-admin.pid"
+  run "$REL1/install.sh"
+  [ "$status" -eq 0 ]
+  kill -0 "$other"
+  kill "$other"
+}
+
+@test "upgrading from 0.2 replaces the toggle launcher with the app's" {
+  mkdir -p "$HOME/.local/share/applications"
+  printf '[Desktop Entry]\nName=local-ig\nExec=%s/bin/local-ig toggle --open\n' "$H" > "$HOME/.local/share/applications/local-ig.desktop"
+  "$REL1/install.sh"
+  ! grep -q toggle "$HOME/.local/share/applications/local-ig.desktop"
+  grep -q "^Exec=$H/bin/local-ig app$" "$HOME/.local/share/applications/local-ig.desktop"
 }
 
 @test "downloads uv (checksum) and installs InvokeAI from the lock with the cu128 backend" {
@@ -270,6 +325,16 @@ setup() {
   [ -f "$HOME/local-ig-user/invokeai/invokeai.yaml" ]
 }
 
+@test "uninstall closes a running app, and removes it with ~/local-ig" {
+  "$REL1/install.sh"
+  fake_app shown
+  run "$H/uninstall.sh"
+  [ "$status" -eq 0 ]
+  ! kill -0 "$FAKE_APP_PID" 2>/dev/null
+  [ ! -e "$H/admin" ]
+  [ ! -e "$HOME/.local/share/applications/local-ig.desktop" ]
+}
+
 @test "uninstall stops a running service first" {
   "$REL1/install.sh"
   unit_on
@@ -364,4 +429,12 @@ setup() {
   [ ! -e "$H" ]
   python3 -c 'import json,sys; [json.loads(l) for l in sys.stdin if l.strip()]' <<<"$output"
   [[ $(tail -1 <<<"$output") == '{"event":"done","exit":0,"message":""}' ]]
+}
+
+@test "verify --json on an install: the app loads (its self-check), and the tray host is found" {
+  "$REL1/install.sh"
+  run "$H/bin/local-ig" verify --json
+  [ "$status" -eq 0 ]
+  [ "$(python3 -c 'import json,sys; d=json.load(sys.stdin); print([(c["status"], c["label"]) for c in d["checks"] if c["id"] in ("app", "tray")])' <<<"$output")" \
+    = "[('ok', 'The Local IG app loads'), ('ok', \"Plasma's tray is available\")]" ]
 }

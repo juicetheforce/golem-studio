@@ -15,12 +15,13 @@ source versions.env
 [[ -z $(git status --porcelain) ]] || { echo "working tree not clean" >&2; exit 1; }
 [[ -f lock/invokeai-$INVOKE_VERSION.txt ]] || { echo "missing lock for InvokeAI $INVOKE_VERSION; run scripts/lock.sh" >&2; exit 1; }
 
-shellcheck -x bin/local-ig lib/*.sh install.sh uninstall.sh installer/stub.sh scripts/*.sh
+shellcheck -x bin/local-ig lib/*.sh install.sh uninstall.sh installer/stub.sh scripts/*.sh tests/stubs/*
 tests/bats/bin/bats tests/
+scripts/test-app.sh
 
 tree=$(mktemp -d); trap 'rm -rf "$tree"' EXIT
 git archive HEAD install.sh uninstall.sh bin lib systemd desktop config lock versions.env \
-  README.md SETUP.md PLAN.md | tar -x -C "$tree"
+  app/local_ig_admin app/qml README.md SETUP.md PLAN.md | tar -x -C "$tree"
 file=local-ig-install-$LOCAL_IG_VERSION.sh
 scripts/build-installer.sh "$tree" "dist/$file"
 bash "dist/$file" --check

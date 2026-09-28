@@ -23,6 +23,7 @@ os.environ.update({
     "LOCAL_IG_ADMIN_SETTINGS": str(TMP / "admin.ini"),
     "LOCAL_IG_ADMIN_FONTS": str(HERE.parent.parent / ".venv-admin" / "fonts"),
     "XDG_RUNTIME_DIR": str(TMP),
+    "LOCAL_IG_ADMIN_CACHE": str(TMP / "cache"),
 })
 sys.path[:0] = [str(HERE.parent), str(HERE)]
 SCEN = TMP / "scenarios"
@@ -277,7 +278,7 @@ class SingleInstance(unittest.TestCase):
         self.assertTrue(instance.hand_over(["local-ig-admin"]))
         spin(until=lambda: got)
         self.assertEqual(got, ["tok-123"])
-        self.assertEqual(paths.PID_FILE.read_text().strip(), str(os.getpid()))
+        self.assertEqual(paths.PID_FILE.read_text().split(), [str(os.getpid()), "hidden"])
         self.assertTrue(instance.hand_over(["local-ig-admin", "--hidden"]))   # the installer's relaunch
         spin(300)
         self.assertEqual(got, ["tok-123"])

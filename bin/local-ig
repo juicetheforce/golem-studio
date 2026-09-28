@@ -29,8 +29,8 @@ usage: local-ig <command>     (the Local IG app runs these; add --events for JSO
                              --when-idle     wait until Invoke's queue is empty first
                              --cancel-queue  cancel the image in progress and everything queued
                              --abort-wait    withdraw a stop that is waiting for the queue
-  toggle [--open] [--force]  start if off, stop if on
   status [--json]            print "on" or "off"; exit 0 if on, 1 if off
+  app [--hidden]             open the Local IG app (the launcher and the Stream Deck run this)
   queue [--json]             Invoke's queue: images in progress and waiting
   models sync [--json]       register model files in ~/local-ig-models with InvokeAI, in place
                              (needs InvokeAI running; never copies, moves or deletes files)
@@ -415,10 +415,6 @@ cmd_status() {
   if unit_active; then echo on; return 0; else echo off; return 1; fi
 }
 
-cmd_toggle() {
-  if unit_active; then cmd_stop; else cmd_start "$@"; fi
-}
-
 cmd_rollback() {
   local stop_opts=() arg was_on=0
   for arg in "$@"; do
@@ -750,6 +746,9 @@ cmd_verify() {
   else
     echo "python:    MISSING ($py)"
   fi
+  echo "app:       $(app_self_check || true)"
+  echo "app pid:   $(app_pid)$( [[ -z $(app_pid) ]] && echo 'not running')"
+  echo "tray host: $(tray_host && echo present || echo 'not found (not a Plasma session?)')"
   if unit_active; then
     local ip
     ip=$(lan_ip)
@@ -812,6 +811,16 @@ verify_json() {
   if (( free_gb >= MIN_FREE_GB )); then check disk ok "Disk space" "$free_gb GB free in ${LIG_HOME/#$HOME/\~}"
   else check disk warn "Disk space: $free_gb GB free in ${LIG_HOME/#$HOME/\~}" "updates need $MIN_FREE_GB GB"; fi
 
+  local sc
+  sc=$(app_self_check)
+  if [[ -z $sc ]]; then check app fail "The Local IG app isn't installed" "$LIG_HOME/admin"
+  elif [[ $sc != *'"qml": true'* ]]; then check app fail "The Local IG app can't load its screens" "$(grep -oE '"errors": \[[^]]*' <<<"$sc" | cut -c12- | cut -c1-120)"
+  elif [[ $sc != *'"phosphor": true'* ]]; then check app warn "The app's icon font is missing" "$LIG_HOME/admin/fonts"
+  elif [[ $sc != *'"preferred_fonts": true'* ]]; then check app warn "Google Sans Flex or Code not found; using Noto" "$(grep -oE '"ui_font": "[^"]*"' <<<"$sc" | cut -d'"' -f4)"
+  else check app ok "The Local IG app loads" "Google Sans Flex · Google Sans Code · Phosphor"; fi
+  if tray_host; then check tray ok "Plasma's tray is available" "StatusNotifierWatcher"
+  else check tray warn "No tray found" "closing the window minimises it instead"; fi
+
   local prev; prev=$(release_target previous)
   if [[ -n $prev && -d $LIG_HOME/$prev ]]; then check rollback ok "Previous version kept for rollback" "$(release_version "$prev")"
   else check rollback info "No earlier version kept yet" "one is kept after the first update"; fi
@@ -836,8 +845,10 @@ job_run() {
   local id env=() v
   id=$(date +%Y%m%d-%H%M%S)-$1-$$
   printf '%s\n' "$*" > "$LIG_JOBS/$id.cmd"
-  for v in $(compgen -e); do
-    [[ $v == LOCAL_IG_* ]] && env+=("--setenv=$v=${!v}")
+  # The user manager's environment isn't the caller's: pass on where things are, local-ig's own
+  # overrides, and anything named in LOCAL_IG_JOB_ENV (the end-to-end test's stubs).
+  for v in HOME PATH XDG_CONFIG_HOME XDG_DATA_HOME TMPDIR $(compgen -e | grep '^LOCAL_IG_' || true) ${LOCAL_IG_JOB_ENV:-}; do
+    [[ -n ${!v+x} ]] && env+=("--setenv=$v=${!v}")
   done
   systemd-run --user --quiet --collect --unit="local-ig-job-$id" -p KillMode=process \
     -p "StandardOutput=file:$LIG_JOBS/$id.jsonl" -p StandardError=inherit \
@@ -869,6 +880,33 @@ cmd_job() {
     list) [[ ${1:-} == --json && $# -eq 1 ]] || { usage >&2; exit 64; }; job_list ;;
     *) usage >&2; exit 64 ;;
   esac
+}
+
+# The Local IG app: its own venv and Qt in ~/local-ig/admin (docs/ADMIN-PLAN.md). Single-instance:
+# a second launch brings the running window forward.
+ADMIN_PY=$LIG_HOME/admin/.venv/bin/python
+cmd_app() {
+  local arg
+  for arg in "$@"; do [[ $arg == --hidden ]] || { usage >&2; exit 64; }; done
+  [[ -x $ADMIN_PY ]] || die "the Local IG app isn't installed; run the installer again"
+  PYTHONPATH=$LIG_HOME/admin/app exec "$ADMIN_PY" -m local_ig_admin "$@"
+}
+
+# One JSON line from the app's --self-check: QML loads offscreen, fonts, Phosphor. Empty if it can't run.
+app_self_check() {
+  [[ -x $ADMIN_PY ]] || return 0
+  PYTHONPATH=$LIG_HOME/admin/app timeout 60 "$ADMIN_PY" -m local_ig_admin --self-check 2>/dev/null | tail -1 || true
+}
+
+# Plasma's tray host is on the session bus (busctl is part of systemd).
+tray_host() { busctl --user status org.kde.StatusNotifierWatcher >/dev/null 2>&1; }
+
+# The running app's pid, from its pid file, if that process really is the app.
+app_pid() {
+  local pid
+  pid=$(head -1 "$LIG_RUN/local-ig-admin.pid" 2>/dev/null) || return 0
+  [[ $pid =~ ^[0-9]+$ ]] && grep -qa local_ig_admin "/proc/$pid/cmdline" 2>/dev/null && echo "$pid"
+  return 0
 }
 
 cmd_uninstall() {
@@ -919,8 +957,8 @@ main() {
       else
         take_lock stop; cmd_stop "$@"
       fi ;;
-    toggle)   take_lock toggle; cmd_toggle "$@" ;;
     status)   cmd_status "$@" ;;
+    app)      cmd_app "$@" ;;
     queue)    cmd_queue "$@" ;;
     update)   cmd_update "$@" ;;   # takes the lock itself, only to apply
     releases) cmd_releases "$@" ;;

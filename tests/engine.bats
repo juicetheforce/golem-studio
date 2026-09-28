@@ -274,7 +274,9 @@ EOF
   run "$LIG" verify --json
   echo "$output"
   [ "$status" -eq 0 ]
-  [ "$(jget '" ".join(c["id"] for c in d["checks"])' <<<"$output")" = "service invoke torch driver folders disk rollback" ]
+  [ "$(jget '" ".join(c["id"] for c in d["checks"])' <<<"$output")" = "service invoke torch driver folders disk app tray rollback" ]
+  [ "$(jget '[c["status"] for c in d["checks"] if c["id"] == "app"][0]' <<<"$output")" = fail ]   # not installed here
+  [ "$(jget '[c["status"] for c in d["checks"] if c["id"] == "tray"][0]' <<<"$output")" = ok ]
   [ "$(jget '[c["status"] for c in d["checks"] if c["id"] == "service"][0]' <<<"$output")" = ok ]
   [ "$(jget '[c["status"] for c in d["checks"] if c["id"] == "invoke"][0]' <<<"$output")" = info ]
   [ "$(jget '[c["detail"] for c in d["checks"] if c["id"] == "driver"][0]' <<<"$output")" = 595.99 ]

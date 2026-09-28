@@ -1,7 +1,8 @@
 # local-ig — Plan
 
 Status: **v0.2.0 (InvokeAI) released and proven on the rig and from the laptop (2026-09-28).
-Now building: the admin app (§16), to the approved plan in [docs/ADMIN-PLAN.md](docs/ADMIN-PLAN.md).** Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
+Admin app (§16) built on the laptop (0.3.0, not yet released); next: the owner's OK on its title
+bar, then a pre-release for the rig.** Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; every version below was checked against upstream that day.
 
 ## 1. Goal
@@ -115,8 +116,8 @@ Restart=no                  # a crash stays stopped; no surprise VRAM use mid-ga
 |---|---|---|
 | `start [--open] [--force]` | GPU check → `systemctl --user start` → poll `/api/v1/app/version` until it answers (180 s) → notification, `xdg-open` if `--open` → background `models sync --notify` if `AUTO_SYNC_MODELS=1` | 0 / 1 failed / 2 GPU busy |
 | `stop` | Stop + verification (§5) → "InvokeAI is off. Freed X GB VRAM". | 0 / 1 leftovers |
-| `toggle [--open]` | `start` if off, `stop` if on. | as above |
-| `status` | Prints exactly `on` or `off`. | **0 = on, 1 = off** |
+| `status [--json]` | Prints exactly `on` or `off`; `--json` is everything the app's Overview shows. | **0 = on, 1 = off** |
+| `app [--hidden]` | Opens the Local IG app (§16); the launcher and the Stream Deck run this. | |
 | `models sync [--json] [--notify]` | Registers files in `~/local-ig-models` (not `invoke/`) that Invoke doesn't know, in place, via Invoke's API. Files with the `v_pred` marker get `prediction_type: v_prediction`. Reports registered, known, duplicates, failures and missing files; never removes anything. Runs `lib/models_sync.py` with the release's Python. | 0 / 1 failures / needs Invoke running |
 | `update [--check] [--yes]` | Newest InvokeAI from **its own lock** (§8): preview with a driver check, confirm, build beside, smoke test, switch. | 0 / 1 |
 | `rollback` | Stop if running, swap `current`/`previous`, restore that release's database backup. | |
@@ -124,8 +125,8 @@ Restart=no                  # a crash stays stopped; no surprise VRAM use mid-ga
 | `inspect <file>` | Reads a `.safetensors` header: type, SDXL or not, target folder, `v_pred`/`ztsnr` markers, and what Invoke will do with it. | 0 / 1 |
 | `verify` | Self-check to paste back: unit, paths, driver, torch/CUDA, InvokeAI version, LAN, models registered. | |
 
-The GPU-busy check, the lock (`flock`), the notifications, the desktop launcher (`toggle --open`)
-and the Stream Deck setup are unchanged from 0.1.x.
+The GPU-busy check, the lock (`flock`) and the notifications are unchanged from 0.1.x. `toggle`
+and its launcher are gone in 0.3: the app is the interface, and the Stream Deck launches it.
 
 **For the admin app** (docs/ADMIN-PLAN.md §5, built 2026-09-28): `status --json`, `queue`,
 `stop --when-idle | --cancel-queue | --abort-wait` (graceful stops that respect Invoke's queue),
@@ -222,8 +223,8 @@ nothing system-wide. Invoke's optional login (`multiuser`) stays off.
 ## 9. Repo layout
 
 ```
-bin/local-ig              control script (start/stop/toggle/status, models sync, update, rollback,
-                          uninstall, inspect, verify)
+bin/local-ig              the engine (start/stop/status, queue, models sync, update, rollback, jobs,
+                          logs, open, app, uninstall, inspect, verify; --json and --events)
 install.sh uninstall.sh
 installer/stub.sh         self-extracting installer header
 lib/common.sh             paths, logging, config, uv env, GPU helpers, release links, DB backup, rollback
@@ -232,14 +233,22 @@ lib/invoke-lock.sh        Invoke's uv.lock → hashed requirements + invokeai wh
 lib/models_sync.py        in-place model registration through Invoke's API (stdlib only)
 lib/update_preview.py     update --check --json: GitHub's release JSON and notes → the preview (stdlib only)
 systemd/local-ig.service
-desktop/local-ig.desktop.in  desktop/local-ig.svg
+desktop/local-ig.desktop.in  desktop/local-ig.svg   the app's launcher and icon
+app/local_ig_admin/       the Local IG app (PySide6): runs only local-ig; jobs, tray, single instance
+app/qml/                  its screens (Main.qml, pages/) and Nocturne components (LocalIg/)
+app/tests/                unittest tests offscreen + fake_local_ig.py (scenarios for every screen)
+app/requirements.in       → lock/admin.txt (scripts/lock.sh --admin)
 config/local-ig.conf.default  config/invokeai.yaml.in
-versions.env              INVOKE_VERSION, TORCH_EXTRA/BACKEND, MIN_DRIVER_MAJOR, PYTHON_VERSION, UV_*
+versions.env              INVOKE_VERSION, TORCH_EXTRA/BACKEND, MIN_DRIVER_MAJOR, PYTHON_VERSION, UV_*,
+                          ADMIN_PYTHON_VERSION, PHOSPHOR_*
 lock/invokeai-<version>.txt
 scripts/lock.sh           regenerate the lock (laptop)
 scripts/build-installer.sh  pack a release tree into local-ig-install-<version>.sh
 scripts/release.sh        lint + test + build installer + gh release create with the commands (laptop)
 scripts/e2e-cpu.sh        laptop end-to-end test (§11)
+scripts/test-app.sh       the app's tests (laptop)
+scripts/phosphor-map.py   icon names → Phosphor codepoints (app/qml/LocalIg/Ph.js)
+design/admin/             the Claude Design export's artboards, tokens and the derived states s1–s19
 tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send/curl/uv; a fake Invoke API
 ```
 
@@ -273,15 +282,23 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
        negative as a Style Preset.
 
      README and SETUP are updated with both.
-4. ⏭ **Next: the admin app (§16).** Write the detailed plan first and get it reviewed; build only
-   after that.
+4. ✅ **Admin app plan** (docs/ADMIN-PLAN.md), reviewed and approved 2026-09-28, with the design
+   extracted to design/admin/.
+5. ✅ **Admin app built on the laptop, 2026-09-28** (0.3.0, not yet released):
+   - the engine commands the app needs (--json, --events, jobs, graceful queue-aware stops);
+   - the app: every screen, the tray, single instance, the close and quit rules;
+   - the installer installs, upgrades and removes it; `toggle` and its launcher are gone.
+   - Tests: 134 bats tests, 15 app tests offscreen, the end-to-end test with the app (§11).
+6. ⏭ **Next:** the owner's OK on the frameless title bar (ADMIN-PLAN.md §3), then a 0.3.0
+   pre-release and the rig checklist (ADMIN-PLAN.md §9).
 
 ## 11. Testing: what can and can't be proven on the laptop
 
 | On the laptop | Only on the rig |
 |---|---|
 | shellcheck on everything | Real CUDA with torch cu128 on driver 595.99 |
-| 88 bats tests: control script, installer, upgrade and migration, update with the driver check, rollback with DB restore, uninstall, models sync against a fake Invoke API | VRAM freed after stop (`nvidia-smi`) |
+| 134 bats tests: control script, installer, upgrade and migration, update with the driver check, rollback with DB restore, uninstall, models sync, the queue and graceful stops, jobs, the app's install/upgrade/removal | VRAM freed after stop (`nvidia-smi`) |
+| 15 app tests (`scripts/test-app.sh`): close/quit rules, graceful stops, jobs, single instance, every screen loading warning-free | The tray, notifications and the window on the rig's Plasma; the Stream Deck launching the app |
 | The cu128 lock syncs with every hash verified | GPU-busy threshold against a real game |
 | `scripts/e2e-cpu.sh`, with CPU torch and real systemd (below) | Your real checkpoints: identification, v-pred, generation quality |
 | | Reference images and outpainting |
@@ -296,7 +313,9 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
 6. `update` 6.14.1 → 6.14.2 from Invoke's lock.
 7. The older installer doesn't downgrade.
 8. `rollback` restores the database.
-9. `--uninstall` keeps the data.
+9. The app: its self-check with the real PySide6; `kill -9` on the app leaves InvokeAI running;
+   a stop the app started finishes after the app is killed; an upgrade closes and reopens it.
+10. `--uninstall` closes the app and keeps the data.
 
 Laptop dev tools, all user-local: **uv** in `~/.local/bin`, **shellcheck** via uv, **bats-core**
 as a submodule.
@@ -376,7 +395,7 @@ when the phase starts.
 |---|---|---|
 | v0.1.x | ComfyUI engine: service, control script, installer, update/rollback, uninstall | Superseded by v0.2.0; never run on the rig |
 | **v0.2.0** | **InvokeAI replaces ComfyUI**: engine, model sync, Invoke-lock updates, migration (§3–§11) | **Done.** Released 2026-09-28; proven on the rig (§10) |
-| **Admin app** | Desktop app for managing local-ig without a terminal (§16) | **Next.** Detailed plan first; v0.2.0 has passed on the rig |
+| **Admin app (0.3.0)** | The Local IG app: the one interface for local-ig (§16) | **Built on the laptop**; waiting for the title-bar OK, then a pre-release for the rig |
 | Later | Ultrawide wallpapers (§12), reworked as a Canvas procedure | Not started |
 
 ## 15. How the InvokeAI switch was decided (2026-09-28)
@@ -412,79 +431,27 @@ These facts, checked in InvokeAI 6.14.2's docs and source, shaped the design in 
   - PatchMatch needs system OpenCV on Linux, so it's off; LaMa is the default infill.
   - SDXL prompts use the penultimate CLIP layer (CLIP skip 2).
 
-## 16. Admin app (next phase; outline only)
+## 16. Admin app: Local IG (0.3.0)
 
-> **Superseded by the approved plan, [docs/ADMIN-PLAN.md](docs/ADMIN-PLAN.md) (2026-09-28).** Design:
-> [design/admin/MOCKUPS.md](design/admin/MOCKUPS.md). The outline below is the original request; where
-> they differ, ADMIN-PLAN.md wins (for example, the tray menu no longer toggles and `toggle` is removed).
+The full plan, decisions and status are in [docs/ADMIN-PLAN.md](docs/ADMIN-PLAN.md); the design is
+in [design/admin/MOCKUPS.md](design/admin/MOCKUPS.md). In short:
 
-Requested 2026-09-28. **Don't build this until v0.2.0 has passed on the rig.** The detailed plan
-is written then, reviewed, and only then built.
-
-**Purpose.** A desktop app for managing *local-ig itself*, so nothing needs a terminal. It
-doesn't touch Invoke's settings, which stay in Invoke's own UI.
-
-**Tech.**
-- Python with **PySide6**, installed by uv into `~/local-ig`.
-- It gets its own venv (`~/local-ig/admin/.venv`) and its own hashed lock, separate from the
-  engine's releases. It brings its own Qt, so a Nobara Qt update can't break it, and engine
-  updates and rollbacks don't affect it.
-- It gets a launcher entry and a **system tray icon** showing on or off, with Start, Stop and
-  Open Invoke in the tray menu.
-- Nothing system-wide: the launcher file goes in `~/.local/share/applications`, and the tray
-  icon uses Plasma's StatusNotifierItem through Qt.
-
-**One engine.** The app runs `local-ig` commands and never re-implements their logic. The
-`local-ig` command line gains what the app needs:
-- `--json` output for `status`, `verify`, `update --check` (including the driver check),
-  `models sync` (it already has `--json`) and `uninstall --plan`, the last showing what would be
-  removed and what kept.
-- JSON-lines progress events for long operations: update builds and model sync.
-- Non-interactive confirmations:
-  - `update --yes` already exists.
-  - Uninstall purges get an explicit confirmation argument, for example
-    `--purge-images --confirm "delete images"`. The typed confirmation happens in the app's own
-    dialog and is passed through.
-- New read-only commands, so the app doesn't call system tools directly:
-  - `local-ig gpu --json` for VRAM and GPU load
-  - `local-ig logs [--follow]` for the service journal
-- These are ordinary CLI features with their own bats tests. The terminal and the Stream Deck
-  keep working exactly as now.
-
-**Service view.**
-- Start, stop, and on/off status.
-- Live VRAM and GPU load, polled every few seconds.
-- An **Open Invoke** button.
-- A log view, following the journal.
-
-**Maintenance view.**
-- **Updates:** check, then show the preview before offering Apply, with build and test
-  progress while it applies. The preview shows:
-  - the version change and release date;
-  - the Python version;
-  - the **driver check**. If the NVIDIA driver is too old for the new PyTorch build, Apply is
-    disabled and the dialog says why.
-  - the package changes.
-- **Rollback.**
-- **Verify**, rendered as a readable checklist rather than raw text.
-- **Models sync**, with a summary of what was registered, what's already known and what's
-  missing.
-- **Uninstall:**
-  - The defaults keep models, images and settings, as agreed.
-  - A clear confirmation dialog.
-  - Each purge option needs its own typed confirmation.
-
-**Installer.**
-- The same self-extracting installer installs and upgrades the app, along with everything else.
-- An upgrade replaces the app in place.
-- Uninstall removes it, including its venv, launcher entry and tray.
-
-**Questions for the detailed plan.**
-- **Starting the tray at login.** CLAUDE.md says nothing starts at boot or login. The tray would
-  therefore run only while the app is open, unless you decide the tray is an exception. The
-  service itself would still never autostart.
-- **Uninstalling from inside the app.** The app removes itself, so it has to hand the uninstall
-  to a detached process and quit.
-- **Notifications.** Keep `notify-send`, or have the app show its own while it's running.
-- **Testing.** The JSON contracts get bats tests. Whether to add pytest-qt tests for the UI, or
-  rely on a manual checklist on the rig.
+- **The one interface.** Start and stop, Open Invoke, logs, updates (with the driver check and
+  Invoke's release notes), verify, model sync, rollback and uninstall. The `local-ig` commands are
+  the engine it drives; `toggle` and its launcher are gone, and the Stream Deck launches the app.
+- **PySide6 with Qt Quick**, in its own venv (`~/local-ig/admin`, hashed lock `lock/admin.txt`),
+  bringing its own Qt. Nocturne from the design; Google Sans Flex/Code with Noto fallbacks;
+  Phosphor icons downloaded at install time with checksums.
+- **It only runs `local-ig` commands.** Queries run as short read-only processes; every change runs
+  as a detached `local-ig job run` in a transient user unit, so the app quitting or crashing can't
+  interrupt it, and a restarted app re-attaches.
+- **Closing and quitting.** X hides to the tray (a notice once). Quit is in the tray menu and the
+  app menu; with InvokeAI running it asks: stop Invoke and quit, quit and leave it running, or
+  cancel. The app never stops the service as a side effect.
+- **Graceful stops.** If Invoke is generating, a stop asks: wait for the queue, or cancel the
+  queue (the item in progress and the queued ones, since Invoke would run queued items at its
+  next start). Updates, rollbacks and uninstalls wait for the queue too.
+- **Nothing starts at login.** The tray exists only while the app is open. It's single-instance:
+  launching it again brings the window forward.
+- **Install, upgrade, uninstall** with everything else through the same installer; an upgrade
+  closes a running app and reopens it as it was.
