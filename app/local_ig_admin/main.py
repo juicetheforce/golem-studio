@@ -127,9 +127,13 @@ class Controller(QObject):
 
     @Property(bool, notify=framelessChanged)
     def frameless(self):
-        # The design's frameless title bar waits for the owner's OK (ADMIN-PLAN.md §3); until then
-        # KWin's frame is used unless LOCAL_IG_FRAMELESS=1.
-        return os.environ.get("LOCAL_IG_FRAMELESS", "0") == "1"
+        # The design's own title bar (ADMIN-PLAN.md §3); LOCAL_IG_NATIVE_FRAME=1 falls back to KWin's.
+        return os.environ.get("LOCAL_IG_NATIVE_FRAME", "0") != "1"
+
+    @Property(bool, notify=framelessChanged)
+    def outline(self):
+        # KWin draws no shadow around a frameless Qt window, so the window gets a 1px edge instead.
+        return os.environ.get("LOCAL_IG_OUTLINE", "1") != "0"
 
     @Slot()
     def windowClosing(self):

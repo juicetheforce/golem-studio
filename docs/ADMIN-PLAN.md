@@ -1,7 +1,7 @@
 # Admin app: detailed plan
 
-Status: **approved 2026-09-28, with the owner's answers and changes (§11). Built on the laptop
-(§12); the frameless title bar waits for the owner's OK on §3.** It expands
+Status: **approved 2026-09-28, with the owner's answers and changes (§11). Built on the laptop,
+title bar included (§12); 0.3.0 goes to the rig as a pre-release for the §9 checklist.** It expands
 PLAN.md §16. The design is in [design/admin/MOCKUPS.md](../design/admin/MOCKUPS.md): the export's
 artboards 1a–1l, and the states it doesn't draw, s1–s19.
 
@@ -39,8 +39,11 @@ process. Anything it needs becomes a `local-ig` feature first, with bats tests.
 
 ## 3. The title bar (the design's own, Deckhand's and Fleuron's approach)
 
-> **Awaiting the owner's OK on this table before it's adapted** (requested 2026-09-28: the two
-> reference apps use a different toolkit). Everything else in the build goes ahead meanwhile.
+> **Approved by the owner 2026-09-28** as below: no right-click window menu (Alt+F3 works), close
+> hovers to the text colour. **Shadow, checked on the laptop's KWin (Wayland) 2026-09-28:** a
+> capture of the frameless window with and without shadows is the same size, so KWin draws none,
+> and the window has the 1px outline (neutral-700). `LOCAL_IG_NATIVE_FRAME=1` falls back to KWin's
+> frame.
 
 Deckhand's editor and Fleuron are **Electron**, so their approach carries over but not their code.
 What carries over, and what has to be written for Qt Quick:
@@ -230,10 +233,12 @@ passes the driver check. An unknown CUDA major becomes "can't tell", and `update
   - `kill -9` on the app during a job, after which the job finishes;
   - an upgrade while the app is running, after which it's relaunched;
   - uninstall removing it and keeping the data.
-- **Laptop, by hand (KDE Wayland):** the title bar, which covers move, resize, snapping, the
-  maximise mark and the dimming; the tray; the notifications; single-instance activation.
+- **Laptop, by hand (KDE Wayland):** the tray registering (checked), the frameless window drawing
+  without a shadow (checked, so it has the outline).
 - **Rig checklist**, for the owner to run and report back:
   - `local-ig verify`;
+  - the title bar: drag the window, snap it to a screen edge, resize it from an edge and a corner,
+    double-click to maximise and back, minimise, and see it dim behind another window;
   - the Stream Deck launching the app, and launching it again (it comes forward);
   - the tray and its menu;
   - X closing to the tray, with the notice once;
@@ -285,9 +290,10 @@ tray, single instance and the close/quit rules, and the installer, verify and do
 tests, 15 app tests (`scripts/test-app.sh`), and the end-to-end test with the app's steps.
 
 Where the build differs from the plan above:
-- **The title bar** is the design's brand and app menu, but the window keeps KWin's frame until
-  the owner OKs §3. The frameless version (the window buttons, dragging, resize edges) is switched
-  on with `LOCAL_IG_FRAMELESS=1` once it's built.
+- **The title bar** is built as §3 says: frameless, dragged with startSystemMove() (KWin snaps
+  and tiles), double-click maximises, resize edges with startSystemResize(), the 1px outline in
+  place of a shadow. Dragging, resizing and snapping are on the rig checklist; they need a person
+  at the mouse.
 - **"Invoke stopped unexpectedly" has no Start button.** PySide6 can't send the notification
   server's unsigned id over D-Bus (checked 2026-09-28), so notifications go through
   `QSystemTrayIcon.showMessage`: clicking one opens the window, where Start is.

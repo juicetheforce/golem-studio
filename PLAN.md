@@ -1,8 +1,7 @@
 # local-ig — Plan
 
 Status: **v0.2.0 (InvokeAI) released and proven on the rig and from the laptop (2026-09-28).
-Admin app (§16) built on the laptop (0.3.0, not yet released); next: the owner's OK on its title
-bar, then a pre-release for the rig.** Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
+Admin app (§16) built on the laptop; 0.3.0 is a pre-release for the rig checklist.** Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; every version below was checked against upstream that day.
 
 ## 1. Goal
@@ -289,8 +288,8 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
    - the app: every screen, the tray, single instance, the close and quit rules;
    - the installer installs, upgrades and removes it; `toggle` and its launcher are gone.
    - Tests: 134 bats tests, 15 app tests offscreen, the end-to-end test with the app (§11).
-6. ⏭ **Next:** the owner's OK on the frameless title bar (ADMIN-PLAN.md §3), then a 0.3.0
-   pre-release and the rig checklist (ADMIN-PLAN.md §9).
+6. ⏭ **Next:** the 0.3.0 pre-release on the rig, with the checklist in ADMIN-PLAN.md §9. Then
+   model import (docs/IMPORT-PLAN.md) as the next release.
 
 ## 11. Testing: what can and can't be proven on the laptop
 
@@ -395,7 +394,7 @@ when the phase starts.
 |---|---|---|
 | v0.1.x | ComfyUI engine: service, control script, installer, update/rollback, uninstall | Superseded by v0.2.0; never run on the rig |
 | **v0.2.0** | **InvokeAI replaces ComfyUI**: engine, model sync, Invoke-lock updates, migration (§3–§11) | **Done.** Released 2026-09-28; proven on the rig (§10) |
-| **Admin app (0.3.0)** | The Local IG app: the one interface for local-ig (§16) | **Built on the laptop**; waiting for the title-bar OK, then a pre-release for the rig |
+| **Admin app (0.3.0)** | The Local IG app: the one interface for local-ig (§16) | **Built on the laptop**; 0.3.0 pre-release for the rig checklist |
 | Later | Ultrawide wallpapers (§12), reworked as a Canvas procedure | Not started |
 
 ## 15. How the InvokeAI switch was decided (2026-09-28)

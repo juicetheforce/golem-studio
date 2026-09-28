@@ -35,6 +35,7 @@ ApplicationWindow {
 
     TitleBar {
         id: titleBar
+        frameless: ctl.frameless
         width: parent.width
         menuOpen: appMenu.visible
         dim: win.s.state !== "on"
@@ -112,6 +113,15 @@ ApplicationWindow {
                 MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: app.clearError() }
             }
         }
+    }
+
+    // Frameless: resize from every edge, and a 1px outline where KWin draws no shadow for the
+    // window (it doesn't for a frameless Qt window on Wayland; checked 2026-09-28).
+    WindowEdges { visible: ctl.frameless && win.visibility !== Window.Maximized }
+    Rectangle {
+        anchors.fill: parent; z: 999
+        visible: ctl.frameless && ctl.outline && win.visibility !== Window.Maximized
+        color: "transparent"; border.width: 1; border.color: Theme.n700
     }
 
     // --- s9: the app menu, from the brand ---

@@ -77,6 +77,11 @@ Single source of truth: `versions.env`. Don't pick versions from memory. Check u
   busctl, notify-send and curl, plus `tests/fake-invoke-api.py` for Invoke's model and queue API,
   against a temporary `$HOME`. The app has its own tests (`scripts/test-app.sh`: stdlib unittest,
   Qt offscreen, `app/tests/fake_local_ig.py` in place of the CLI).
+- **Mockups are a guide, not a spec** (design/admin/). Get as close as is practical: layout,
+  hierarchy, spacing, colours and overall feel matter most. Every value in them is a placeholder
+  (GPU, VRAM, versions, ports, file names, numbers, log lines): always show real values from the
+  system. Where Qt Quick can't reproduce something exactly, use the nearest good equivalent and
+  note it briefly instead of spending effort on exact duplication. Function comes first.
 - The admin app (docs/ADMIN-PLAN.md) must only call `local-ig` commands; any logic it needs goes
   into the CLI first. It never stops the service as a side effect of quitting or crashing, and
   every stop it causes is graceful (`local-ig stop`, queue-aware). It's single-instance, and the

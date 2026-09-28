@@ -49,8 +49,8 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 
 ## Next
 
-1. **The owner's OK on the title bar** (ADMIN-PLAN.md §3): Deckhand and Fleuron are Electron, and
-   §3 says what carries over to Qt Quick. Until then the window has KWin's frame.
+1. ✅ **The title bar**, approved and built: frameless, KWin moves, snaps and resizes it; KWin
+   draws no shadow for it (checked), so it has a 1px outline.
 2. **Pre-release 0.3.0** (`scripts/release.sh --prerelease`) and the rig checklist
    (ADMIN-PLAN.md §9): the tray, notifications, the Stream Deck launching the app, stopping during
    a real queue, "Start anyway" with a game.
