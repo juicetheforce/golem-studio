@@ -1,6 +1,6 @@
 # local-ig — Plan
 
-Status: **approved 2026-09-27; being built.** Nothing has run on the rig yet.
+Status: **built and tested on the laptop (2026-09-27); awaiting first run on the rig.**
 Researched 2026-09-27; every version below was checked against upstream that day.
 
 ## 1. Goal
@@ -72,7 +72,8 @@ little disk space. This makes rollback a symlink flip that can't be hurt by depe
 
 ## 5. systemd user service
 
-`~/.config/systemd/user/local-ig.service`:
+`~/.config/systemd/user/local-ig.service` (source: `systemd/local-ig.service`; install.sh fills
+in the absolute paths):
 
 ```ini
 [Unit]
@@ -82,17 +83,21 @@ Description=local-ig (ComfyUI)
 
 [Service]
 Type=exec
-EnvironmentFile=%h/local-ig/config/local-ig.conf
-ExecStart=%h/local-ig/current/.venv/bin/python %h/local-ig/current/ComfyUI/main.py \
+Environment=PORT=8188 EXTRA_ARGS=
+EnvironmentFile=-~/local-ig/config/local-ig.conf
+ExecStart=~/local-ig/current/.venv/bin/python ~/local-ig/current/ComfyUI/main.py \
   --listen 0.0.0.0 --port ${PORT} --disable-auto-launch \
-  --extra-model-paths-config %h/local-ig/config/extra_model_paths.yaml \
-  --output-directory %h/Pictures/local-ig --user-directory %h/local-ig-user \
-  --input-directory %h/local-ig/input --temp-directory %h/local-ig/temp
+  --extra-model-paths-config ~/local-ig/config/extra_model_paths.yaml \
+  --output-directory ~/Pictures/local-ig --user-directory ~/local-ig-user \
+  --input-directory ~/local-ig/input --temp-directory ~/local-ig/temp $EXTRA_ARGS
 KillMode=control-group      # SIGTERM then SIGKILL to EVERY process in the cgroup
 TimeoutStopSec=20
 SendSIGKILL=yes
 Restart=no                  # a crash stays stopped; no surprise VRAM use mid-game
 ```
+
+`EXTRA_ARGS` in `local-ig.conf` passes extra ComfyUI flags. The laptop end-to-end test uses it
+for `--cpu`.
 
 Why this should work where the distrobox attempt didn't: ComfyUI runs as a plain child of the
 user manager, so everything it spawns lands in the unit's cgroup. When the unit stops, systemd
@@ -162,7 +167,8 @@ extract it, and run `./install.sh`.
 6. Point `current` at the new release, via the same staged path as update.
 7. Print next steps, including the laptop URL.
 
-**update.sh** comes from a newer release download:
+**update.sh** comes from a newer release download. It runs install.sh, which already does
+everything below when a different release is current:
 1. Build the new release dir alongside the running one (step 3 above).
 2. Smoke test: run the new ComfyUI briefly on a spare port bound to 127.0.0.1 → `/system_stats`
    answers → `torch.cuda.is_available()` → stop.
@@ -178,7 +184,7 @@ extract it, and run `./install.sh`.
 an explicit option: `--purge-models`, `--purge-images` or `--purge-user`. Each asks for a typed
 confirmation.
 
-## 9. Repo layout (planned)
+## 9. Repo layout
 
 ```
 bin/local-ig              control script
@@ -190,22 +196,26 @@ config/local-ig.conf.default  config/extra_model_paths.yaml.in
 versions.env              COMFY_TAG, COMFY_SHA256, TORCH_VERSION, CUDA_TAG, PYTHON_VERSION, UV_VERSION, UV_SHA256
 lock/requirements-<tag>.txt
 scripts/lock.sh           regenerate the lock (laptop)
-scripts/release.sh        build tarball + gh release create (laptop)
+scripts/release.sh        lint + test + build tarball + gh release create (laptop)
+scripts/e2e-cpu.sh        laptop end-to-end test: real systemd + real ComfyUI on CPU torch
 tests/                    bats tests with stub nvidia-smi / systemctl / notify-send / curl
 workflows/                (later phase) saved ComfyUI workflows
 ```
 
-## 10. Build order
+## 10. Build order and progress
 
-1. Docs (this commit): PLAN.md, CLAUDE.md, README.md, SETUP.md.
-2. `versions.env` + `scripts/lock.sh` + lock file.
-3. `lib/common.sh`, `bin/local-ig`, unit file, desktop file, with bats tests using stubs.
-4. `install.sh`, `update.sh`, `uninstall.sh`, tested against a fake `$HOME` on
-   the laptop, with a dummy HTTP server standing in for ComfyUI.
-5. Laptop-side systemd check: a throwaway user unit with a process tree (a parent plus forked
-   children), run to prove `KillMode=control-group` leaves nothing behind. It's removed afterwards.
-6. `scripts/release.sh`, then cut `v0.1.0`.
-7. **On the rig (you):** install → `local-ig verify` → start/stop cycles with `nvidia-smi` →
+1. ✅ Docs: PLAN.md, CLAUDE.md, README.md, SETUP.md.
+2. ✅ `versions.env` + `scripts/lock.sh` + lock file.
+3. ✅ `lib/common.sh`, `bin/local-ig`, unit file, desktop file, with bats tests using stubs.
+4. ✅ `install.sh`, `update.sh`, `uninstall.sh`, with bats tests against a fake `$HOME`
+   (39 tests in total).
+5. ✅ Laptop systemd checks:
+   - `scripts/e2e-cpu.sh`: a real install of ComfyUI v0.37.0 with CPU torch, then real
+     start/status/stop and uninstall.
+   - A kill test: a transient unit with a SIGTERM-ignoring child, a `setsid` daemon and a `nohup`
+     child. `stop` killed all of them, using SIGKILL after the timeout.
+6. ✅ `scripts/release.sh`; `v0.1.0` published as a pre-release.
+7. ⏳ **On the rig (you):** install → `local-ig verify` → start/stop cycles with `nvidia-smi` →
    laptop access. Paste the output back, and fix anything it turns up.
 
 ## 11. Testing — what can and can't be proven on the laptop
@@ -213,6 +223,11 @@ workflows/                (later phase) saved ComfyUI workflows
 | On the laptop | Only on the rig |
 |---|---|
 | shellcheck on every script; bats tests of each command's logic, exit codes and notifications via stubs; install/uninstall/update/rollback against a temp `$HOME`; the lock resolves for the cu130/py3.13 target; cgroup kill semantics with a dummy unit | Real CUDA init; real VRAM freed after stop (`nvidia-smi`); GPU-busy threshold against an actual game; laptop → rig access |
+
+Known: torchaudio stopped releasing at 2.11, so the lock pairs torch 2.14.0 with torchaudio
+2.11.0. Its native libraries use torch's stable ABI (`abi3`). `import torchaudio` works with torch
+2.14 in the laptop test, and install's smoke test repeats that import on the rig. Only ComfyUI's
+audio nodes use torchaudio.
 
 Laptop dev tools, all user-local and removable: **uv** in `~/.local/bin`, **shellcheck** via
 `uv tool install shellcheck-py`, and **bats-core** as a git submodule under `tests/`. Nothing

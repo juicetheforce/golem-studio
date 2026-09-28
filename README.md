@@ -3,8 +3,8 @@
 Local image generation on the gaming rig. ComfyUI runs as an on/off service: it runs when you
 turn it on, and when you turn it off it leaves no VRAM, RAM or processes behind.
 
-> **Status: being built.** This README describes how things *will* work, and the design is in
-> [PLAN.md](PLAN.md). This notice goes away with the first release.
+> **Status: v0.1.0 pre-release.** Tested on the laptop; not yet run on the rig. The design is
+> in [PLAN.md](PLAN.md).
 
 To rebuild from scratch after a reformat, see [SETUP.md](SETUP.md).
 
@@ -37,7 +37,7 @@ whenever you're not using it.
 | Generated images | `~/Pictures/local-ig/` | Yes. Deleted only with `--purge-images` |
 | ComfyUI, Python, venvs | `~/local-ig/` | No. Disposable, rebuilt by install |
 | Settings and saved workflows | `~/local-ig-user/` | Yes. Deleted only with `--purge-user` |
-| Config | `~/local-ig/config/local-ig.conf` | Survives update and re-install |
+| Config: port, GPU-busy limits, extra ComfyUI flags | `~/local-ig/config/local-ig.conf` | Survives update and re-install. Removed by uninstall |
 | Service unit | `~/.config/systemd/user/local-ig.service` | Removed by uninstall |
 
 ## Updating and rolling back
@@ -53,6 +53,10 @@ update changes nothing. If something is wrong afterwards, run `local-ig rollback
 - Logs: `journalctl --user -u local-ig -e`
 - Is anything still on the GPU? `nvidia-smi`. After `local-ig stop` it should show no python process.
 - Full self-check: `local-ig verify`
+- It says "GPU busy" but no game is running: check `nvidia-smi`. The limits are
+  `GPU_MAX_VRAM_MB` and `GPU_MAX_UTIL` in `local-ig.conf`.
+- Extra ComfyUI flags go in `EXTRA_ARGS="…"` in `local-ig.conf`. Then `local-ig stop` and
+  `local-ig start`.
 
 ## Versions
 

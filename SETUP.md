@@ -2,8 +2,8 @@
 
 For future me, after a reformat of the rig or the laptop. Keep this in step with README.md.
 
-> **Status: being built.** These steps are the intended procedure (see PLAN.md). They
-> will be checked and corrected on the first real install.
+> **Status: v0.1.0 pre-release.** These steps are tested on the laptop and not yet on the rig.
+> They will be corrected after the first real install.
 
 ## Rig (Nobara)
 
@@ -28,8 +28,8 @@ and 615.x is current. Nothing else is needed; don't install dev tools.
    you restored it from backup, there's nothing to do. The same goes for `~/local-ig-user/`
    (settings, saved workflows).
 6. **Stream Deck (StreamController Flatpak):** add a "Run command" action with the command
-   `flatpak-spawn --host ~/.local/bin/local-ig toggle`. For the state display, use
-   `local-ig status` (exit 0 = on).
+   `flatpak-spawn --host /home/<you>/.local/bin/local-ig toggle`. Use the full path, because
+   `~` may not be expanded there. For the state display, use `local-ig status` (exit 0 = on).
 
 ## Laptop (Fedora)
 
@@ -41,6 +41,22 @@ curl -LsSf https://astral.sh/uv/install.sh | sh    # uv → ~/.local/bin
 uv tool install shellcheck-py
 gh repo clone juicetheforce/local-ig && cd local-ig && git submodule update --init
 ```
+
+Day-to-day development:
+```bash
+tests/bats/bin/bats tests/                 # unit tests (stubs; ~1 min)
+scripts/e2e-cpu.sh "$(mktemp -d)"          # real systemd + real ComfyUI on CPU torch (~2 min, ~3 GB)
+scripts/lock.sh                            # after changing a pin in versions.env
+scripts/release.sh [--prerelease]          # bump LOCAL_IG_VERSION in versions.env first
+```
+
+Updating ComfyUI or PyTorch:
+1. Check upstream: `gh release list -R Comfy-Org/ComfyUI`, and the PyTorch line in ComfyUI's
+   README.
+2. Update `versions.env`. `COMFY_SHA256` is the `sha256sum` of the tag's `archive/refs/tags`
+   tarball.
+3. Run `scripts/lock.sh`, then the tests, then bump `LOCAL_IG_VERSION` and release.
+4. On the rig, run `./update.sh` from the new download.
 
 ## Removing it
 
