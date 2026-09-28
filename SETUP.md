@@ -19,13 +19,17 @@ and 615.x is current. Nothing else is needed; don't install dev tools.
    ```
    It is safe to run again if it's interrupted. It downloads uv, Python 3.13, ComfyUI and PyTorch
    into `~/local-ig`, which is several GB on the first run.
-3. **Check it:** `local-ig start --open`, generate something, then `local-ig stop` and confirm
-   `nvidia-smi` shows no python process. Or run `local-ig verify`.
+3. **Check it:** `local-ig start --open`, then make a first image by following README.md's "Your
+   first image" (the SDXL template plus your checkpoint's Civitai settings). Then run
+   `local-ig stop` and confirm `nvidia-smi` shows no python process, or run `local-ig verify`.
 4. **Rig address:** the router has a DHCP reservation giving the rig **10.10.51.45**. If you
    replace the router or the rig's network card, recreate it. ComfyUI listens on the network as
    soon as it starts, and no firewall changes are needed or made.
-5. **Models:** put them in `~/local-ig-models/<type>/`. If that folder survived the reformat, or
-   you restored it from backup, there's nothing to do. The same goes for `~/local-ig-user/`
+5. **Models:** Illustrious and NoobAI checkpoints and LoRAs from Civitai. Put them in
+   `~/local-ig-models/<folder>/`, choosing the folder by the page's **Type** field; README.md
+   "Models from Civitai" has the table, and `local-ig inspect <file>` tells you too. Check NoobAI
+   downloads for v-pred (README.md "V-prediction"). If `~/local-ig-models` survived the reformat,
+   or you restored it from backup, there's nothing to do. The same goes for `~/local-ig-user/`
    (settings, saved workflows).
 6. **Stream Deck (StreamController Flatpak):** add a "Run command" action with the command
    `flatpak-spawn --host /home/<you>/.local/bin/local-ig toggle`. Use the full path, because

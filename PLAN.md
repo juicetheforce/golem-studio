@@ -123,6 +123,7 @@ serialized with `flock`, so a double-press can't race.
 | `toggle [--open]` | `start` if off, `stop` if on. | as above |
 | `status` | Prints exactly `on` or `off`. `on` = unit active. | **0 = on, 1 = off** |
 | `rollback` | Stop if running, swap `current`/`previous`, report. | |
+| `inspect <file>` | Reads a `.safetensors` header (coreutils only): checkpoint/LoRA/VAE, SDXL or not, target folder, and whether it carries ComfyUI's `v_pred`/`ztsnr` markers. | 0 / 1 not safetensors |
 | `verify` | Rig self-check: unit not enabled, paths, torch sees the GPU, VRAM after stop. Output to paste back into a Claude session. | |
 
 **GPU busy check:** `nvidia-smi --query-gpu=memory.used,memory.total,utilization.gpu`, sampled 3
@@ -259,6 +260,11 @@ personal use:
 | Outpainting | [FLUX.1 Fill [dev]](https://huggingface.co/black-forest-labs/FLUX.1-Fill-dev) | FLUX.1 [dev] Non-Commercial: outputs OK | fp8 ✅; official ComfyUI template |
 | Upscale (art/anime) | [4x-UltraSharpV2](https://huggingface.co/Kim2091/UltraSharpV2) | CC BY-NC-SA 4.0 | small ✅ |
 | Upscale (permissive) | [RealESRGAN x4plus anime 6B](https://github.com/xinntao/Real-ESRGAN) | BSD-3-Clause | small ✅ |
+
+**Your models:** your existing checkpoints are Illustrious and NoobAI from Civitai, some of them v-pred.
+The wallpaper workflow starts from them: 1344×768 base → outpaint the sides → upscale. It includes
+an optional `ModelSamplingDiscrete` node for v-pred checkpoints that lack the marker. The models
+below are candidates to add later.
 
 Suggested starting set: Z-Image or FLUX.2 klein 4B for dark and painterly images, Anima for
 anime, FLUX.1 Fill for the sides, and UltraSharpV2 for the upscale. We'll re-verify all of this

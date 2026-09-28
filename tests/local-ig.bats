@@ -175,3 +175,42 @@ setup() {
   run "$LIG" frobnicate
   [ "$status" -eq 64 ]
 }
+
+@test "inspect: marked v-pred SDXL checkpoint" {
+  mkst "$BATS_TEST_TMPDIR/m.safetensors" model.diffusion_model.x conditioner.embedders.1.model.y v_pred ztsnr
+  run "$LIG" inspect "$BATS_TEST_TMPDIR/m.safetensors"
+  [ "$status" -eq 0 ]
+  [[ $output == *"SDXL checkpoint"* ]]
+  [[ $output == *"local-ig-models/checkpoints/"* ]]
+  [[ $output == *"v-pred:    YES"*"zero terminal SNR"* ]]
+}
+
+@test "inspect: SDXL checkpoint without a v-pred marker" {
+  mkst "$BATS_TEST_TMPDIR/m.safetensors" model.diffusion_model.x conditioner.embedders.1.model.y
+  run "$LIG" inspect "$BATS_TEST_TMPDIR/m.safetensors"
+  [ "$status" -eq 0 ]
+  [[ $output == *"no marker"*"ModelSamplingDiscrete"* ]]
+}
+
+@test "inspect: LoRA goes to loras/ and shows its training base" {
+  mkst "$BATS_TEST_TMPDIR/l.safetensors" lora_unet_down_blocks_0.lora_down.weight -- '{"ss_base_model_version":"sdxl_base_v1-0"}'
+  run "$LIG" inspect "$BATS_TEST_TMPDIR/l.safetensors"
+  [ "$status" -eq 0 ]
+  [[ $output == *"type:      LoRA"* ]]
+  [[ $output == *"trained:   sdxl_base_v1-0"* ]]
+  [[ $output == *"local-ig-models/loras/"* ]]
+  [[ $output != *"v-pred"* ]]
+}
+
+@test "inspect: SD 1.x checkpoint is flagged as not SDXL" {
+  mkst "$BATS_TEST_TMPDIR/s.safetensors" model.diffusion_model.x cond_stage_model.y
+  run "$LIG" inspect "$BATS_TEST_TMPDIR/s.safetensors"
+  [[ $output == *"not SDXL"* ]]
+}
+
+@test "inspect: a non-safetensors file is rejected" {
+  echo "hello" > "$BATS_TEST_TMPDIR/x.safetensors"
+  run "$LIG" inspect "$BATS_TEST_TMPDIR/x.safetensors"
+  [ "$status" -eq 1 ]
+  [[ $output == *"not a .safetensors file"* ]]
+}
