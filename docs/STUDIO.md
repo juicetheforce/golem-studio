@@ -66,5 +66,6 @@ the page starts a new one.
 - **A tile says "This one failed":** the reason is on it, and the app's **Logs** has the rest. If the
   graphics card ran out of memory, close other programs that use it, or pick 480p.
 - **A download says Hugging Face refused it:** accept the licence with the same account the token
-  belongs to, then press **Download** again.
+  belongs to, then press **Download** again. In 0.7.0 FLUX.3 always fails this way; newer versions
+  fix it. The big Krea, FLUX.3 and Wan files also count if you add the same file by hand (0.8.0 and newer).
 - **The page doesn't open:** **Maintenance → Verify** has a line for it.

@@ -21,10 +21,13 @@ async function api(method, path, body) {
 }
 
 // The page's model list against InvokeAI's own starter models: same names, sources, bases and types.
+// Except a gated model: InvokeAI sends the Hugging Face sign-in only for repo::file, never for a web link.
+const repoFile = (url) => url.replace(/^https:\/\/huggingface\.co\/([^/]+\/[^/]+)\/resolve\/[^/]+\//, "$1::");
 const starters = (await api("GET", "v2/models/starter_models")).starter_models;
 const known = [...starters, ...starters.flatMap((m) => m.dependencies || [])];
 for (const m of Object.values(MODELS)) {
-  const s = known.find((x) => x.name === m.name);
+  const found = known.find((x) => x.name === m.name);
+  const s = found && m.gated ? { ...found, source: repoFile(found.source) } : found;
   say(s && s.source === m.source && s.base === m.base && s.type === m.type,
     `model: ${m.name}${s ? "" : " (not in InvokeAI's list)"}${s && s.source !== m.source ? ` source is ${s.source}` : ""}${s && (s.base !== m.base || s.type !== m.type) ? ` is ${s.base}/${s.type}` : ""}`);
 }

@@ -19,7 +19,8 @@ export const MODELS = {
   },
   flux: {
     name: "FLUX.3 Klein (int8)", gb: 5.8, base: "flux3", type: "main", gated: true,
-    source: HF + "black-forest-labs/flux-3-image-klein-comfy/resolve/feef60b0aaf63a4773ace96636ebbcf43b881312/diffusion_models/flux3-image-klein-int8-convrot.safetensors",
+    // Not a web link: InvokeAI sends the saved Hugging Face sign-in only for repo::file sources.
+    source: "black-forest-labs/flux-3-image-klein-comfy::diffusion_models/flux3-image-klein-int8-convrot.safetensors",
   },
   fluxVae: {
     name: "FLUX.2 VAE", gb: 0.35, base: "flux2", type: "vae",
@@ -252,8 +253,14 @@ export function sourceKey(source) {
   return String(source || "");
 }
 
-/** The installed record of a model, or undefined. Matches by source, or by name, base and type. */
+/**
+ * The installed record of a model, or undefined. Matches by source, or by name, base and type, or for
+ * the big main models by file name, so one added by hand counts. Not for the small parts: their file
+ * names are shared by different models, and a wrong VAE breaks a clip.
+ */
 export function findInstalled(spec, installed) {
+  const file = (path) => String(path || "").split("/").pop();
   return installed.find((c) => c.source === spec.source)
-    || installed.find((c) => c.name === spec.name && c.base === spec.base && c.type === spec.type);
+    || installed.find((c) => c.name === spec.name && c.base === spec.base && c.type === spec.type)
+    || (spec.type === "main" ? installed.find((c) => c.base === spec.base && c.type === "main" && file(c.path) === file(spec.source)) : undefined);
 }

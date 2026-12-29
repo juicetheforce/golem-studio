@@ -175,7 +175,7 @@ function licence() {
     if (!token.value.trim()) return;
     try {
       hfToken = await api("POST", "v2/models/hf_login", { token: token.value.trim() });
-      problem = hfToken === "valid" ? "" : hfToken === "invalid" ? "Hugging Face didn't accept that token." : "Couldn't reach Hugging Face to check that token.";
+      problem = hfToken === "valid" ? "" : hfToken === "invalid" ? "Hugging Face didn't accept that token." : "That token couldn't be confirmed. Check that you copied all of it, and that this machine is online.";
     } catch (e) { problem = e.message; }
     token.blur();
     drawModels();
