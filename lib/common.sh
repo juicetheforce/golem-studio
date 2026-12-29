@@ -107,8 +107,9 @@ notify() {
 }
 
 http_ok() { curl -fsS -o /dev/null -m 2 "http://127.0.0.1:$1/api/v1/app/version" 2>/dev/null; }
-# Golem Studio's own page, added to InvokeAI by lib/studio_server.py.
-page_ok() { curl -fsS -o /dev/null -m 5 "http://127.0.0.1:$1/studio/" 2>/dev/null; }
+# Golem Studio's own page, added to InvokeAI by lib/studio_server.py. InvokeAI's UI answers any address
+# with its own page, so look at what came back.
+page_ok() { curl -fsS -m 5 "http://127.0.0.1:$1/studio/" 2>/dev/null | grep "<title>Golem Studio</title>" >/dev/null; }
 
 unit_active() { systemctl --user is-active --quiet "$GS_UNIT"; }
 

@@ -196,7 +196,7 @@ Done. golem-studio $GOLEM_STUDIO_VERSION$( (( upgrading )) && echo " (upgraded)"
 
   Everything:   the "Golem Studio" app (app launcher, or the Stream Deck): start, stop, updates,
                 verify, models, rollback, uninstall
-  Laptop:       http://10.10.51.45:$PORT
+  Laptop:       http://10.10.51.45:$PORT/studio/
   Your models:  $GS_MODELS (registered with InvokeAI in place at each start)
   Images:       $GS_OUTPUT/images
 EOF
