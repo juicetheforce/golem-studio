@@ -143,6 +143,31 @@ say(true, "the controls are remembered after a reload");
 await page.setViewportSize({ width: 420, height: 900 });
 say(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "it fits a narrow window");
 await shot("8-narrow");
+
+// 5. Switching buttons while something slow is under way, in a browser that hasn't been here before.
+const other = await (await browser.newContext()).newPage();
+other.on("pageerror", (e) => errors.push(String(e)));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let made = 0;
+await other.route(/\/api\/v1\/boards\/\?/, async (r) => {
+  await wait(700);
+  if (r.request().method() === "GET") return json(r, []);
+  made += 1;
+  return json(r, { board_id: `made-up-${made}`, board_name: "x" });
+});
+await other.route(/\/api\/v1\/images\/upload/, async (r) => { await wait(1500); await r.continue(); });
+await other.goto(base + "/studio/");
+const go = (name) => other.getByRole("tab", { name }).click();
+await go(/Show her back/); await go(/New concept/); await go(/Show her back/); await go(/New concept/);
+await wait(2500);
+say(made === 2, `switching quickly makes one board per button, not more (${made} for 2 buttons)`);
+await other.getByLabel("Style picture", { exact: true }).setInputFiles(file);
+await go(/Make her walk/);
+await wait(2500);
+say(await other.locator("#controls .slot img").count() === 0, "a picture that finishes uploading later doesn't land on another button");
+await go(/New concept/);
+say(await other.locator("#controls .slot img").count() === 1, "it lands on the button it was chosen for");
+
 say(!errors.length, `no errors in the browser${errors.length ? ": " + errors.join(" | ") : ""}`);
 await browser.close();
 process.exit(failed ? 1 : 0);

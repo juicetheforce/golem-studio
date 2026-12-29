@@ -208,10 +208,12 @@ function choices(name, title, options, value, onpick) {
 
 /** A place for one picture: choose a file or drop one on it. */
 function slot(label, picture, put, remove) {
+  const from = tab;
   const take = async (file) => {
     if (!file) return;
-    try { problem = ""; put(await upload(file)); } catch (e) { problem = e.message; }
-    drawControls();
+    let wrong = "";
+    try { put(await upload(file)); } catch (e) { wrong = e.message; }
+    if (tab === from) { problem = wrong; drawControls(); }
   };
   const pick = el("label", { class: "file" }, picture ? "Change" : "Choose a picture",
     el("input", { type: "file", accept: "image/png,image/jpeg,image/webp", "aria-label": label, onchange: (e) => take(e.target.files[0]) }));
@@ -256,7 +258,9 @@ function lacking() {
 }
 
 function drawControls() {
-  const s = settings[tab], r = RECIPES[tab], parts = [];
+  const recipe = tab, s = settings[recipe], r = RECIPES[recipe], parts = [];
+  // For these controls' own button, also if another one is open by the time an upload finishes.
+  const change = (values) => { Object.assign(s, values); save(recipe); };
   if (tab === "concept") {
     parts.push(el("fieldset", {}, el("legend", {}, "Style picture"),
       slot("Style picture", s.style, (p) => change({ style: p }), () => change({ style: null })),
@@ -267,11 +271,17 @@ function drawControls() {
       el("p", { class: "dim small" }, "0 ignores the style picture. 1 is normal.")));
   }
   if (tab === "back") {
-    const put = (i) => (p) => { s.pictures[i] = p; save(tab); };
-    const drop = (i) => () => { s.pictures.splice(i, 1); save(tab); };
+    // Where an upload was meant to go may have shifted or gone meanwhile: then it goes at the end.
+    const put = (old) => (p) => {
+      const i = s.pictures.indexOf(old);
+      if (i >= 0) s.pictures[i] = p;
+      else if (s.pictures.length < MAX_REFS) s.pictures.push(p);
+      save(recipe);
+    };
+    const drop = (old) => () => { s.pictures = s.pictures.filter((p) => p !== old); save(recipe); };
     parts.push(el("fieldset", {}, el("legend", {}, "Pictures of her"),
-      s.pictures.map((p, i) => slot(`Picture ${i + 1}`, p, put(i), drop(i))),
-      s.pictures.length < MAX_REFS ? slot(s.pictures.length ? `Picture ${s.pictures.length + 1} (optional)` : "Picture 1, the front", null, put(s.pictures.length)) : null,
+      s.pictures.map((p, i) => slot(`Picture ${i + 1}`, p, put(p), drop(p))),
+      s.pictures.length < MAX_REFS ? slot(s.pictures.length ? `Picture ${s.pictures.length + 1} (optional)` : "Picture 1, the front", null, put(null)) : null,
       el("p", { class: "dim small" }, "In the prompt, call them picture 1, picture 2 and so on.")));
   }
   if (tab === "walk") {
@@ -307,13 +317,16 @@ function drawNeed() {
     el("button", { type: "submit", class: "main", disabled: sending || !models || need.length > 0 }, sending ? "Starting…" : r.action)));
 }
 
-async function boardFor(recipe) {
-  if (boards[recipe]) return boards[recipe];
-  const title = RECIPES[recipe].title;
+/** The button's board, made the first time. Everyone waits for the same lookup, so it's made once. */
+function boardFor(recipe) {
+  boards[recipe] ??= findBoard(RECIPES[recipe].title).catch((e) => { delete boards[recipe]; throw e; });
+  return boards[recipe];
+}
+
+async function findBoard(title) {
   const all = await api("GET", "v1/boards/?all=true");
   const found = all.find((b) => b.board_name === title && !b.archived);
-  boards[recipe] = (found || await api("POST", "v1/boards/?board_name=" + encodeURIComponent(title))).board_id;
-  return boards[recipe];
+  return (found || await api("POST", "v1/boards/?board_name=" + encodeURIComponent(title))).board_id;
 }
 
 async function make(event) {
