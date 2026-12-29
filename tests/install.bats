@@ -24,7 +24,7 @@ setup() {
   [ -f "$H/lib/models_sync.py" ] && [ -f "$H/lib/models.sh" ]
   [ -x "$H/lib/invoke-lock.sh" ]
   [ -f "$H/README.md" ] && [ -f "$H/SETUP.md" ]
-  for g in FIRST-IMAGE MODELS TROUBLESHOOTING COMMANDS; do [ -f "$H/docs/$g.md" ]; done
+  for g in STUDIO FIRST-IMAGE MODELS TROUBLESHOOTING COMMANDS; do [ -f "$H/docs/$g.md" ]; done
   [ -f "$H/config/golem-studio.conf" ]
   grep -q '^PORT=8188' "$H/config/golem-studio.conf"
   grep -q '^schema_version:' "$HOME/golem-studio-user/invokeai/invokeai.yaml"
@@ -94,12 +94,12 @@ setup() {
   ! called "juicetheforce"
 }
 
-@test "unit: runs invokeai-web with the right root, paths and port; never enableable" {
+@test "unit: runs InvokeAI with our page and the right root, paths and port; never enableable" {
   "$REL1/install.sh"
   local unit=$HOME/.config/systemd/user/golem-studio.service
   ! grep -q '@' "$unit"
   ! grep -q '^\[Install\]' "$unit"
-  grep -qF "ExecStart=/usr/bin/env INVOKEAI_PORT=\${PORT} $H/current/.venv/bin/invokeai-web --root $HOME/golem-studio-user/invokeai" "$unit"
+  grep -qF "ExecStart=/usr/bin/env INVOKEAI_PORT=\${PORT} $H/current/.venv/bin/python $H/lib/studio_server.py --root $HOME/golem-studio-user/invokeai" "$unit"
   grep -q "INVOKEAI_HOST=0.0.0.0" "$unit"
   grep -q "^Environment=INVOKEAI_MULTIUSER=false$" "$unit"
   grep -q "INVOKEAI_OUTPUTS_DIR=$HOME/Pictures/golem-studio" "$unit"

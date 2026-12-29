@@ -300,6 +300,7 @@ def main(argv=None):
     ctl.tray_ok = Tray.available()
     tray.toggle_window.connect(ctl.toggleWindow)
     tray.show_window.connect(ctl.show)
+    tray.open_studio.connect(state.openStudio)
     tray.open_invoke.connect(state.openInvoke)
     tray.start.connect(lambda: _tray_start(ctl, state))
     tray.stop.connect(lambda: (ctl.show(), state.requestStop()))

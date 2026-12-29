@@ -115,18 +115,18 @@ smoke_test() {  # <release id>
     -p "Environment=TORCHINDUCTOR_CACHE_DIR=$TORCHINDUCTOR_CACHE_DIR TRITON_CACHE_DIR=$TRITON_CACHE_DIR" \
     -p "Environment=INVOKEAI_HOST=127.0.0.1 INVOKEAI_PORT=$SMOKE_PORT INVOKEAI_USE_MEMORY_DB=true INVOKEAI_LOG_FORMAT=plain INVOKEAI_MULTIUSER=false" \
     -p "Environment=INVOKEAI_OUTPUTS_DIR=$tmp/out INVOKEAI_MODELS_DIR=$tmp/models" \
-    "$dir/.venv/bin/invokeai-web" --root "$tmp/root"
+    "$py" "$GS_HOME/lib/studio_server.py" --root "$tmp/root"
 
   local waited=0 ok=0
   while (( waited < START_TIMEOUT )); do
-    if http_ok "$SMOKE_PORT"; then ok=1; break; fi
+    if http_ok "$SMOKE_PORT"; then page_ok "$SMOKE_PORT" && ok=1; break; fi
     systemctl --user is-active --quiet "$SMOKE_UNIT" || break
     sleep 1; (( waited += 1 ))
   done
   (( ok )) || journalctl --user -u "$SMOKE_UNIT" -n 30 --no-pager >&2 2>/dev/null || true
   stop_smoke
   rm -rf "$tmp"
-  (( ok )) && log "InvokeAI responded after ${waited}s"
+  (( ok )) && log "InvokeAI and the studio page responded after ${waited}s"
   (( ok ))
 }
 

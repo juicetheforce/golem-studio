@@ -68,14 +68,15 @@ Item {
                 NButton { visible: page.st === "on" && page.waiting; icon: "stop"; text: "Cancel the queue and stop"; onClicked: app.stop("cancel") }
                 // failed
                 NButton { visible: page.st === "failed"; kind: "ghost"; icon: "scroll"; text: "See log"; onClicked: win.page = "logs" }
+                NButton { visible: page.st === "on" && !page.waiting; kind: "ghost"; text: "Open the engine"; onClicked: app.openInvoke() }
                 // off / starting / stopping
                 NButton { visible: page.st === "stopping"; icon: "play"; text: "Start"; enabled: false }
                 NButton {
                     visible: page.st !== "stopping" && !(page.st === "on" && page.waiting) && page.st !== "failed"
                     kind: page.st === "on" || page.st === "starting" ? "primary" : "secondary"
-                    icon: "arrow-square-out"; text: "Open Invoke"
+                    icon: "arrow-square-out"; text: "Open the studio page"
                     enabled: page.st === "on"
-                    onClicked: app.openInvoke()
+                    onClicked: app.openStudio()
                 }
                 NButton {
                     visible: page.st === "off" || page.st === "failed"

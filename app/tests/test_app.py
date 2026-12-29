@@ -182,6 +182,22 @@ class CloseAndQuit(unittest.TestCase):
         h.close()
 
 
+class Starts(unittest.TestCase):
+    def test_start_opens_the_studio_page_and_both_can_be_opened_again(self):
+        h = Harness("off")
+        h.state.start(False)
+        spin(until=lambda: any(c.startswith("job run start") for c in calls(h.calls)))
+        self.assertIn("job run start --open", calls(h.calls))
+        h.close()
+        h = Harness("running")
+        h.state.openStudio()
+        h.state.openInvoke()
+        spin(until=lambda: "open invoke" in calls(h.calls) and "open studio" in calls(h.calls))
+        self.assertIn("open studio", calls(h.calls))
+        self.assertIn("open invoke", calls(h.calls))
+        h.close()
+
+
 class Stops(unittest.TestCase):
     def test_stop_when_idle_goes_straight_to_a_plain_stop(self):
         h = Harness("running")

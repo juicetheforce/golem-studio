@@ -6,7 +6,7 @@ the [README](../README.md). Getting models in is in [MODELS.md](MODELS.md).
 
 ## The steps
 
-1. **Open Invoke** (**Start**, then **Open Invoke** in the app) and go to the **Generate** tab.
+1. **Open Invoke** (**Start**, then **Open the engine** in the app or on the studio page) and go to the **Generate** tab.
 2. **Pick your checkpoint** in the model picker at the top of the settings panel. If it isn't
    there, add it with the app's **Add models** ([MODELS.md](MODELS.md#adding-models-with-the-app)).
 3. **Write a tag prompt** in **Positive Prompt**. See

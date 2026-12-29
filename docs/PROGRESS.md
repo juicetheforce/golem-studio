@@ -1,8 +1,8 @@
 # golem-studio progress (handoff)
 
-Last updated 2026-12-29 (0.6.0 built, not yet checked on the rig). Up to 0.5.0 the project was
+Last updated 2026-12-29 (0.7.0 built, not yet checked on the rig). Up to 0.5.0 the project was
 called local-ig; older entries below use the new name throughout. The full design is in [PLAN.md](../PLAN.md); how
-to use it is in [README.md](../README.md) and its guides in this folder (FIRST-IMAGE, MODELS,
+to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
 are in [CLAUDE.md](../CLAUDE.md).
 
@@ -84,8 +84,8 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 
 ## Where the next session picks up
 
-- **0.6.0 (Golem Studio, InvokeAI 7)**, built 2026-12-29, waits for its rig check: install it, start,
-  make a picture with a starter model, stop (VRAM freed), Maintenance → Verify.
+- ✅ **0.6.0 (Golem Studio, InvokeAI 7)** passed on the rig 2026-12-29: installed clean, started in 7.7 s,
+  made a picture with a starter model, stopped in 1.4 s with no Invoke process left, Verify clean.
   - 0.5.0 never installed on the rig: uv's `--torch-backend` took triton 3.7.1 from PyTorch's index,
     which has a different file under that version than PyPI, so its hash didn't match Invoke's lock.
     `sync_lock` in `lib/release.sh` now names the indexes itself, and `scripts/check-lock.sh`
@@ -93,10 +93,15 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   - InvokeAI 7 turns accounts on by default; the unit keeps them off.
   - The rename from local-ig is complete and there's no upgrade path from it, on purpose: the owner
     wanted nothing kept. The rig was cleaned of the old install, models and images on 2026-12-29.
-  - After 0.6.0 is published, the owner renames the GitHub repo to `golem-studio`; then update the
-    laptop clone's remote. The mockup PNGs in design/admin still show the old name.
-- **After that:** the Golem Studio page with three buttons (New concept, Show her back, Make her
-  walk), agreed 2026-12-29.
+  - The owner renamed the GitHub repo to `golem-studio` on 2026-12-29 (never make a new `local-ig`: it
+    would break the old links). Update the laptop clone's remote. The mockup PNGs in design/admin still show the old name.
+- **0.7.0: the studio page** with three buttons (New concept, Show her back, Make her walk; PLAN.md
+  §17), built 2026-12-29. Its graphs were accepted by a real InvokeAI 7.0.1 but have never drawn
+  anything: that needs the rig. Its rig check: get the models (about 72 GB), try each button, note
+  the times and any failed tile, and compare the results with Midjourney's. Carry on if the back
+  views are clearly better.
+  - Not in it, on purpose: a Build room, 3D, sliders beyond these controls, dragging points, marking
+    an area, style training.
 - Open idea for the owner: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the
   plan: ultrawide wallpapers (PLAN.md §12).

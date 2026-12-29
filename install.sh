@@ -51,13 +51,15 @@ install_files() {
   install -m 755 "$src/bin/golem-studio" "$GS_HOME/bin/golem-studio"
   install -m 755 "$src/uninstall.sh" "$GS_HOME/uninstall.sh"
   install -m 644 "$src/lib/common.sh" "$src/lib/release.sh" "$src/lib/models.sh" "$src/lib/models_sync.py" \
-    "$src/lib/update_preview.py" "$GS_HOME/lib/"
+    "$src/lib/update_preview.py" "$src/lib/studio_server.py" "$GS_HOME/lib/"
+  rm -rf "${GS_HOME:?}/web"                 # our own page; only this repo's files
+  cp -R "$src/web" "$GS_HOME/web"
   install -m 755 "$src/lib/invoke-lock.sh" "$GS_HOME/lib/"
   install -m 644 "$src/desktop/golem-studio.svg" "$GS_HOME/share/golem-studio.svg"
   install -m 644 "$src/versions.env" "$src/README.md" "$src/SETUP.md" "$GS_HOME/"
   # The owner's guides, linked from the README, readable on the rig without the repo.
   mkdir -p "$GS_HOME/docs"
-  install -m 644 "$src"/docs/{FIRST-IMAGE,MODELS,TROUBLESHOOTING,COMMANDS}.md "$GS_HOME/docs/"
+  install -m 644 "$src"/docs/{STUDIO,FIRST-IMAGE,MODELS,TROUBLESHOOTING,COMMANDS}.md "$GS_HOME/docs/"
   echo "$GOLEM_STUDIO_VERSION" > "$GS_HOME/VERSION"
 
   # Config: written only if absent, so edits survive re-installs and upgrades.

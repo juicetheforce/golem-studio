@@ -19,13 +19,14 @@ anything.
   risks breaking access between machines. InvokeAI listens on `0.0.0.0` from the start.
 - **The owner's docs are written for the owner, including rebuilding after a reformat:**
   README.md (a short front page, about 100 lines), SETUP.md (install, upgrade, update,
-  uninstall, reformat recovery, laptop development) and the guides in docs/: FIRST-IMAGE.md
+  uninstall, reformat recovery, laptop development) and the guides in docs/: STUDIO.md (the page with
+  three buttons), FIRST-IMAGE.md
   (using Invoke), MODELS.md (Civitai types, base models, v-pred, adding models),
   TROUBLESHOOTING.md and COMMANDS.md (the command reference, an internal appendix). Update every
   one that's affected, together and in the same commit, whenever behaviour, paths, versions or
   steps change. Detail goes into the guides, not the README. The installer ships README, SETUP and
-  the four guides to `~/golem-studio`.
-- **No containers, no distrobox, no SwarmUI, no ComfyUI node graphs, no Invoke launcher app.**
+  the five guides to `~/golem-studio`.
+- **No containers, no distrobox, no SwarmUI, no ComfyUI, no node graphs shown to the owner, no Invoke launcher app.**
   Plain InvokeAI in a uv-managed venv; the systemd service is the launcher.
 - **Upgrades are in place.** A newer installer stops the service if it's running, upgrades, and
   starts it again. It never needs an uninstall, including for the future admin app, and it never

@@ -23,6 +23,8 @@ When something doesn't work. Back to the [README](../README.md).
   of model this InvokeAI doesn't know. Compare its size with the download page and download it again
   if they differ. If they match, a newer InvokeAI may read it. After replacing the file or updating
   InvokeAI, delete its entry in Invoke's **Models** tab (your file stays), then **Sync now**.
+- **The studio page doesn't open, a button fails or a download is refused:** see
+  [STUDIO.md](STUDIO.md#when-something-goes-wrong).
 - **An update or install says the new InvokeAI "couldn't be installed":** a package couldn't be
   downloaded, or no longer exists. **"failed its test"** means it installed but didn't start or
   couldn't use the graphics card. Either way nothing was switched, and the version you had still

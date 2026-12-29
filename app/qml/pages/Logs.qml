@@ -31,7 +31,7 @@ Item {
         Row {
             anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter; spacing: 8
             NButton { visible: page.s.state === "on"; icon: "stop"; text: "Stop"; padV: 4; onClicked: app.requestStop() }
-            NButton { visible: page.s.state === "on"; kind: "primary"; icon: "arrow-square-out"; text: "Open Invoke"; padV: 4; onClicked: app.openInvoke() }
+            NButton { visible: page.s.state === "on"; kind: "primary"; icon: "arrow-square-out"; text: "Open the studio page"; padV: 4; onClicked: app.openStudio() }
             NButton { visible: page.s.state === "off" || page.s.state === "failed"; kind: "primary"; icon: "play"; text: "Start"; padV: 4; onClicked: app.start(!!page.g.busy) }
         }
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.divider }

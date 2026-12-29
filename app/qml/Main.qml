@@ -142,7 +142,8 @@ ApplicationWindow {
             x: 6; y: 6; width: parent.width - 12
             Repeater {
                 model: [
-                    {icon: "arrow-square-out", text: "Open Invoke", key: "", act: "open", on: true},
+                    {icon: "arrow-square-out", text: "Open the studio page", key: "", act: "studio", on: true},
+                    {icon: "arrow-square-out", text: "Open the engine (Invoke)", key: "", act: "open", on: true},
                     {icon: "copy", text: "Copy laptop address", key: (win.s.lan_ip || "") + ":" + (win.s.port || ""), act: "copy", on: true},
                     {icon: "folder-open", text: "Open images folder", key: "", act: "images", on: true},
                     {sep: true},
@@ -166,7 +167,8 @@ ApplicationWindow {
                             anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 appMenu.visible = false
-                                if (modelData.act === "open") app.openInvoke()
+                                if (modelData.act === "studio") app.openStudio()
+                                else if (modelData.act === "open") app.openInvoke()
                                 else if (modelData.act === "copy") app.copy("http://" + modelData.key)
                                 else if (modelData.act === "images") app.openFolder("images")
                                 else if (modelData.act === "about") aboutDialog.open()
