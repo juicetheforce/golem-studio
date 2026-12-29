@@ -1,6 +1,6 @@
 import QtQuick
-import LocalIg
-import "../LocalIg/Fmt.js" as Fmt
+import GolemStudio
+import "../GolemStudio/Fmt.js" as Fmt
 
 // 1b's quiet log stream: the newest lines, the oldest faded, under a fading rule.
 Item {

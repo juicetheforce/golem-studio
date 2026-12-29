@@ -1,9 +1,13 @@
-# local-ig — Plan
+# golem-studio — Plan
+
+> Up to 0.5.0 this project was called **local-ig**. The new name is used throughout, also where this
+> plan describes older releases. 0.6.0 has no upgrade path from local-ig: the owner uninstalled it.
 
 Status: **v0.2.0 (InvokeAI) released and proven on the rig and from the laptop (2026-09-28).
 Admin app (§16) released as 0.3.0 and passed on the rig (2026-09-28). Model import
 (docs/IMPORT-PLAN.md), the docs restructure and the app icon released as 0.4.0 and passed on the
-rig (2026-09-28). 0.5.0 moves to InvokeAI 7 (built 2026-12-29, not yet checked on the rig).**
+rig (2026-09-28). 0.6.0 moves to InvokeAI 7 and the new name (built 2026-12-29, not yet checked on
+the rig); 0.5.0 didn't install there.**
 Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; the versions in §3 were checked again on 2026-12-29.
 
@@ -30,12 +34,13 @@ in a node graph.
 | Component | Pin | Source / reason |
 |---|---|---|
 | InvokeAI | **7.0.1** | `gh release list -R invoke-ai/InvokeAI`. It has the models the next release needs. 6.14.x can't be installed any more: PyPI removed the mediapipe 0.10.14 it pins. |
-| Python | **3.12.14**, uv-managed | Invoke requires 3.11–3.12 and its `pins.json` says 3.12. 3.12.14 is the newest patch uv offers. |
+| Python | **3.12.16**, uv-managed | Invoke requires 3.12 (`pins.json`), so not newer. 3.12.16 is its newest patch. |
+| The app | PySide6 6.12.1 on Python 3.15.3, Phosphor 2.1.2 | The newest of each. |
 | PyTorch | **torch 2.13.0+cu130**, torchvision 0.28.0+cu130 | From the release's frozen `uv.lock`, the set Invoke's own launcher installs. |
 | Driver | ≥ 580 (`MIN_DRIVER_MAJOR`) | CUDA 13.0 wheels. The rig's 620.85.02 is fine. |
-| uv | 0.12.19, sha256 pinned | Downloaded from its GitHub release at install time. |
+| uv | 0.14.0, sha256 pinned | Downloaded from its GitHub release at install time. |
 
-**The lock:** `scripts/lock.sh` (laptop) and `local-ig update` (rig) share `lib/invoke-lock.sh`.
+**The lock:** `scripts/lock.sh` (laptop) and `golem-studio update` (rig) share `lib/invoke-lock.sh`.
 It works like this:
 1. Fetch the release's `pyproject.toml`, `uv.lock` and `pins.json` from
    raw.githubusercontent.com.
@@ -43,15 +48,17 @@ It works like this:
    packages.
 3. Append `invokeai==<version>` with the wheel's sha256, taken from PyPI's simple index.
 
-The rig installs with `uv pip sync --require-hashes --torch-backend <backend>`, where the backend is
-**the lock's own CUDA tag** (`torch_backend_for` in `lib/release.sh`), here `cu130`. Up to 0.4.0 it
-was fixed at `cu128`, so `local-ig update` failed as soon as Invoke moved to CUDA 13.
+The rig installs with `uv pip sync --require-hashes` (`sync_lock` in `lib/release.sh`): PyPI first,
+and PyTorch's index for **the lock's own CUDA tag** (`torch_backend_for`), here `cu130`, only for what
+PyPI lacks. That's how Invoke's lock was made. uv's `--torch-backend` isn't used: it also takes triton
+from PyTorch's index, a different file than the lock's, which is why 0.5.0 failed to install.
+`scripts/check-lock.sh` proves the whole set installs before a release.
 
 ## 4. Layout on the rig
 
 ```
-~/local-ig/                          ← install folder; everything here is disposable
-  bin/local-ig  bin/uv               control script (symlinked from ~/.local/bin/local-ig), pinned uv
+~/golem-studio/                          ← install folder; everything here is disposable
+  bin/golem-studio  bin/uv               control script (symlinked from ~/.local/bin/golem-studio), pinned uv
   lib/                               common.sh, release.sh, invoke-lock.sh, models_sync.py
   python/                            uv-managed CPython 3.12 (UV_PYTHON_INSTALL_DIR)
   cache/                             uv cache, downloads, torchinductor/triton caches
@@ -59,39 +66,37 @@ was fixed at `cu128`, so `local-ig update` failed as soon as Invoke moved to CUD
   current  -> releases/…             what the service runs
   previous -> releases/…             rollback target (only one previous kept)
   backups/invokeai.db.<release>      database snapshot taken before each switch
-  config/local-ig.conf               port, GPU thresholds, AUTO_SYNC_MODELS
+  config/golem-studio.conf               port, GPU thresholds, AUTO_SYNC_MODELS
 
-~/local-ig-user/                     ← kept by uninstall unless --purge-user
+~/golem-studio-user/                     ← kept by uninstall unless --purge-user
   invokeai/                          InvokeAI root: invokeai.yaml, databases/invokeai.db, style
                                      presets, workflow thumbnails, fonts, nodes
-  comfyui-legacy/                    ComfyUI's settings, workflows and database from 0.1.x
 
-~/local-ig-models/                   ← your model files; never touched by install/update/uninstall
+~/golem-studio-models/                   ← your model files; never touched by install/update/uninstall
   checkpoints/ loras/ vae/ embeddings/ controlnet/ upscale_models/ …   registered in place
   invoke/                            Invoke's own models folder (INVOKEAI_MODELS_DIR): starter
                                      models and URL downloads. Invoke deletes files only in here.
 
-~/Pictures/local-ig/                 ← INVOKEAI_OUTPUTS_DIR; never touched unless asked
+~/Pictures/golem-studio/                 ← INVOKEAI_OUTPUTS_DIR; never touched unless asked
   images/<uuid>.png  images/thumbnails/   Invoke's images (UUID names; gallery lives in the DB)
   tensors/ conditioning/             Invoke's ephemeral caches (it cleans them itself)
-  ComfyUI_*.png                      images from the ComfyUI days
 ```
 
 ## 5. systemd user service
 
-`~/.config/systemd/user/local-ig.service` (source: `systemd/local-ig.service`; install.sh fills
+`~/.config/systemd/user/golem-studio.service` (source: `systemd/golem-studio.service`; install.sh fills
 in the absolute paths):
 
 ```ini
 [Service]
 Type=exec
 Environment=PORT=8188
-EnvironmentFile=-~/local-ig/config/local-ig.conf
+EnvironmentFile=-~/golem-studio/config/golem-studio.conf
 Environment=TORCHINDUCTOR_CACHE_DIR=… TRITON_CACHE_DIR=…
-Environment=INVOKEAI_HOST=0.0.0.0 INVOKEAI_OUTPUTS_DIR=~/Pictures/local-ig INVOKEAI_MODELS_DIR=~/local-ig-models/invoke
+Environment=INVOKEAI_HOST=0.0.0.0 INVOKEAI_OUTPUTS_DIR=~/Pictures/golem-studio INVOKEAI_MODELS_DIR=~/golem-studio-models/invoke
 Environment=INVOKEAI_LOG_FORMAT=plain
 Environment=INVOKEAI_MULTIUSER=false
-ExecStart=/usr/bin/env INVOKEAI_PORT=${PORT} ~/local-ig/current/.venv/bin/invokeai-web --root ~/local-ig-user/invokeai
+ExecStart=/usr/bin/env INVOKEAI_PORT=${PORT} ~/golem-studio/current/.venv/bin/invokeai-web --root ~/golem-studio-user/invokeai
 KillMode=control-group      # SIGTERM then SIGKILL to EVERY process in the cgroup
 TimeoutStopSec=20
 SendSIGKILL=yes
@@ -113,21 +118,21 @@ Restart=no                  # a crash stays stopped; no surprise VRAM use mid-ga
 3. Check that none of those PIDs are still alive or listed by `nvidia-smi --query-compute-apps`.
 4. Report the VRAM freed in a notification.
 
-## 6. Control script: `local-ig`
+## 6. Control script: `golem-studio`
 
 | Command | Behaviour | Exit |
 |---|---|---|
 | `start [--open] [--force]` | GPU check → `systemctl --user start` → poll `/api/v1/app/version` until it answers (180 s) → notification, `xdg-open` if `--open` → background `models sync --notify` if `AUTO_SYNC_MODELS=1` | 0 / 1 failed / 2 GPU busy |
 | `stop` | Stop + verification (§5) → "InvokeAI is off. Freed X GB VRAM". | 0 / 1 leftovers |
 | `status [--json]` | Prints exactly `on` or `off`; `--json` is everything the app's Overview shows. | **0 = on, 1 = off** |
-| `app [--hidden]` | Opens the Local IG app (§16); the launcher and the Stream Deck run this. | |
-| `models sync [--json] [--notify]` | Registers files in `~/local-ig-models` (not `invoke/`) that Invoke doesn't know, in place, via Invoke's API. Files with the `v_pred` marker get `prediction_type: v_prediction`. Reports registered, known, duplicates, failures and missing files; never removes anything. Runs `lib/models_sync.py` with the release's Python. | 0 / 1 failures / needs Invoke running |
+| `app [--hidden]` | Opens the Golem Studio app (§16); the launcher and the Stream Deck run this. | |
+| `models sync [--json] [--notify]` | Registers files in `~/golem-studio-models` (not `invoke/`) that Invoke doesn't know, in place, via Invoke's API. Files with the `v_pred` marker get `prediction_type: v_prediction`. Reports registered, known, duplicates, failures and missing files; never removes anything. Runs `lib/models_sync.py` with the release's Python. | 0 / 1 failures / needs Invoke running |
 | `update [--check] [--yes]` | Newest InvokeAI from **its own lock** (§8): preview with a driver check, confirm, build beside, smoke test, switch. | 0 / 1 |
 | `rollback` | Stop if running, swap `current`/`previous`, restore that release's database backup. | |
-| `uninstall [--purge-…]` | Runs `~/local-ig/uninstall.sh`. | |
+| `uninstall [--purge-…]` | Runs `~/golem-studio/uninstall.sh`. | |
 | `inspect [--json] <file>` | Reads a `.safetensors` header (or a `.gguf`'s architecture): type, base model, target folder, `v_pred`/`ztsnr` markers, and what Invoke will do with it. Never opens pickle files. | 0 / 1 |
 | `models scan [--json] [<paths>]` | What's waiting in `~/Downloads`: each model file's `inspect`, suggested folder, duplicates (by name, or by contents: same size, then sha256, cached in `state/model-hashes`), and what isn't offered and why (pickles, downloads in progress, files under 30 s old, dismissed ones). | 0 |
-| `models import [--copy] <file>=<folder>…` | Moves files into `~/local-ig-models/<folder>` with their preview images and metadata: a rename on the same drive; otherwise copy to a hidden temp name, sha256 check, rename, then remove the original. Refuses per file (not a model folder, `invoke/`, duplicates, pickles, partial, no space); never overwrites. Then `models sync` if Invoke is on. | 0 / 1 any refused |
+| `models import [--copy] <file>=<folder>…` | Moves files into `~/golem-studio-models/<folder>` with their preview images and metadata: a rename on the same drive; otherwise copy to a hidden temp name, sha256 check, rename, then remove the original. Refuses per file (not a model folder, `invoke/`, duplicates, pickles, partial, no space); never overwrites. Then `models sync` if Invoke is on. | 0 / 1 any refused |
 | `models dismiss <file>…` | "Not these": `models scan` stops offering those Downloads files (by name, size and mtime). | 0 |
 | `verify` | Self-check to paste back: unit, paths, driver, torch/CUDA, InvokeAI version, LAN, models registered. | |
 
@@ -139,21 +144,21 @@ and its launcher are gone in 0.3: the app is the interface, and the Stream Deck 
 `--events` (JSON-line progress), `job run/list` (detached commands in transient user units),
 `update --check --json [--quick]` (with Invoke's release notes), `releases --json`, `verify --json`,
 `models last --json`, `logs --json`, `open`, and `uninstall --plan --json` / `--confirm`. Update
-refuses a CUDA build whose driver requirement local-ig doesn't know.
+refuses a CUDA build whose driver requirement golem-studio doesn't know.
 
 ## 7. Laptop access
 
 InvokeAI listens on `0.0.0.0:8188` from the first start; the port stayed the same as with
 ComfyUI. The laptop uses **http://10.10.51.45:8188**. There are **no firewall changes**, and
 nothing system-wide. Invoke's login (`multiuser`) stays off, as the owner decided
-again on 2026-12-29. InvokeAI 7 turns it on by default, which also locks out local-ig's own calls, so
+again on 2026-12-29. InvokeAI 7 turns it on by default, which also locks out golem-studio's own calls, so
 the unit sets `INVOKEAI_MULTIUSER=false`.
 
-## 8. Installer, install.sh, `local-ig update`, uninstall
+## 8. Installer, install.sh, `golem-studio update`, uninstall
 
 **Release format:**
 - Each GitHub release publishes one asset, the small self-extracting installer
-  **`local-ig-install-<version>.sh`**. It's a bash header (`installer/stub.sh`) plus a gzipped tar
+  **`golem-studio-install-<version>.sh`**. It's a bash header (`installer/stub.sh`) plus a gzipped tar
   of this repo's files.
 - The installer checks the payload's SHA-256, unpacks it to a `mktemp` dir, and runs
   `install.sh`, or `uninstall.sh` with `--uninstall`. It removes the temp dir on exit.
@@ -164,29 +169,19 @@ the unit sets `INVOKEAI_MULTIUSER=false`.
 **install.sh** is idempotent, safe to re-run, and upgrades in place:
 1. Preflight: the required commands exist, the NVIDIA driver is ≥ 580, and it's not run as root.
 2. On an existing install, stop the service if it's running; start it again at the end.
-3. Install local-ig's own files. `local-ig.conf` and `invokeai.yaml` are written **only if
+3. Install golem-studio's own files. `golem-studio.conf` and `invokeai.yaml` are written **only if
    absent**. Create the model folders, `invoke/` and the images folder.
 4. Ensure uv (downloaded, sha256 checked) and the Python it manages.
 5. Decide on the InvokeAI release:
-   - Build it if there's none yet, the current one is ComfyUI, or the installer's tested version
-     is newer.
-   - Keep the current one if it came from `local-ig update` and is the same or newer; an
+   - Build it if there's none yet, or the installer's tested version is newer.
+   - Keep the current one if it came from `golem-studio update` and is the same or newer; an
      installer never downgrades.
    - Building means: `uv venv` with Python 3.12, `uv pip sync --require-hashes` from the lock, a
      smoke test, then the switch.
-6. **Migrating from 0.1.x (ComfyUI)**, only after InvokeAI is current:
-   - Delete the ComfyUI releases and the dangling `previous` link. There's no cross-engine
-     rollback.
-   - Delete `backups/comfyui.db.*`, `extra_model_paths.yaml`, `input/`, `temp/`, and Python 3.13
-     (`uv python uninstall`).
-   - Move everything in `~/local-ig-user/` except `invokeai/` into `comfyui-legacy/`. Name
-     clashes get a timestamp suffix.
-   - Models, images and `local-ig.conf` are kept. `EXTRA_ARGS` is now ignored.
-7. Install the unit (never enabled), the launcher and the `~/.local/bin` symlink.
+6. Install the unit (never enabled), the launcher and the `~/.local/bin` symlink.
 
-**`local-ig update`** moves to InvokeAI's newest release without a new installer:
-1. It refuses on a ComfyUI install; the 0.2 installer migrates those. Otherwise it asks the
-   GitHub API for `invoke-ai/InvokeAI`'s latest release, and stops if that isn't newer.
+**`golem-studio update`** moves to InvokeAI's newest release without a new installer:
+1. It asks the GitHub API for `invoke-ai/InvokeAI`'s latest release, and stops if that isn't newer.
 2. `lib/invoke-lock.sh` builds the new lock from **that release's own `uv.lock`**, the set Invoke
    tested and its launcher installs, plus the wheel hash from PyPI. It also reads the release's
    Python version from `pins.json`.
@@ -221,19 +216,18 @@ the unit sets `INVOKEAI_MULTIUSER=false`.
   2. Point `previous` at the old release and `current` at the new one, then prune the rest.
 - **Rollback** swaps the links back and restores that release's database backup.
 
-**uninstall.sh** is also available as `local-ig uninstall` and
-`bash local-ig-install-<v>.sh --uninstall`.
-- It removes `~/local-ig`, the unit, the launcher and the symlink.
-- It keeps `~/local-ig-models`, `~/Pictures/local-ig` and `~/local-ig-user`, including
-  `comfyui-legacy/`.
+**uninstall.sh** is also available as `golem-studio uninstall` and
+`bash golem-studio-install-<v>.sh --uninstall`.
+- It removes `~/golem-studio`, the unit, the launcher and the symlink.
+- It keeps `~/golem-studio-models`, `~/Pictures/golem-studio` and `~/golem-studio-user`.
 - `--purge-models`, `--purge-images` and `--purge-user` each need a typed confirmation. The
   `--purge-user` prompt explains that it removes Invoke's settings and database (gallery, boards,
-  model list), the workflows, and the ComfyUI leftovers.
+  model list) and the workflows.
 
 ## 9. Repo layout
 
 ```
-bin/local-ig              the engine (start/stop/status, queue, models sync, update, rollback, jobs,
+bin/golem-studio              the engine (start/stop/status, queue, models sync, update, rollback, jobs,
                           logs, open, app, uninstall, inspect, verify; --json and --events)
 install.sh uninstall.sh
 installer/stub.sh         self-extracting installer header
@@ -243,25 +237,25 @@ lib/invoke-lock.sh        Invoke's uv.lock → hashed requirements + invokeai wh
 lib/models.sh             inspect, models scan / import / dismiss (docs/IMPORT-PLAN.md)
 lib/models_sync.py        in-place model registration through Invoke's API (stdlib only)
 lib/update_preview.py     update --check --json: GitHub's release JSON and notes → the preview (stdlib only)
-systemd/local-ig.service
-desktop/local-ig.desktop.in  desktop/local-ig.svg   the app's launcher and icon
-app/local_ig_admin/       the Local IG app (PySide6): runs only local-ig; jobs, tray, single instance
-app/qml/                  its screens (Main.qml, ImportDialog.qml, pages/) and Nocturne components (LocalIg/)
-app/tests/                unittest tests offscreen + fake_local_ig.py (scenarios for every screen)
+systemd/golem-studio.service
+desktop/golem-studio.desktop.in  desktop/golem-studio.svg   the app's launcher and icon
+app/golem_studio_admin/       the Golem Studio app (PySide6): runs only golem-studio; jobs, tray, single instance
+app/qml/                  its screens (Main.qml, ImportDialog.qml, pages/) and Nocturne components (GolemStudio/)
+app/tests/                unittest tests offscreen + fake_golem_studio.py (scenarios for every screen)
 app/requirements.in       → lock/admin.txt (scripts/lock.sh --admin)
-config/local-ig.conf.default  config/invokeai.yaml.in
+config/golem-studio.conf.default  config/invokeai.yaml.in
 versions.env              INVOKE_VERSION, TORCH_EXTRA/BACKEND, MIN_DRIVER_MAJOR, PYTHON_VERSION, UV_*,
                           ADMIN_PYTHON_VERSION, PHOSPHOR_*
 lock/invokeai-<version>.txt
 scripts/lock.sh           regenerate the lock (laptop)
-scripts/build-installer.sh  pack a release tree into local-ig-install-<version>.sh
+scripts/build-installer.sh  pack a release tree into golem-studio-install-<version>.sh
 scripts/release.sh        lint + test + build installer + gh release create with the commands (laptop)
 scripts/e2e-cpu.sh        laptop end-to-end test (§11)
 scripts/test-app.sh       the app's tests (laptop)
-scripts/phosphor-map.py   icon names → Phosphor codepoints (app/qml/LocalIg/Ph.js)
+scripts/phosphor-map.py   icon names → Phosphor codepoints (app/qml/GolemStudio/Ph.js)
 design/admin/             the Claude Design export's artboards, tokens and the derived states s1–s19
 docs/                     the owner's guides (FIRST-IMAGE, MODELS, TROUBLESHOOTING, COMMANDS; shipped to
-                          ~/local-ig/docs) and the plans (ADMIN-PLAN, IMPORT-PLAN, PROGRESS)
+                          ~/golem-studio/docs) and the plans (ADMIN-PLAN, IMPORT-PLAN, PROGRESS)
 tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send/curl/uv; a fake Invoke API
 ```
 
@@ -283,10 +277,10 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
    - Tests: 88 bats tests and the end-to-end test (§11).
 3. ✅ **Proven on the rig, 2026-09-28**: v0.2.0 passes on the rig and from the laptop.
    - The driver was 595.99.02; `nvidia-smi` showed the RTX 4090 at CUDA 13.2.
-   - VRAM before `local-ig start`: **1,773 MiB**. That's the desktop, Steam and Battle.net.
+   - VRAM before `golem-studio start`: **1,773 MiB**. That's the desktop, Steam and Battle.net.
    - With a model loaded: **9,752 MiB**. Invoke's Python process
      (`…invokeai-6.14.2-0ae8298d/.venv/bin/python`) used 7,676 MiB.
-   - After `local-ig stop`: **1,766 MiB**, and Invoke's process was gone from `nvidia-smi`. All
+   - After `golem-studio stop`: **1,766 MiB**, and Invoke's process was gone from `nvidia-smi`. All
      the VRAM Invoke used was released.
    - `start --open` opened the UI, and the laptop reached it at http://10.10.51.45:8188.
    - Doc fixes it turned up:
@@ -312,30 +306,33 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
    README and guides in docs/. Tests: 150 bats tests, 20 app tests, the end-to-end import step.
    Released as 0.4.0 (pre-release); its rig checks are in IMPORT-PLAN.md §6.
 8. ✅ **App icon** (0.4.0): the design's sparkle on Nocturne's dark tile with an accent outline
-   (variant A of three the owner was shown), `desktop/local-ig.svg`, for the launcher and the
+   (variant A of three the owner was shown), `desktop/golem-studio.svg`, for the launcher and the
    window; the tray draws the same path. Checked at 16–128 px with Qt's SVG renderer.
 9. ✅ **0.4.0 passed on the rig, 2026-09-28** (IMPORT-PLAN.md §6) and is a full release. Invoke
    shows a moved preview only for LoRAs named `<name>.png/.jpg/.jpeg/.webp` (checked in its code);
    docs/MODELS.md says so.
-10. **InvokeAI 7** (0.5.0), built 2026-12-29, not yet checked on the rig: the pins, the PyTorch build
-    taken from the lock, accounts kept off, clearer build failures, and files Invoke can't identify
-    reported as failed.
+10. **InvokeAI 7** (0.5.0, 2026-12-29): the pins, the PyTorch build taken from the lock, accounts kept
+    off, clearer build failures, and files Invoke can't identify reported as failed. It didn't
+    install on the rig (triton's hash, §3).
+11. **Golem Studio** (0.6.0), built 2026-12-29, not yet checked on the rig: that fix, the new name
+    everywhere, the ComfyUI and local-ig upgrade code removed, the newest versions, and the
+    package and vulnerability checks at release time.
 
 ## 11. Testing: what can and can't be proven on the laptop
 
 | On the laptop | Only on the rig |
 |---|---|
 | shellcheck on everything | Real CUDA with torch cu130 on the rig's driver |
-| 150 bats tests: control script, installer, upgrade and migration, update with the driver check, rollback with DB restore, uninstall, models sync, model inspect/scan/import, the queue and graceful stops, jobs, the app's install/upgrade/removal | VRAM freed after stop (`nvidia-smi`) |
+| 146 bats tests: control script, installer, upgrade, update with the driver check, rollback with DB restore, uninstall, models sync, model inspect/scan/import, the queue and graceful stops, jobs, the app's install/upgrade/removal | VRAM freed after stop (`nvidia-smi`) |
 | 21 app tests (`scripts/test-app.sh`): close/quit rules, graceful stops, jobs, single instance, Add models, the tray drawing the icon's sparkle, every screen loading warning-free | The tray, notifications and the window on the rig's Plasma; the Stream Deck launching the app; dropping files from Dolphin |
-| The lock syncs with every hash verified | GPU-busy threshold against a real game |
+| `scripts/check-lock.sh`: the rig's CUDA packages and the app's really install, every hash verified; `scripts/audit.py`: known vulnerabilities | GPU-busy threshold against a real game |
 | `scripts/e2e-cpu.sh`, with CPU torch and real systemd (below) | Your real checkpoints: identification, v-pred, generation quality |
 | | Reference images and outpainting |
 | | Laptop → rig access |
 
 `scripts/e2e-cpu.sh` runs these steps in order:
-1. Install **v0.1.2 (ComfyUI)** from its git tag and use it once.
-2. The **0.2 installer migrates it while it's running**.
+1. A fresh install, pinned to the second-newest InvokeAI.
+2. The same installer again **while it's running**: stopped, upgraded, started again.
 3. InvokeAI answers on the LAN.
 4. A real 8.8 MB SDXL LoRA is registered **in place** by the background sync. A copy of it in
    a Downloads folder on another filesystem is imported as a job: copied, verified, the original
@@ -407,15 +404,15 @@ when the phase starts.
 2026-09-28:
 - **InvokeAI replaces ComfyUI** as engine and interface. Neither ComfyUI's node graph nor SwarmUI
   suited the owner. Invoke's own launcher app isn't used.
-- **`local-ig update` uses each Invoke release's own `uv.lock`**, not a fresh resolution.
+- **`golem-studio update` uses each Invoke release's own `uv.lock`**, not a fresh resolution.
 - **Port stays 8188.**
-- **ComfyUI leftovers move to `~/local-ig-user/comfyui-legacy/`**, and the README says
+- **ComfyUI leftovers move to `~/golem-studio-user/comfyui-legacy/`**, and the README says
   `--purge-user` removes them.
 - The rig's NVIDIA driver is **595.99**. Nobara lags upstream, so updates check the driver
   before offering a new CUDA build.
 - The **admin app** is the next phase, after v0.2.0 passes on the rig (§16).
 - **Admin app plan approved** (docs/ADMIN-PLAN.md §11): the app is the one interface; the toggle
-  launcher and `local-ig toggle` are removed and the Stream Deck launches the app; the tray exists
+  launcher and `golem-studio toggle` are removed and the Stream Deck launches the app; the tray exists
   only while the app is open; stopping while generating offers to wait for the queue or cancel the
   whole queue; update checks at app start for the badge only; Google Sans Flex/Code fonts; the
   design's custom title bar, following Deckhand and Fleuron.
@@ -426,9 +423,9 @@ when the phase starts.
 |---|---|---|
 | v0.1.x | ComfyUI engine: service, control script, installer, update/rollback, uninstall | Superseded by v0.2.0; never run on the rig |
 | **v0.2.0** | **InvokeAI replaces ComfyUI**: engine, model sync, Invoke-lock updates, migration (§3–§11) | **Done.** Released 2026-09-28; proven on the rig (§10) |
-| **Admin app (0.3.0)** | The Local IG app: the one interface for local-ig (§16) | **Done.** Released 2026-09-28; passed on the rig |
+| **Admin app (0.3.0)** | The Golem Studio app: the one interface for golem-studio (§16) | **Done.** Released 2026-09-28; passed on the rig |
 | **Model import (0.4.0)** | Add models from Downloads in the app (docs/IMPORT-PLAN.md), the docs restructure, the app icon | **Done.** Released 2026-09-28; passed on the rig |
-| **InvokeAI 7 (0.5.0)** | The engine works again on InvokeAI 7; first release of the Golem Studio plan | Built; rig check pending |
+| **InvokeAI 7 and the new name (0.6.0)** | The engine works again on InvokeAI 7 and local-ig becomes Golem Studio; first release of the Golem Studio plan (0.5.0 didn't install) | Built; rig check pending |
 | Next | Golem Studio's page with three buttons: New concept, Show her back, Make her walk | Agreed 2026-12-29; not started |
 | Later | Ultrawide wallpapers (§12), reworked as a Canvas procedure | Not started |
 
@@ -449,8 +446,8 @@ These facts, checked in InvokeAI 6.14.2's docs and source, shaped the design in 
     it. The body can override `prediction_type`.
   - Downloaded models always go into `models_dir`.
   - Deleting a model deletes its files **only if they're inside `models_dir`**, hence
-    `models_dir = ~/local-ig-models/invoke/`.
-  - `scan_models_on_startup` is meant for testing only, so it isn't used; `local-ig models sync`
+    `models_dir = ~/golem-studio-models/invoke/`.
+  - `scan_models_on_startup` is meant for testing only, so it isn't used; `golem-studio models sync`
     does the registering instead.
 - **V-pred.**
   - 6.14.2 probes every SDXL checkpoint as epsilon and ignores the `v_pred` key. The Prediction
@@ -465,19 +462,19 @@ These facts, checked in InvokeAI 6.14.2's docs and source, shaped the design in 
   - PatchMatch needs system OpenCV on Linux, so it's off; LaMa is the default infill.
   - SDXL prompts use the penultimate CLIP layer (CLIP skip 2).
 
-## 16. Admin app: Local IG (0.3.0)
+## 16. Admin app: Golem Studio (0.3.0)
 
 The full plan, decisions and status are in [docs/ADMIN-PLAN.md](docs/ADMIN-PLAN.md); the design is
 in [design/admin/MOCKUPS.md](design/admin/MOCKUPS.md). In short:
 
 - **The one interface.** Start and stop, Open Invoke, logs, updates (with the driver check and
-  Invoke's release notes), verify, model sync, rollback and uninstall. The `local-ig` commands are
+  Invoke's release notes), verify, model sync, rollback and uninstall. The `golem-studio` commands are
   the engine it drives; `toggle` and its launcher are gone, and the Stream Deck launches the app.
-- **PySide6 with Qt Quick**, in its own venv (`~/local-ig/admin`, hashed lock `lock/admin.txt`),
+- **PySide6 with Qt Quick**, in its own venv (`~/golem-studio/admin`, hashed lock `lock/admin.txt`),
   bringing its own Qt. Nocturne from the design; Google Sans Flex/Code with Noto fallbacks;
   Phosphor icons downloaded at install time with checksums.
-- **It only runs `local-ig` commands.** Queries run as short read-only processes; every change runs
-  as a detached `local-ig job run` in a transient user unit, so the app quitting or crashing can't
+- **It only runs `golem-studio` commands.** Queries run as short read-only processes; every change runs
+  as a detached `golem-studio job run` in a transient user unit, so the app quitting or crashing can't
   interrupt it, and a restarted app re-attaches.
 - **Closing and quitting.** X hides to the tray (a notice once). Quit is in the tray menu and the
   app menu; with InvokeAI running it asks: stop Invoke and quit, quit and leave it running, or

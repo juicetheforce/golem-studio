@@ -1,6 +1,6 @@
 # Your first image in Invoke
 
-From **Start** in the Local IG app to a finished picture, with Illustrious and NoobAI checkpoints:
+From **Start** in the Golem Studio app to a finished picture, with Illustrious and NoobAI checkpoints:
 the Civitai settings, prompting in tags, sizes, reference images and widening a picture. Back to
 the [README](../README.md). Getting models in is in [MODELS.md](MODELS.md).
 
@@ -19,7 +19,7 @@ the [README](../README.md). Getting models in is in [MODELS.md](MODELS.md).
 4. **Set the size** with **Aspect** / **Width** / **Height**. See [Resolution](#resolution).
 5. **Apply the model's recommended settings** (below): **Scheduler**, **Steps**, **CFG Scale**.
 6. Click **Invoke**. The image appears in the gallery and is saved under
-   `~/Pictures/local-ig/images/`.
+   `~/Pictures/golem-studio/images/`.
 
 ## The Civitai page's settings override the defaults
 
@@ -110,7 +110,7 @@ type, so a template holding only a negative prompt saves pasting it every time.
 4. Paste the negative above into its **Negative Prompt**, and save.
 5. Select the template before generating. Its negative is added to every image.
 
-Templates live in Invoke's database in `~/local-ig-user/invokeai/`, so they survive updates.
+Templates live in Invoke's database in `~/golem-studio-user/invokeai/`, so they survive updates.
 Make one per model family if their cards differ, e.g. one for NoobAI and one for Illustrious.
 
 More prompting tips:
@@ -154,7 +154,7 @@ SDXL this uses an IP-Adapter model.
 
 1. **One-time setup:** in the **Models** tab, open **Starter Models** and install **Standard
    Reference (IP Adapter ViT-H)**. It pulls in the image encoder it needs. It's saved in
-   `~/local-ig-models/invoke/`.
+   `~/golem-studio-models/invoke/`.
 2. **Add the reference:**
    - In the Generate tab, add a **Global Reference Image** and drop an image onto it, from the
      gallery or from your files.
@@ -188,7 +188,7 @@ This keeps a 16:9 picture's subject intact while adding more scene at the sides:
 5. If you get several attempts, pick the best one in the staging bar that appears under the
    canvas. Repeat to widen further; smaller steps look more natural than one huge one.
 6. **Save Canvas to Gallery** (right-click the canvas) saves the whole widened picture to
-   `~/Pictures/local-ig/images/`.
+   `~/Pictures/golem-studio/images/`.
 
 PatchMatch, the other common infill, is turned off here because building it needs OpenCV
 installed system-wide. LaMa works well for outpainting.

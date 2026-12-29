@@ -5,12 +5,12 @@ load helper
 
 setup() {
   common_setup
-  export LOCAL_IG_MIN_FREE_GB=0
+  export GOLEM_STUDIO_MIN_FREE_GB=0
   export TMPDIR=$BATS_TEST_TMPDIR/tmp; mkdir -p "$TMPDIR"
   make_release "$BATS_TEST_TMPDIR/tree" 1.0.0 0.9.0
-  INST=$BATS_TEST_TMPDIR/out/local-ig-install-0.9.0.sh
+  INST=$BATS_TEST_TMPDIR/out/golem-studio-install-0.9.0.sh
   "$REPO/scripts/build-installer.sh" "$BATS_TEST_TMPDIR/tree" "$INST" >/dev/null
-  H=$HOME/local-ig
+  H=$HOME/golem-studio
 }
 
 tmp_empty() { [ -z "$(ls -A "$TMPDIR")" ]; }
@@ -92,22 +92,22 @@ tmp_empty() { [ -z "$(ls -A "$TMPDIR")" ]; }
 
 @test "--uninstall removes an install and keeps the data" {
   bash "$INST"
-  touch "$HOME/Pictures/local-ig/i.png"
+  touch "$HOME/Pictures/golem-studio/i.png"
   run bash "$INST" --uninstall
   [ "$status" -eq 0 ]
   [ ! -e "$H" ]
-  [ -f "$HOME/Pictures/local-ig/i.png" ]
+  [ -f "$HOME/Pictures/golem-studio/i.png" ]
   tmp_empty
 }
 
 @test "--uninstall --purge-images asks for the typed confirmation" {
   bash "$INST"
-  touch "$HOME/Pictures/local-ig/i.png"
+  touch "$HOME/Pictures/golem-studio/i.png"
   run "$REPO/tests/with-tty" "delete images" bash "$INST" --uninstall --purge-images
   [ "$status" -eq 0 ]
   [[ $output == *'Type "delete images" to confirm'* ]]
-  [ ! -e "$HOME/Pictures/local-ig" ]
-  [ -d "$HOME/local-ig-models" ]
+  [ ! -e "$HOME/Pictures/golem-studio" ]
+  [ -d "$HOME/golem-studio-models" ]
   tmp_empty
 }
 

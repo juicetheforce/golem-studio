@@ -1,0 +1,33 @@
+# golem-studio — InvokeAI as an on/off user service.
+# Deliberately NO [Install] section: it can't be enabled, so it never starts at boot or login.
+# Start/stop it with `golem-studio start|stop`. install.sh fills in the @…@ paths.
+[Unit]
+Description=golem-studio (InvokeAI)
+Documentation=file://@GS_HOME@/README.md
+
+[Service]
+Type=exec
+Environment=PORT=8188
+EnvironmentFile=-@GS_HOME@/config/golem-studio.conf
+Environment=PYTHONUNBUFFERED=1
+# Keep PyTorch/Triton compile caches inside the install folder, not in /tmp or ~/.triton.
+Environment=TORCHINDUCTOR_CACHE_DIR=@GS_HOME@/cache/torchinductor TRITON_CACHE_DIR=@GS_HOME@/cache/triton
+# Where Invoke keeps things. Environment variables override invokeai.yaml, so these can't be
+# changed by accident from Invoke's settings: LAN access, images in ~/Pictures, and Invoke's own
+# models folder inside ~/golem-studio-models (Invoke only ever deletes model files inside that folder).
+Environment=INVOKEAI_HOST=0.0.0.0 INVOKEAI_OUTPUTS_DIR=@GS_OUTPUT@ INVOKEAI_MODELS_DIR=@GS_MODELS@/invoke
+Environment=INVOKEAI_LOG_FORMAT=plain
+# No sign-in, as before InvokeAI 7, which turns it on by default: golem-studio's own calls (model sync,
+# queue, graceful stop) have no account. Set here because 7 writes `multiuser: true` into
+# invokeai.yaml, which 6.14 would otherwise obey after a rollback.
+Environment=INVOKEAI_MULTIUSER=false
+WorkingDirectory=@GS_USER@/invokeai
+# The port comes from golem-studio.conf; systemd expands ${PORT} here, env passes it on to Invoke.
+ExecStart=/usr/bin/env INVOKEAI_PORT=${PORT} @GS_HOME@/current/.venv/bin/invokeai-web --root @GS_USER@/invokeai
+# Stop = SIGTERM to every process in the cgroup, SIGKILL whatever is left after 20 s.
+KillMode=control-group
+KillSignal=SIGTERM
+TimeoutStopSec=20
+SendSIGKILL=yes
+# A crash leaves it off: no surprise VRAM use in the middle of a game.
+Restart=no

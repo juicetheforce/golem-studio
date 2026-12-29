@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
 echo "xdg-open $*" >> "$STUB_DIR/calls.log"
-# A browser started from here must not inherit local-ig's lock fd (9).
+# A browser started from here must not inherit golem-studio's lock fd (9).
 [[ -e /proc/$$/fd/9 ]] && echo "xdg-open inherited fd 9" >> "$STUB_DIR/calls.log"
 exit 0

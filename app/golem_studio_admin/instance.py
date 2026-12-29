@@ -1,4 +1,4 @@
-"""One Local IG at a time. A second launch (the Stream Deck, the launcher) hands its Wayland
+"""One Golem Studio at a time. A second launch (the Stream Deck, the launcher) hands its Wayland
 activation token to the running app over a local socket and exits; the running app uses the token
 to bring its window forward. Without the token, KWin may only flag the window in the taskbar.
 """

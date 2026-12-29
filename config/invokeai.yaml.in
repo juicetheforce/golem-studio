@@ -3,9 +3,9 @@ schema_version: 4.0.3
 
 # Put user settings here - see https://invoke.ai/configuration/invokeai-yaml/
 #
-# Written once by local-ig; your edits are kept on upgrades. The local-ig service sets the host,
-# port, image folder (~/Pictures/local-ig) and Invoke's models folder (~/local-ig-models/invoke),
-# so changing those here has no effect. The port is PORT in ~/local-ig/config/local-ig.conf.
+# Written once by golem-studio; your edits are kept on upgrades. The golem-studio service sets the host,
+# port, image folder (~/Pictures/golem-studio) and Invoke's models folder (~/golem-studio-models/invoke),
+# so changing those here has no effect. The port is PORT in ~/golem-studio/config/golem-studio.conf.
 
 # Fast, parallel model hashing (the rig's models are on NVMe).
 hashing_algorithm: blake3_multi

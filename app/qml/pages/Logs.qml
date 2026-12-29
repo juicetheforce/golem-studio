@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import LocalIg
-import "../LocalIg/Fmt.js" as Fmt
+import GolemStudio
+import "../GolemStudio/Fmt.js" as Fmt
 
 // Logs (1k): InvokeAI's journal, followed live, with a level filter, text filter, Follow, Copy
 // and Save. The status stays in the strip at the top.

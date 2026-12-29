@@ -4,7 +4,7 @@ echo "systemctl $*" >> "$STUB_DIR/calls.log"
 [[ $1 == --user ]] && shift
 cmd=$1; shift
 unit=""; for a in "$@"; do [[ $a == *.service ]] && unit=$a; done
-case $unit in local-ig-smoke.service) port=18188 ;; *) port=8188 ;; esac
+case $unit in golem-studio-smoke.service) port=18188 ;; *) port=8188 ;; esac
 case $cmd in
   is-active)
     if [[ -f $STUB_DIR/active.$unit ]]; then [[ $1 == --quiet ]] || echo active; exit 0; fi
@@ -15,7 +15,7 @@ case $cmd in
     exit 0 ;;
   stop)
     rm -f "$STUB_DIR/active.$unit" "$STUB_DIR/http_up.$port"
-    if [[ $unit == local-ig.service ]]; then
+    if [[ $unit == golem-studio.service ]]; then
       [[ -f $STUB_DIR/vram_after_stop ]] && cp "$STUB_DIR/vram_after_stop" "$STUB_DIR/vram"
       if [[ -f $STUB_DIR/kill_on_stop ]]; then
         while read -r p; do kill "$p" 2>/dev/null; done < "$STUB_DIR/kill_on_stop"
@@ -23,7 +23,7 @@ case $cmd in
     fi
     exit 0 ;;
   show)
-    if [[ " $* " == *" ControlGroup "* ]]; then echo /fake.slice/local-ig.service; exit 0; fi
+    if [[ " $* " == *" ControlGroup "* ]]; then echo /fake.slice/golem-studio.service; exit 0; fi
     # Properties for status --json. $STUB_DIR/state.<unit> overrides ActiveState (failed, activating…).
     if [[ -f $STUB_DIR/state.$unit ]]; then st=$(cat "$STUB_DIR/state.$unit")
     elif [[ -f $STUB_DIR/active.$unit ]]; then st=active; else st=inactive; fi

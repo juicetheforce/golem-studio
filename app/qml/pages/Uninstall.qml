@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import LocalIg
+import GolemStudio
 
 // Maintenance → Uninstall (s17): keeps models, images and Invoke's settings unless unticked; each
 // purge needs the CLI's own phrase typed, and the CLI checks it again (--confirm).
@@ -12,26 +12,26 @@ Item {
     Component.onCompleted: app.loadPlan()
 
     function size(mb) { return mb === null || mb === undefined ? "" : mb >= 1024 ? (mb / 1024).toFixed(mb >= 10240 ? 0 : 1) + " GB" : mb + " MB" }
-    function tilde(p) { var h = (plan && plan.remove && plan.remove.length) ? plan.remove[0].path.replace(/\/local-ig$/, "") : ""; return h && p.indexOf(h) === 0 ? "~" + p.slice(h.length) : p }
+    function tilde(p) { var h = (plan && plan.remove && plan.remove.length) ? plan.remove[0].path.replace(/\/golem-studio$/, "") : ""; return h && p.indexOf(h) === 0 ? "~" + p.slice(h.length) : p }
 
     Column {
         x: 24; y: 24; width: parent.width - 54; spacing: 16
-        Text { text: "Remove local-ig"; font.family: Theme.ui; font.pixelSize: 24; font.weight: Font.Medium; color: Theme.text }
+        Text { text: "Remove golem-studio"; font.family: Theme.ui; font.pixelSize: 24; font.weight: Font.Medium; color: Theme.text }
         Text {
             width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2
             font.family: Theme.ui; font.pixelSize: 13; color: Theme.n400
             text: page.removing
-                  ? (page.job.done ? (page.job.exit === 0 ? "Removed. This window closes now." : (page.job.message || "It didn't finish.")) : "Removing… InvokeAI is stopped first (after its queue), then ~/local-ig, the service, the launcher and this app.")
-                  : "Stops InvokeAI (after its queue) and removes ~/local-ig, the service, the launcher and this app. Your models, images and Invoke's settings are kept unless you choose otherwise. You can install again later and pick everything up."
+                  ? (page.job.done ? (page.job.exit === 0 ? "Removed. This window closes now." : (page.job.message || "It didn't finish.")) : "Removing… InvokeAI is stopped first (after its queue), then ~/golem-studio, the service, the launcher and this app.")
+                  : "Stops InvokeAI (after its queue) and removes ~/golem-studio, the service, the launcher and this app. Your models, images and Invoke's settings are kept unless you choose otherwise. You can install again later and pick everything up."
         }
         Bar { visible: page.removing && !page.job.done; width: parent.width }
-        NButton { visible: !page.removing; icon: "trash"; text: "Remove local-ig…"; enabled: !!page.plan && !(app.job && app.job.active); onClicked: dlg.open() }
+        NButton { visible: !page.removing; icon: "trash"; text: "Remove golem-studio…"; enabled: !!page.plan && !(app.job && app.job.active); onClicked: dlg.open() }
     }
 
     ModalDialog {
         id: dlg
         parent: win.contentItem
-        title: "Remove local-ig and this app?"; icon: "trash"; dialogWidth: 520
+        title: "Remove golem-studio and this app?"; icon: "trash"; dialogWidth: 520
         property var keep: page.plan ? page.plan.keep : []
         property var unticked: ({})
         property var typed: ({})
@@ -66,7 +66,7 @@ Item {
                             text: ({"--purge-models": "Keep my models", "--purge-images": "Keep my images", "--purge-user": "Keep Invoke's settings, gallery and workflows"})[modelData.purge] || modelData.path
                             font.family: Theme.ui; font.pixelSize: 14; color: Theme.text
                         }
-                        Text { text: page.tilde(modelData.path) + (modelData.purge === "--purge-user" ? " (and the old ComfyUI data)" : ""); font.family: Theme.mono; font.pixelSize: 11; color: Theme.n500 }
+                        Text { text: page.tilde(modelData.path); font.family: Theme.mono; font.pixelSize: 11; color: Theme.n500 }
                     }
                     Text { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: page.size(modelData.size_mb); font.family: Theme.ui; font.pixelSize: 12; color: Theme.n500 }
                     MouseArea {
@@ -95,7 +95,7 @@ Item {
                 anchors.right: parent.right; spacing: 8
                 NButton { text: "Cancel"; onClicked: dlg.close() }
                 NButton {
-                    kind: "primary"; text: "Remove local-ig"; enabled: dlg.ready
+                    kind: "primary"; text: "Remove golem-studio"; enabled: dlg.ready
                     onClicked: {
                         var purges = [], phrases = []
                         for (var i = 0; i < dlg.keep.length; i++)

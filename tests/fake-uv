@@ -6,7 +6,7 @@ case $1 in
   pip)
     case $2 in
       freeze) echo "torch==0.0+cu128" ;;
-      sync) if [[ -f $STUB_DIR/sync_fails && $* == *--torch-backend* ]]; then
+      sync) if [[ -f $STUB_DIR/sync_fails && $* == *--default-index* ]]; then
           echo "error: No solution found when resolving dependencies" >&2; exit 1
         fi ;;
     esac ;;
@@ -23,10 +23,10 @@ case $1 in
     cat > "$dir/bin/python" <<'PY'
 #!/usr/bin/env bash
 echo "python $*" >> "$STUB_DIR/calls.log"
-# The Local IG app's venv: its --self-check (verify), or the app itself (relaunched after an upgrade).
+# The Golem Studio app's venv: its --self-check (verify), or the app itself (relaunched after an upgrade).
 case "$*" in
   *--self-check*) echo '{"qml": true, "errors": [], "ui_font": "Google Sans Flex", "mono_font": "Google Sans Code", "preferred_fonts": true, "phosphor": true}'; exit 0 ;;
-  *local_ig_admin*) exit 0 ;;
+  *golem_studio_admin*) exit 0 ;;
 esac
 [[ -f $STUB_DIR/torch_fails ]] && { echo "CUDA not available" >&2; exit 1; }
 echo "torch 0.0 fake"

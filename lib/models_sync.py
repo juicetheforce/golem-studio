@@ -1,4 +1,4 @@
-"""Register model files under ~/local-ig-models with InvokeAI, in place (`local-ig models sync`).
+"""Register model files under ~/golem-studio-models with InvokeAI, in place (`golem-studio models sync`).
 
 Files are never copied, moved or deleted: each unregistered file is installed with `inplace=true`,
 so Invoke records its path. SDXL checkpoints carrying the `v_pred` marker are registered with
@@ -72,7 +72,7 @@ def job_error(job):
 
 def notify(summary, body, urgency="normal"):
     try:
-        subprocess.run(["notify-send", "--app-name=local-ig", f"--urgency={urgency}", summary, body],
+        subprocess.run(["notify-send", "--app-name=golem-studio", f"--urgency={urgency}", summary, body],
                        check=False, timeout=10, capture_output=True)
     except (OSError, subprocess.SubprocessError):
         pass
@@ -81,7 +81,7 @@ def notify(summary, body, urgency="normal"):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--port", type=int, required=True)
-    ap.add_argument("--models-dir", required=True, help="your model folders (~/local-ig-models)")
+    ap.add_argument("--models-dir", required=True, help="your model folders (~/golem-studio-models)")
     ap.add_argument("--invoke-models-dir", required=True, help="Invoke's own folder, skipped")
     ap.add_argument("--json", action="store_true", help="machine-readable summary")
     ap.add_argument("--notify", action="store_true", help="desktop notification if anything changed")
@@ -197,7 +197,7 @@ def main():
             parts.append(f"{len(registered)} new model(s) registered: "
                          + ", ".join((j.get("name") or os.path.basename(j["path"])) for j in registered[:5]))
         if failed:
-            parts.append(f"{len(failed)} could not be registered (local-ig models sync shows why)")
+            parts.append(f"{len(failed)} could not be registered (golem-studio models sync shows why)")
         if missing:
             parts.append(f"{len(missing)} registered model file(s) missing")
         notify("InvokeAI models", "\n".join(parts), "critical" if failed else "normal")

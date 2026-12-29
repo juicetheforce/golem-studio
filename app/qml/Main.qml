@@ -1,12 +1,12 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import LocalIg
+import GolemStudio
 
 // The window: 1b's side rail with the pages, the dialogs that belong to the whole app (stop while
 // generating, quit, the app menu) and a banner for the last error.
 ApplicationWindow {
     id: win
-    title: "Local IG"
+    title: "Golem Studio"
     visible: false
     width: 860; height: 560
     minimumWidth: 760; minimumHeight: 520
@@ -80,7 +80,7 @@ ApplicationWindow {
                 font.family: Theme.mono; font.pixelSize: 11; color: Theme.n500
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: app.copy("http://" + parent.text) }
             }
-            Text { text: "local-ig " + (win.s.local_ig_version || ""); font.family: Theme.ui; font.pixelSize: 11; color: Theme.n600 }
+            Text { text: "golem-studio " + (win.s.golem_studio_version || ""); font.family: Theme.ui; font.pixelSize: 11; color: Theme.n600 }
         }
 
         // --- the page ---
@@ -146,7 +146,7 @@ ApplicationWindow {
                     {icon: "copy", text: "Copy laptop address", key: (win.s.lan_ip || "") + ":" + (win.s.port || ""), act: "copy", on: true},
                     {icon: "folder-open", text: "Open images folder", key: "", act: "images", on: true},
                     {sep: true},
-                    {icon: "info", text: "About Local IG", key: "", act: "about", on: true},
+                    {icon: "info", text: "About Golem Studio", key: "", act: "about", on: true},
                     {sep: true},
                     {icon: "power", text: "Quit", key: "Ctrl+Q", act: "quit", on: true}
                 ]
@@ -218,7 +218,7 @@ ApplicationWindow {
     // --- s8: quitting while Invoke is running ---
     ModalDialog {
         id: quitDialog
-        title: "Quit Local IG?"; dialogWidth: 590
+        title: "Quit Golem Studio?"; dialogWidth: 590
         Text {
             width: parent.width; wrapMode: Text.Wrap
             font.family: Theme.ui; font.pixelSize: 14; color: Theme.n300
@@ -238,12 +238,12 @@ ApplicationWindow {
 
     ModalDialog {
         id: aboutDialog
-        title: "Local IG"; icon: "sparkle"; dialogWidth: 420
+        title: "Golem Studio"; icon: "sparkle"; dialogWidth: 420
         Text {
             width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.3
             font.family: Theme.ui; font.pixelSize: 13; color: Theme.n300
-            text: "local-ig " + (win.s.local_ig_version || "?") + " · InvokeAI " + (win.s.invoke_version || "?")
-                + "\nInvokeAI on this rig, on and off. The app runs local-ig's commands; "
+            text: "golem-studio " + (win.s.golem_studio_version || "?") + " · InvokeAI " + (win.s.invoke_version || "?")
+                + "\nInvokeAI on this rig, on and off. The app runs golem-studio's commands; "
                 + "Invoke's own settings stay in Invoke."
         }
         Item { width: parent.width; height: 34; NButton { anchors.right: parent.right; text: "Close"; onClicked: aboutDialog.close() } }

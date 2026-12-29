@@ -1,10 +1,10 @@
 # Mockup index
 
-Screenshots are in `mockups/<id>.png` (2x scale). The rendered HTML for each artboard is in `markup/<id>.html`, the component CSS is in `mockup.css`, and the design values are in `TOKENS.md`. The original Claude Design export lives on the laptop in `~/local-ai-generator-admin-ui/`; the design itself is `project/Local IG Admin.dc.html`, and `project/Local IG Admin.html` is the self-contained bundle to open in a browser. The export isn't copied into this repo.
+Screenshots are in `mockups/<id>.png` (2x scale). The rendered HTML for each artboard is in `markup/<id>.html`, the component CSS is in `mockup.css`, and the design values are in `TOKENS.md`. The original Claude Design export lives on the laptop in `~/local-ai-generator-admin-ui/`; the design itself is `project/Golem Studio Admin.dc.html`, and `project/Golem Studio Admin.html` is the self-contained bundle to open in a browser. The export isn't copied into this repo.
 
 Quoted text is the designer's own description of each artboard. The icons are Phosphor (regular weight), the design's icon set.
 
-## Turn 1: Local IG — service admin, four main-screen directions + maintenance states
+## Turn 1: Golem Studio — service admin, four main-screen directions + maintenance states
 
 > Assumptions: Linux desktop window (KDE Plasma, client-side decorations), resizable; cards shown at 860×560. Household user, so the opening view answers only "is it on, is it busy, take me to Invoke". Maintenance is its own page, never on the front. Live numbers are placeholders (RTX 4070, 12 GB). Codebase folder wasn't readable from here — copy and naming follow the brief.
 
@@ -90,7 +90,7 @@ The export ends with the designer's suggestions for a next turn:
 
 Added to the export later on 2026-09-28. The plan for it is [docs/IMPORT-PLAN.md](../../docs/IMPORT-PLAN.md); it
 changes the dialog in places (move or copy instead of "delete the originals", real folders under
-`~/local-ig-models`, duplicate detection). Built 2026-09-28; IMPORT-PLAN.md §6 lists where the
+`~/golem-studio-models`, duplicate detection). Built 2026-09-28; IMPORT-PLAN.md §6 lists where the
 build differs.
 
 ### 2a — Models page with Add models
@@ -114,7 +114,7 @@ The export ends turn 2 with the designer's suggestions:
 - **1b (side rail) is the home screen**, borrowing 1d's status line (Invoke version, GPU, uptime).
 - **Maintenance is a page inside 1b's rail**, with Updates, Verify, Models and Rollback inside it (and Uninstall), instead of 1e's top tabs.
 - **The numbers in the mockups are placeholders** (RTX 4070, 12 GB, Invoke 5.4.x, port 9090, 127.0.0.1). The app shows real values: RTX 4090, 24 GB, the installed Invoke version, port 8188 on 0.0.0.0.
-- **Update screen:** shows the driver check from `local-ig update`'s preview; release-notes bullets only if local-ig can actually get them, otherwise the version and package changes.
+- **Update screen:** shows the driver check from `golem-studio update`'s preview; release-notes bullets only if golem-studio can actually get them, otherwise the version and package changes.
 - **States the export doesn't draw** (Off, starting, stopping, game-using-GPU with Start anyway, tray icon and menu, notifications, quit dialog) are derived from 1b's style. They're below, under "Derived states".
 - **Mockups are a guide, not a spec** (standing rule, CLAUDE.md): as close as is practical in
   layout, hierarchy, spacing, colour and feel; every value in them is a placeholder, and the app
@@ -122,7 +122,7 @@ The export ends turn 2 with the designer's suggestions:
   equivalent, noted.
 - **Fonts:** Google Sans Flex for UI text and Google Sans Code for the log and numbers (both installed on the rig), falling back to Noto Sans and Noto Sans Mono. The mockups are drawn in Inter, the export's font; the sizes and weights in `TOKENS.md` still apply.
 - **Title bar:** the design's own, built the way Deckhand and Fleuron build theirs (see `docs/ADMIN-PLAN.md` §3).
-- **The app is the one interface.** The toggle launcher and `local-ig toggle` are gone; the Stream Deck launches the app like any other desktop app.
+- **The app is the one interface.** The toggle launcher and `golem-studio toggle` are gone; the Stream Deck launches the app like any other desktop app.
 
 ## Derived states (drawn 2026-09-28, for review)
 
@@ -144,19 +144,19 @@ Start is the one action; Open Invoke is disabled. The gauges show what the deskt
 
 ![s3](states/s3.png)
 
-Shown while `local-ig start` waits for Invoke to answer. No Stop: the start holds local-ig's lock until Invoke answers or times out.
+Shown while `golem-studio start` waits for Invoke to answer. No Stop: the start holds golem-studio's lock until Invoke answers or times out.
 
 ### s4 — Home · stopping
 
 ![s4](states/s4.png)
 
-Through `local-ig stop`; the VRAM gauge falls as the driver frees memory.
+Through `golem-studio stop`; the VRAM gauge falls as the driver frees memory.
 
 ### s5 — Home · off, a game is using the GPU
 
 ![s5](states/s5.png)
 
-Same thresholds as `local-ig start`. Start becomes "Start anyway" (`start --force`).
+Same thresholds as `golem-studio start`. Start becomes "Start anyway" (`start --force`).
 
 ### s6 — Stop while generating
 
@@ -192,7 +192,7 @@ The brand in the title bar opens it; Quit lives here and in the tray menu.
 
 ![s11](states/s11.png)
 
-Maintenance expands in the rail (no top tabs). The driver check from `local-ig update`'s preview comes first. Release-note bullets appear because GitHub's release API returns the notes; package changes are always shown.
+Maintenance expands in the rail (no top tabs). The driver check from `golem-studio update`'s preview comes first. Release-note bullets appear because GitHub's release API returns the notes; package changes are always shown.
 
 ### s12 — Maintenance → Updates: driver too old
 
@@ -204,19 +204,19 @@ Update is disabled and the page says why. The driver numbers are hypothetical; t
 
 ![s13](states/s13.png)
 
-The real steps of `local-ig update`. It runs detached from the app, so closing the window or a crash doesn't interrupt it.
+The real steps of `golem-studio update`. It runs detached from the app, so closing the window or a crash doesn't interrupt it.
 
 ### s14 — Maintenance → Rollback
 
 ![s14](states/s14.png)
 
-local-ig keeps one earlier version. The database caveat (newer images drop out of the gallery) is spelled out.
+golem-studio keeps one earlier version. The database caveat (newer images drop out of the gallery) is spelled out.
 
 ### s15 — Maintenance → Verify
 
 ![s15](states/s15.png)
 
-`local-ig verify` as a checklist, with the raw report to copy and paste back.
+`golem-studio verify` as a checklist, with the raw report to copy and paste back.
 
 ### s16 — Maintenance → Models
 
@@ -240,4 +240,4 @@ The icon is the app's; Plasma draws the menu and tooltip (Breeze), not Nocturne.
 
 ![s19](states/s19.png)
 
-Plasma draws them. The app sends three of its own; the rest come from the local-ig commands it runs.
+Plasma draws them. The app sends three of its own; the rest come from the golem-studio commands it runs.

@@ -1,8 +1,8 @@
 import QtQuick
-import LocalIg
-import "../LocalIg/Fmt.js" as Fmt
+import GolemStudio
+import "../GolemStudio/Fmt.js" as Fmt
 
-// Maintenance → Verify (s15): `local-ig verify --json` as a checklist; the plain report (the one
+// Maintenance → Verify (s15): `golem-studio verify --json` as a checklist; the plain report (the one
 // to paste back) is one click away.
 Item {
     id: page

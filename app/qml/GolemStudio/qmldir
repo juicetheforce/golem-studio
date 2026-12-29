@@ -1,4 +1,4 @@
-module LocalIg
+module GolemStudio
 singleton Theme 1.0 Theme.qml
 Icon 1.0 Icon.qml
 NButton 1.0 NButton.qml

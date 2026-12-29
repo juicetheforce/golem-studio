@@ -1,51 +1,51 @@
 # shellcheck shell=bash
-# Shared helpers for bin/local-ig, install.sh and uninstall.sh.
+# Shared helpers for bin/golem-studio, install.sh and uninstall.sh.
 # Every path can be overridden through the environment so the tests can run against a fake $HOME.
 # shellcheck disable=SC2034  # variables below are used by the scripts that source this file
 
-LIG_HOME=${LOCAL_IG_HOME:-$HOME/local-ig}
-LIG_MODELS=${LOCAL_IG_MODELS:-$HOME/local-ig-models}
-LIG_USER=${LOCAL_IG_USER:-$HOME/local-ig-user}
-LIG_OUTPUT=${LOCAL_IG_OUTPUT:-$HOME/Pictures/local-ig}
-LIG_UNIT=local-ig.service
-LIG_UNIT_DIR=${LOCAL_IG_UNIT_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user}
-LIG_APPS_DIR=${LOCAL_IG_APPS_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/applications}
-LIG_BIN_LINK=${LOCAL_IG_BIN_LINK:-$HOME/.local/bin/local-ig}
-LIG_CGROUP_ROOT=${LOCAL_IG_CGROUP_ROOT:-/sys/fs/cgroup}
-LIG_MARKER=.local-ig-install   # present in $LIG_HOME; uninstall refuses to delete a dir without it
-LIG_INVOKE_ROOT=$LIG_USER/invokeai     # InvokeAI's root: invokeai.yaml, databases/, presets, …
-LIG_INVOKE_MODELS=$LIG_MODELS/invoke   # Invoke-managed models dir (downloads through Invoke's UI)
-LIG_INVOKE_DB=$LIG_INVOKE_ROOT/databases/invokeai.db
+GS_HOME=${GOLEM_STUDIO_HOME:-$HOME/golem-studio}
+GS_MODELS=${GOLEM_STUDIO_MODELS:-$HOME/golem-studio-models}
+GS_USER=${GOLEM_STUDIO_USER:-$HOME/golem-studio-user}
+GS_OUTPUT=${GOLEM_STUDIO_OUTPUT:-$HOME/Pictures/golem-studio}
+GS_UNIT=golem-studio.service
+GS_UNIT_DIR=${GOLEM_STUDIO_UNIT_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user}
+GS_APPS_DIR=${GOLEM_STUDIO_APPS_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/applications}
+GS_BIN_LINK=${GOLEM_STUDIO_BIN_LINK:-$HOME/.local/bin/golem-studio}
+GS_CGROUP_ROOT=${GOLEM_STUDIO_CGROUP_ROOT:-/sys/fs/cgroup}
+GS_MARKER=.golem-studio-install   # present in $GS_HOME; uninstall refuses to delete a dir without it
+GS_INVOKE_ROOT=$GS_USER/invokeai     # InvokeAI's root: invokeai.yaml, databases/, presets, …
+GS_INVOKE_MODELS=$GS_MODELS/invoke   # Invoke-managed models dir (downloads through Invoke's UI)
+GS_INVOKE_DB=$GS_INVOKE_ROOT/databases/invokeai.db
 
-# Folders for your own model files under $LIG_MODELS, sorted by Civitai's Type field. They are
-# registered with InvokeAI in place by `local-ig models sync`; Invoke never deletes files here.
-LIG_MODEL_DIRS=(checkpoints clip_vision configs controlnet diffusion_models embeddings loras
+# Folders for your own model files under $GS_MODELS, sorted by Civitai's Type field. They are
+# registered with InvokeAI in place by `golem-studio models sync`; Invoke never deletes files here.
+GS_MODEL_DIRS=(checkpoints clip_vision configs controlnet diffusion_models embeddings loras
   latent_upscale_models model_patches style_models text_encoders upscale_models vae vae_approx)
 
-# Defaults; config/local-ig.conf overrides them.
+# Defaults; config/golem-studio.conf overrides them.
 PORT=8188
 GPU_MAX_VRAM_MB=8192
 GPU_MAX_UTIL=50
 START_TIMEOUT=180
-AUTO_SYNC_MODELS=1   # `local-ig start` registers new model files in the background
-STOP_VERIFY_SECS=${LOCAL_IG_STOP_VERIFY_SECS:-10}   # how long stop waits for the driver to release VRAM
+AUTO_SYNC_MODELS=1   # `golem-studio start` registers new model files in the background
+STOP_VERIFY_SECS=${GOLEM_STUDIO_STOP_VERIFY_SECS:-10}   # how long stop waits for the driver to release VRAM
 
 # Runtime state, gone at logout or shutdown: the start/stop lock, what holds it, a stop waiting
 # for Invoke's queue, and the app's detached jobs.
-LIG_RUN=${XDG_RUNTIME_DIR:-/tmp}
-LIG_OP_FILE=$LIG_RUN/local-ig.op                 # "<command> <pid> <epoch>" while the lock is held
-LIG_STOP_WAIT=$LIG_RUN/local-ig.stop-wait        # pid of a `stop --when-idle` that is waiting
-LIG_STOP_REQUEST=$LIG_RUN/local-ig.stop-request  # "cancel-queue" or "abort", for that waiting stop
-LIG_JOBS=$LIG_RUN/local-ig/jobs
+GS_RUN=${XDG_RUNTIME_DIR:-/tmp}
+GS_OP_FILE=$GS_RUN/golem-studio.op                 # "<command> <pid> <epoch>" while the lock is held
+GS_STOP_WAIT=$GS_RUN/golem-studio.stop-wait        # pid of a `stop --when-idle` that is waiting
+GS_STOP_REQUEST=$GS_RUN/golem-studio.stop-request  # "cancel-queue" or "abort", for that waiting stop
+GS_JOBS=$GS_RUN/golem-studio/jobs
 
-# --events: long commands print JSON lines instead of text, for the app (bin/local-ig, main).
+# --events: long commands print JSON lines instead of text, for the app (bin/golem-studio, main).
 EVENTS=${EVENTS:-0}
 LAST_ERROR=""
 
 log()  { printf '%s\n' "$*"; }
 warn() {
   LAST_ERROR=$*
-  if (( EVENTS )); then ev error text "$*"; else printf 'local-ig: %s\n' "$*" >&2; fi
+  if (( EVENTS )); then ev error text "$*"; else printf 'golem-studio: %s\n' "$*" >&2; fi
 }
 die()  { warn "$*"; exit 1; }
 
@@ -91,8 +91,8 @@ _run_exit_hooks() {
 }
 
 load_config() {
-  local conf="$LIG_HOME/config/local-ig.conf"
-  # shellcheck source=config/local-ig.conf.default
+  local conf="$GS_HOME/config/golem-studio.conf"
+  # shellcheck source=config/golem-studio.conf.default
   [[ -r $conf ]] && source "$conf"
   return 0
 }
@@ -102,26 +102,26 @@ notify() {
   local urgency=$1 summary=$2 body=${3:-}
   command -v notify-send >/dev/null 2>&1 || return 0
   local icon=dialog-information
-  [[ -r $LIG_HOME/share/local-ig.svg ]] && icon=$LIG_HOME/share/local-ig.svg
-  notify-send --app-name=local-ig --urgency="$urgency" --icon="$icon" "$summary" "$body" >/dev/null 2>&1 || true
+  [[ -r $GS_HOME/share/golem-studio.svg ]] && icon=$GS_HOME/share/golem-studio.svg
+  notify-send --app-name=golem-studio --urgency="$urgency" --icon="$icon" "$summary" "$body" >/dev/null 2>&1 || true
 }
 
 http_ok() { curl -fsS -o /dev/null -m 2 "http://127.0.0.1:$1/api/v1/app/version" 2>/dev/null; }
 
-unit_active() { systemctl --user is-active --quiet "$LIG_UNIT"; }
+unit_active() { systemctl --user is-active --quiet "$GS_UNIT"; }
 
-# --- the Local IG app -----------------------------------------------------------
+# --- the Golem Studio app -----------------------------------------------------------
 
-LIG_APP_PID=$LIG_RUN/local-ig-admin.pid   # "<pid>\n<shown|hidden>", written by the running app
+GS_APP_PID=$GS_RUN/golem-studio-admin.pid   # "<pid>\n<shown|hidden>", written by the running app
 
-# stop_app — ask a running Local IG app to quit (SIGTERM; it never stops the service when it
+# stop_app — ask a running Golem Studio app to quit (SIGTERM; it never stops the service when it
 # quits) and wait for it. Prints "shown" or "hidden" if it was running, so it can be restarted
-# the same way. The pid must really be the app's (its command line names local_ig_admin).
+# the same way. The pid must really be the app's (its command line names golem_studio_admin).
 stop_app() {
   local pid vis i
-  [[ -r $LIG_APP_PID ]] || return 0
-  pid=$(sed -n 1p "$LIG_APP_PID"); vis=$(sed -n 2p "$LIG_APP_PID")
-  [[ $pid =~ ^[0-9]+$ ]] && grep -qa local_ig_admin "/proc/$pid/cmdline" 2>/dev/null || return 0
+  [[ -r $GS_APP_PID ]] || return 0
+  pid=$(sed -n 1p "$GS_APP_PID"); vis=$(sed -n 2p "$GS_APP_PID")
+  [[ $pid =~ ^[0-9]+$ ]] && grep -qa golem_studio_admin "/proc/$pid/cmdline" 2>/dev/null || return 0
   kill -TERM "$pid" 2>/dev/null || return 0
   for i in $(seq 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
   echo "${vis:-hidden}"
@@ -161,40 +161,40 @@ vram_of_pids() {
 # --- releases ----------------------------------------------------------------
 
 uv_env() {
-  export UV_CACHE_DIR="$LIG_HOME/cache"
-  export UV_PYTHON_INSTALL_DIR="$LIG_HOME/python"
-  export UV_PYTHON_BIN_DIR="$LIG_HOME/python/bin"
+  export UV_CACHE_DIR="$GS_HOME/cache"
+  export UV_PYTHON_INSTALL_DIR="$GS_HOME/python"
+  export UV_PYTHON_BIN_DIR="$GS_HOME/python/bin"
   export UV_MANAGED_PYTHON=1
   export UV_PYTHON_DOWNLOADS=manual   # only an explicit `uv python install` adds a Python
   export UV_NO_CONFIG=1
   export UV_NO_MODIFY_PATH=1
 }
 
-release_target() { readlink "$LIG_HOME/$1" 2>/dev/null || true; }   # current|previous → releases/<id>
+release_target() { readlink "$GS_HOME/$1" 2>/dev/null || true; }   # current|previous → releases/<id>
 
 set_link() {  # <name> <target> — atomic symlink replace
-  ln -sfn "$2" "$LIG_HOME/.$1.tmp" && mv -T "$LIG_HOME/.$1.tmp" "$LIG_HOME/$1"
+  ln -sfn "$2" "$GS_HOME/.$1.tmp" && mv -T "$GS_HOME/.$1.tmp" "$GS_HOME/$1"
 }
 
 # Snapshot InvokeAI's database before a version switch: a newer Invoke migrates it on first start,
 # and an older one may not open the migrated file. Only called while the service is stopped.
 backup_db() {  # <release id the db currently belongs to>
-  [[ -f $LIG_INVOKE_DB ]] || return 0
-  mkdir -p "$LIG_HOME/backups"
+  [[ -f $GS_INVOKE_DB ]] || return 0
+  mkdir -p "$GS_HOME/backups"
   local f
-  for f in "$LIG_INVOKE_DB" "$LIG_INVOKE_DB-wal" "$LIG_INVOKE_DB-shm"; do
-    rm -f "$LIG_HOME/backups/$(basename "$f").$1"
-    [[ -f $f ]] && cp -p "$f" "$LIG_HOME/backups/$(basename "$f").$1"
+  for f in "$GS_INVOKE_DB" "$GS_INVOKE_DB-wal" "$GS_INVOKE_DB-shm"; do
+    rm -f "$GS_HOME/backups/$(basename "$f").$1"
+    [[ -f $f ]] && cp -p "$f" "$GS_HOME/backups/$(basename "$f").$1"
   done
   return 0
 }
 
 restore_db() {  # <release id>
-  local b=$LIG_HOME/backups/invokeai.db.$1 f
+  local b=$GS_HOME/backups/invokeai.db.$1 f
   [[ -f $b ]] || return 0
-  for f in "$LIG_INVOKE_DB" "$LIG_INVOKE_DB-wal" "$LIG_INVOKE_DB-shm"; do
+  for f in "$GS_INVOKE_DB" "$GS_INVOKE_DB-wal" "$GS_INVOKE_DB-shm"; do
     rm -f "$f"
-    [[ -f $LIG_HOME/backups/$(basename "$f").$1 ]] && cp -p "$LIG_HOME/backups/$(basename "$f").$1" "$f"
+    [[ -f $GS_HOME/backups/$(basename "$f").$1 ]] && cp -p "$GS_HOME/backups/$(basename "$f").$1" "$f"
   done
   return 0
 }
@@ -215,7 +215,7 @@ switch_release() {  # <release id>
 rollback_release() {
   local cur prev
   cur=$(release_target current); prev=$(release_target previous)
-  [[ -n $prev && -d $LIG_HOME/$prev ]] || die "no previous release to roll back to"
+  [[ -n $prev && -d $GS_HOME/$prev ]] || die "no previous release to roll back to"
   backup_db "$(basename "$cur")"
   set_link current "$prev"
   set_link previous "$cur"
@@ -226,11 +226,11 @@ rollback_release() {
 prune_releases() {
   local cur prev d
   cur=$(release_target current); prev=$(release_target previous)
-  for d in "$LIG_HOME"/releases/*/; do
+  for d in "$GS_HOME"/releases/*/; do
     [[ -d $d ]] || continue
     d=releases/$(basename "$d")
     [[ $d == "$cur" || $d == "$prev" ]] && continue
-    rm -rf "${LIG_HOME:?}/$d"
-    rm -f "$LIG_HOME/backups/"*".$(basename "$d")"
+    rm -rf "${GS_HOME:?}/$d"
+    rm -f "$GS_HOME/backups/"*".$(basename "$d")"
   done
 }

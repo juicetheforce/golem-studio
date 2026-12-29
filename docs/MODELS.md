@@ -9,7 +9,7 @@ setting Invoke never gets right by itself (v-pred). Back to the [README](../READ
 `.safetensors`. The file name tells you nothing about what the file is. Two fields on the Civitai
 model page tell you what to do with it:
 
-- **Type decides the folder** under `~/local-ig-models/`:
+- **Type decides the folder** under `~/golem-studio-models/`:
 
   | Civitai Type | Folder |
   |---|---|
@@ -26,13 +26,13 @@ model page tell you what to do with it:
   LoRAs for SD 1.5, Flux or anything else don't work at all.
 
 You rarely need to work this out yourself: the app's **Add models** reads each file and suggests
-the folder (below). To check one file from a terminal, `local-ig inspect <file>` reads its header
+the folder (below). To check one file from a terminal, `golem-studio inspect <file>` reads its header
 and prints its type, the folder it belongs in, and whether it's marked as v-prediction:
 
 ```
-$ local-ig inspect ~/Downloads/someNoobaiMerge_vpred10.safetensors
+$ golem-studio inspect ~/Downloads/someNoobaiMerge_vpred10.safetensors
 type:      SDXL checkpoint (Illustrious, NoobAI, Pony and SDXL are all this)
-folder:    ~/local-ig-models/checkpoints/
+folder:    ~/golem-studio-models/checkpoints/
 v-pred:    no marker. InvokeAI will treat it as a normal (epsilon) model. …
 ```
 
@@ -44,7 +44,7 @@ the header, so it's instant even on a 7 GB file.
 
 Download from Civitai in the browser as usual, into `~/Downloads`. Then:
 
-- **When you open Local IG** with model files waiting in Downloads, the Overview shows a quiet line
+- **When you open Golem Studio** with model files waiting in Downloads, the Overview shows a quiet line
   under the gauges: "2 model files in Downloads · **Add…**". Nothing pops up.
   - **Not these** on that line stops offering those files. They're remembered by name, size and
     date, so a new download with the same name is offered again.
@@ -55,16 +55,16 @@ Download from Civitai in the browser as usual, into `~/Downloads`. Then:
 The dialog lists each file with:
 - what it is ("LoRA · SDXL", "Checkpoint · SDXL · v-pred") and the folder it will go to;
 - a **folder menu** to change that: Checkpoints, LoRAs, VAEs, Embeddings, Upscalers, then the
-  other folders under `~/local-ig-models`. A file local-ig can't identify starts on **Choose a
+  other folders under `~/golem-studio-models`. A file golem-studio can't identify starts on **Choose a
   folder…**, and **Add** stays disabled until you pick one or untick the file;
 - its size.
 
 It also shows what it won't add, and why:
-- **Already there:** a file with the same name anywhere under `~/local-ig-models`, or the same
+- **Already there:** a file with the same name anywhere under `~/golem-studio-models`, or the same
   file under another name (same size and the same SHA-256). It can't be ticked. Nothing is ever
   overwritten.
 - **Never offered:** `.ckpt`, `.pt`, `.pth` and `.bin` files. They're Python pickles, which can
-  run code when they're loaded, so local-ig doesn't open, move or add them; it lists them with the
+  run code when they're loaded, so golem-studio doesn't open, move or add them; it lists them with the
   reason. Only `.safetensors` (and `.gguf`) are added.
 - **Not yet:** a download still in progress (`.part`, `.crdownload`, or Firefox's empty
   placeholder beside its `.part` file), and a file changed in the last 30 seconds. They're offered
@@ -103,7 +103,7 @@ and result, and closing it (or the app) doesn't stop it. Then:
 Your files stay where they are. They're **registered in place**: Invoke records each file's path
 and never copies or moves it.
 
-- **Automatic:** every start registers any file in `~/local-ig-models` that Invoke doesn't know
+- **Automatic:** every start registers any file in `~/golem-studio-models` that Invoke doesn't know
   yet. It runs in the background once Invoke is up, and a notification says what it registered.
   Invoke hashes each new file once, which takes a few seconds per checkpoint. Adding models with
   the app runs the same sync.
@@ -118,18 +118,18 @@ and never copies or moves it.
 
 ## Other ways to add models
 
-1. **Put the file into the right folder yourself**, e.g. `~/local-ig-models/checkpoints/`, then
+1. **Put the file into the right folder yourself**, e.g. `~/golem-studio-models/checkpoints/`, then
    start InvokeAI. If it's already running: **Maintenance → Models → Sync now**.
 2. **Use Invoke's Model Manager** (the **Models** tab):
    - **Add Model → URL or Local Path.**
      - For a file on the rig, paste its **full path** and tick **In-place install**, so it stays
        where it is. Without the tick, Invoke copies it into its own folder. Invoke doesn't
-       understand `~`, so write `/home/<user>/local-ig-models/checkpoints/<file>.safetensors`,
-       not `~/local-ig-models/…`.
+       understand `~`, so write `/home/<user>/golem-studio-models/checkpoints/<file>.safetensors`,
+       not `~/golem-studio-models/…`.
      - For a download, paste a direct download link. Invoke saves the file in
-       `~/local-ig-models/invoke/`.
+       `~/golem-studio-models/invoke/`.
    - **Scan Folder** lists the models in a folder and installs the ones you pick.
-     - Give it the full path, e.g. `/home/<user>/local-ig-models/checkpoints`. `~` isn't
+     - Give it the full path, e.g. `/home/<user>/golem-studio-models/checkpoints`. `~` isn't
        expanded here either, and the scan finds nothing.
      - Tick **In-place install** here too.
    - **Starter Models** offers Invoke's curated downloads, such as the IP-Adapter needed for
@@ -141,16 +141,16 @@ and never copies or moves it.
   It looks like `https://civitai.com/api/download/models/<number>`.
 - Civitai needs an API key for most downloads. Create one at civitai.com under **Account
   settings → API Keys**.
-- Put the key into `~/local-ig-user/invokeai/invokeai.yaml`: the `remote_api_tokens` lines are
+- Put the key into `~/golem-studio-user/invokeai/invokeai.yaml`: the `remote_api_tokens` lines are
   already there, commented out. Then stop and start InvokeAI.
 - The simplest route is still to download in the browser and use **Add models**.
 
 ## Deleting a model
 
 Deleting a model in Invoke's Model Manager:
-- For your files, it only removes the registration; the file stays in `~/local-ig-models`.
-- Only files in Invoke's own folder, `~/local-ig-models/invoke/`, are actually deleted. That's why
-  local-ig never adds anything to that folder.
+- For your files, it only removes the registration; the file stays in `~/golem-studio-models`.
+- Only files in Invoke's own folder, `~/golem-studio-models/invoke/`, are actually deleted. That's why
+  golem-studio never adds anything to that folder.
 - To really remove one of your models, delete it in Invoke, then delete the file. If you delete
   the file first, the Models page reports it as missing.
 
@@ -162,7 +162,7 @@ grey or brown mush.** Illustrious checkpoints are almost always eps; v-pred is m
 thing, including merges built on NoobAI v-pred.
 
 **InvokeAI never detects v-pred by itself**: 6.14.2 treats every SDXL checkpoint as eps. So:
-- **Files with the `v_pred` marker** (the Add models dialog shows **v-pred**, and `local-ig
+- **Files with the `v_pred` marker** (the Add models dialog shows **v-pred**, and `golem-studio
   inspect` says `v-pred: YES`) are registered with Prediction Type `v_prediction` by the model
   sync. There's nothing to do. The official NoobAI-XL V-Pred 1.0 file has the marker.
 - **Files without it** need it set by hand if the Civitai page says v-pred (`V-Pred`, `vpred`,

@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Model files: what a file is (inspect), what's waiting in Downloads (models scan), and moving files
-# into ~/local-ig-models (models import, models dismiss). Sourced by bin/local-ig after common.sh.
+# into ~/golem-studio-models (models import, models dismiss). Sourced by bin/golem-studio after common.sh.
 # shellcheck disable=SC2034  # I_* are read by the callers
 
 # Offered for import. Only formats whose header can be read without running anything.
@@ -13,10 +13,10 @@ PARTIAL_EXTS=(part crdownload download partial)
 COMPANION_SUFFIXES=(.preview.png .preview.jpg .preview.jpeg .preview.webp .png .jpg .jpeg .webp
   .civitai.info .info .civitai.json .metadata.json .json .yaml .yml .txt)
 
-LIG_DOWNLOADS=${LOCAL_IG_DOWNLOADS:-$HOME/Downloads}
-SETTLE_SECS=${LOCAL_IG_SETTLE_SECS:-30}          # a file this new may still be growing
-HASH_CACHE=$LIG_HOME/state/model-hashes          # "<path>\t<size>\t<mtime>\t<sha256>"
-DISMISSED=$LIG_HOME/state/models-dismissed       # "<name>\t<size>\t<mtime>": "Not these"
+GS_DOWNLOADS=${GOLEM_STUDIO_DOWNLOADS:-$HOME/Downloads}
+SETTLE_SECS=${GOLEM_STUDIO_SETTLE_SECS:-30}          # a file this new may still be growing
+HASH_CACHE=$GS_HOME/state/model-hashes          # "<path>\t<size>\t<mtime>\t<sha256>"
+DISMISSED=$GS_HOME/state/models-dismissed       # "<name>\t<size>\t<mtime>": "Not these"
 IMPORT_TMP=""                                    # a half-made copy, removed if import is interrupted
 
 file_ext() { local n=${1##*/}; [[ $n == *.* ]] || return 0; n=${n##*.}; printf '%s' "${n,,}"; }
@@ -164,17 +164,17 @@ cmd_inspect() {
   inspect_file "$f"
   if (( json )); then inspect_json; echo; return 0; fi
   if [[ $I_READABLE == false ]]; then
-    in_list "$(file_ext "$f")" "${MODEL_PICKLE_EXTS[@]}" && die "$f is a pickle file (.$(file_ext "$f")); it can run code when it's loaded, so local-ig doesn't open it"
+    in_list "$(file_ext "$f")" "${MODEL_PICKLE_EXTS[@]}" && die "$f is a pickle file (.$(file_ext "$f")); it can run code when it's loaded, so golem-studio doesn't open it"
     die "$f is not a .safetensors file"
   fi
   echo "file:      $(basename "$f") ($(du -h "$f" | cut -f1))"
   echo "type:      $I_TEXT"
   [[ -n $I_TRAINED ]] && echo "trained:   $I_TRAINED"
-  [[ -n $I_FOLDER ]] && echo "folder:    $LIG_MODELS/$I_FOLDER/"
+  [[ -n $I_FOLDER ]] && echo "folder:    $GS_MODELS/$I_FOLDER/"
   if [[ $I_KIND == lora || $I_KIND == unknown ]]; then
     :
   elif [[ $I_VPRED == true ]]; then
-    echo "v-pred:    YES, marked in the file$([[ $I_ZTSNR == true ]] && echo ' (with zero terminal SNR)'). local-ig models sync"
+    echo "v-pred:    YES, marked in the file$([[ $I_ZTSNR == true ]] && echo ' (with zero terminal SNR)'). golem-studio models sync"
     echo "           registers it with Prediction Type v_prediction (docs/MODELS.md: V-prediction)."
   elif [[ $I_KIND == checkpoint ]]; then
     echo "v-pred:    no marker. InvokeAI will treat it as a normal (epsilon) model. If the Civitai page"
@@ -213,29 +213,29 @@ hash_cache_prune() {
 
 find_glob_escape() { printf '%s' "$1" | sed 's/[][*?\\]/\\&/g'; }
 
-# An existing copy of <file> under ~/local-ig-models: prints "<name|contents> <path under it>".
+# An existing copy of <file> under ~/golem-studio-models: prints "<name|contents> <path under it>".
 # By name: the same file name in <folder> or anywhere under it. By contents: a file of the same
 # size (only those are hashed) with the same sha256, including Invoke's own invoke/ folder.
 find_duplicate() {  # <file> [<folder>]
   local f=$1 folder=${2:-} name other size h same
   name=$(basename "$f")
-  if [[ -n $folder && -e $LIG_MODELS/$folder/$name ]]; then echo "name $folder/$name"; return 0; fi
-  other=$(find "$LIG_MODELS" -type f -name "$(find_glob_escape "$name")" -print -quit 2>/dev/null || true)
-  if [[ -n $other ]]; then echo "name ${other#"$LIG_MODELS"/}"; return 0; fi
+  if [[ -n $folder && -e $GS_MODELS/$folder/$name ]]; then echo "name $folder/$name"; return 0; fi
+  other=$(find "$GS_MODELS" -type f -name "$(find_glob_escape "$name")" -print -quit 2>/dev/null || true)
+  if [[ -n $other ]]; then echo "name ${other#"$GS_MODELS"/}"; return 0; fi
   size=$(stat -c %s -- "$f")
-  same=$(find "$LIG_MODELS" -type f -size "${size}c" ! -name '.*' 2>/dev/null || true)
+  same=$(find "$GS_MODELS" -type f -size "${size}c" ! -name '.*' 2>/dev/null || true)
   [[ -n $same ]] || return 0
   h=$(file_hash "$f")
   while IFS= read -r other; do
-    [[ $(file_hash "$other") == "$h" ]] && { echo "contents ${other#"$LIG_MODELS"/}"; return 0; }
+    [[ $(file_hash "$other") == "$h" ]] && { echo "contents ${other#"$GS_MODELS"/}"; return 0; }
   done <<<"$same"
   return 0
 }
 
-# Whether a move is a rename: both on the same filesystem. LOCAL_IG_IMPORT_OTHER_DRIVE=1 (tests)
+# Whether a move is a rename: both on the same filesystem. GOLEM_STUDIO_IMPORT_OTHER_DRIVE=1 (tests)
 # makes every move a copy.
 same_drive() {  # <file> <dir>
-  [[ ${LOCAL_IG_IMPORT_OTHER_DRIVE:-0} == 1 ]] && return 1
+  [[ ${GOLEM_STUDIO_IMPORT_OTHER_DRIVE:-0} == 1 ]] && return 1
   [[ $(stat -c %d -- "$1") == "$(stat -c %d -- "$2")" ]]
 }
 
@@ -281,8 +281,8 @@ scan_entry() {  # <file> — sets SCAN_JSON (one offered file) and SCAN_LINE (th
   size=$(stat -c %s -- "$f"); mtime=$(stat -c %Y -- "$f")
   inspect_file "$f"
   dup=$(find_duplicate "$f" "$I_FOLDER")
-  dest=$LIG_MODELS/${I_FOLDER:-}
-  [[ -d $dest ]] || dest=$LIG_MODELS
+  dest=$GS_MODELS/${I_FOLDER:-}
+  [[ -d $dest ]] || dest=$GS_MODELS
   local dup_json=null
   if [[ -n $dup ]]; then
     how=${dup%% *}; rel=${dup#* }
@@ -319,8 +319,8 @@ cmd_models_scan() {
       elif [[ -f $arg ]]; then files+=("$(readlink -f -- "$arg")")
       else warn "no such file: $arg"; fi
     done
-  elif [[ -d $LIG_DOWNLOADS ]]; then
-    while IFS= read -r -d '' f; do files+=("$f"); done < <(find "$LIG_DOWNLOADS" -maxdepth 1 -type f ! -name '.*' -print0 | sort -z)
+  elif [[ -d $GS_DOWNLOADS ]]; then
+    while IFS= read -r -d '' f; do files+=("$f"); done < <(find "$GS_DOWNLOADS" -maxdepth 1 -type f ! -name '.*' -print0 | sort -z)
   fi
   hash_cache_prune
 
@@ -340,15 +340,15 @@ cmd_models_scan() {
 
   if (( json )); then
     local dir=null folders=() d
-    [[ -z $explicit ]] && dir=$(json_str "$LIG_DOWNLOADS")
-    for d in "${LIG_MODEL_DIRS[@]}"; do folders+=("$(json_str "$d")"); done
+    [[ -z $explicit ]] && dir=$(json_str "$GS_DOWNLOADS")
+    for d in "${GS_MODEL_DIRS[@]}"; do folders+=("$(json_str "$d")"); done
     local IFS=,
     printf '{"dir":%s,"models_dir":%s,"free_mb":%s,"folders":[%s],"files":[%s],"skipped":[%s]}\n' \
-      "$dir" "$(json_str "$LIG_MODELS")" "$(json_num "$(free_mb "$LIG_MODELS")")" "${folders[*]}" \
+      "$dir" "$(json_str "$GS_MODELS")" "$(json_num "$(free_mb "$GS_MODELS")")" "${folders[*]}" \
       "${offered[*]+"${offered[*]}"}" "${skipped[*]+"${skipped[*]}"}"
     return 0
   fi
-  local where=${LIG_DOWNLOADS/#$HOME/\~}
+  local where=${GS_DOWNLOADS/#$HOME/\~}
   [[ -n $explicit ]] && where="the given paths"
   if (( ! ${#lines[@]} && ! ${#skip_lines[@]} )); then
     log "No model files in $where."
@@ -359,7 +359,7 @@ cmd_models_scan() {
     printf '%s\n' "${lines[@]}"
   fi
   if (( ${#skip_lines[@]} )); then log "Not offered:"; printf '%s\n' "${skip_lines[@]}"; fi
-  log "Import with: local-ig models import [--copy] <file>=<folder> …  ($(free_mb "$LIG_MODELS") MB free)"
+  log "Import with: golem-studio models import [--copy] <file>=<folder> …  ($(free_mb "$GS_MODELS") MB free)"
 }
 
 cmd_models_dismiss() {
@@ -383,7 +383,7 @@ import_refusal() {  # <file> <folder>
   reason=$(not_offered "$f" explicit) || true
   [[ -n $reason ]] && { echo "$reason"; return 0; }
   [[ $folder == invoke ]] && { echo "invoke/ is Invoke's own folder, which it deletes files from; choose another"; return 0; }
-  in_list "$folder" "${LIG_MODEL_DIRS[@]}" || { echo "$folder isn't one of the model folders"; return 0; }
+  in_list "$folder" "${GS_MODEL_DIRS[@]}" || { echo "$folder isn't one of the model folders"; return 0; }
   dup=$(find_duplicate "$f" "$folder")
   if [[ -n $dup ]]; then local rel=${dup#* }; echo "already in ${rel%/*}/ as ${rel##*/}"; return 0; fi
   return 0
@@ -406,7 +406,7 @@ copied_bytes() { stat -c %s -- "$1" 2>/dev/null || echo 0; }
 watch_progress() {  # <pid> <name> <phase> <total bytes> <command printing the bytes done…>
   local pid=$1 name=$2 phase=$3 total=$4 i=0
   shift 4
-  while kill -0 "$pid" 2>/dev/null; do
+  while (( i == 0 )) || kill -0 "$pid" 2>/dev/null; do
     if (( i % 5 == 0 )); then
       ev progress file "$name" phase "$phase" done_mb "$(mb "$("$@")")" total_mb "$(mb "$total")"
     fi
@@ -427,7 +427,7 @@ copy_verified() {  # <src> <dest> <name for progress>
   watch_progress "$pid" "$name" copying "$total" copied_bytes "$tmp"
   if ! wait "$pid"; then FAIL_REASON="the copy failed"; import_cleanup; return 1; fi
 
-  out=$LIG_RUN/local-ig-import.$$
+  out=$GS_RUN/golem-studio-import.$$
   sha256sum -- "$src" > "$out.a" & pa=$!
   sha256sum -- "$tmp" > "$out.b" & pb=$!
   CHILDREN="$pa $pb"
@@ -488,7 +488,7 @@ cmd_models_import() {
     f=${arg%=*}; folder=${arg##*=}; name=$(basename "$f")   # folder names never contain "="
     ev_step file "$i" $(( total + 1 )) "$name"
     reason=$(import_refusal "$f" "$folder")
-    dir=$LIG_MODELS/$folder
+    dir=$GS_MODELS/$folder
     if [[ -z $reason ]]; then
       mkdir -p "$dir"
       extras=$(companions "$f")

@@ -1,8 +1,8 @@
 import QtQuick
-import LocalIg
-import "../LocalIg/Fmt.js" as Fmt
+import GolemStudio
+import "../GolemStudio/Fmt.js" as Fmt
 
-// Maintenance → Rollback (s14): local-ig keeps one earlier version, with a copy of Invoke's
+// Maintenance → Rollback (s14): golem-studio keeps one earlier version, with a copy of Invoke's
 // database from when it was replaced. The database caveat is said before anything happens.
 Item {
     id: page
@@ -13,7 +13,7 @@ Item {
     readonly property bool rolling: !!(job.kind === "rollback" && (job.active || job.done))
     Component.onCompleted: app.loadReleases()
 
-    function source(rel) { return rel.source === "update" ? "From local-ig update" : "From the installer" }
+    function source(rel) { return rel.source === "update" ? "From golem-studio update" : "From the installer" }
 
     Column {
         x: 24; y: 24; width: parent.width - 54; spacing: 18
@@ -22,7 +22,7 @@ Item {
             Text { text: "Go back to the previous version"; font.family: Theme.ui; font.pixelSize: 24; font.weight: Font.Medium; color: Theme.text }
             Text {
                 width: page.width - 54; wrapMode: Text.Wrap
-                text: "local-ig keeps the version before the last update, with a copy of Invoke's database from that moment."
+                text: "golem-studio keeps the version before the last update, with a copy of Invoke's database from that moment."
                 font.family: Theme.ui; font.pixelSize: 13; color: Theme.n500
             }
         }
@@ -75,7 +75,7 @@ Item {
                 font.family: Theme.ui; font.pixelSize: 13; color: Theme.n400
                 text: "Stops Invoke (after the queue), switches to " + (page.prev ? page.prev.version : "") + " and puts back its database"
                     + (page.prev && page.prev.db_copy_at ? " from " + Fmt.dayTime(page.prev.db_copy_at) : "")
-                    + ". Images made since then stay in ~/Pictures/local-ig but drop out of Invoke's gallery and boards. Models and settings aren't touched."
+                    + ". Images made since then stay in ~/Pictures/golem-studio but drop out of Invoke's gallery and boards. Models and settings aren't touched."
             }
         }
         Column {
@@ -103,7 +103,7 @@ Item {
             font.family: Theme.ui; font.pixelSize: 14; color: Theme.n300
             text: "Invoke's gallery, boards and model list go back to how they were"
                 + (page.prev && page.prev.db_copy_at ? " on " + Fmt.dayTime(page.prev.db_copy_at) : "")
-                + ". Image files made since then stay in ~/Pictures/local-ig, but the gallery won't list them."
+                + ". Image files made since then stay in ~/Pictures/golem-studio, but the gallery won't list them."
         }
         Item {
             width: parent.width; height: 34

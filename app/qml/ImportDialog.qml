@@ -2,12 +2,12 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import QtCore
-import LocalIg
-import "LocalIg/Fmt.js" as Fmt
+import GolemStudio
+import "GolemStudio/Fmt.js" as Fmt
 
 // Add models (2b): the model files in ~/Downloads, or chosen or dropped, each with what
-// `local-ig models scan` makes of it and the folder it suggests, which can be changed. Import runs
-// `local-ig models import` as a job: the dialog then shows its progress and results, and closing
+// `golem-studio models scan` makes of it and the folder it suggests, which can be changed. Import runs
+// `golem-studio models import` as a job: the dialog then shows its progress and results, and closing
 // it doesn't stop it. Move or Copy replaces the mockup's "delete the originals" checkbox.
 ModalDialog {
     id: dlg
@@ -36,7 +36,7 @@ ModalDialog {
     readonly property bool mine: job.kind === "import"
     readonly property bool otherJob: !!(job.active && !mine)
 
-    // Main folders first, as Civitai's Type field names them; the rest of ~/local-ig-models after.
+    // Main folders first, as Civitai's Type field names them; the rest of ~/golem-studio-models after.
     readonly property var mainFolders: ["checkpoints", "loras", "vae", "embeddings", "upscale_models"]
     readonly property var names: ({checkpoints: "Checkpoints", loras: "LoRAs", vae: "VAEs", embeddings: "Embeddings",
                                    upscale_models: "Upscalers", controlnet: "ControlNet", text_encoders: "Text encoders",
@@ -111,7 +111,7 @@ ModalDialog {
         width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2
         font.family: Theme.ui; font.pixelSize: 13; color: Theme.n400
         text: dlg.files.length
-            ? "Each file goes into its folder under " + Fmt.tilde((dlg.scan || {}).models_dir || "~/local-ig-models", dlg.home)
+            ? "Each file goes into its folder under " + Fmt.tilde((dlg.scan || {}).models_dir || "~/golem-studio-models", dlg.home)
               + ", and Invoke registers it there. Check the folder for each one: it was worked out from the file."
             : dlg.loading ? "" : "Nothing in " + (dlg.fromDownloads ? "Downloads" : "those files") + " can be added. Choose files with Choose more, or drop them on the Models page."
     }
@@ -385,7 +385,7 @@ ModalDialog {
         }
     }
 
-    // The folders under ~/local-ig-models: the five Civitai types first, then the rest.
+    // The folders under ~/golem-studio-models: the five Civitai types first, then the rest.
     component FolderMenu: Popup {
         id: fm
         property string path
