@@ -8,7 +8,7 @@ to the [README](../README.md).
 |---|---|
 | `golem-studio app [--hidden]` | Opens the app (what the launcher and the Stream Deck run) |
 | `golem-studio status [--json]` | `on`/`off` (exit 0/1); `--json` is everything the Overview shows |
-| `golem-studio start [--open] [--force]` | Start, and wait until Invoke answers. Refuses while a game uses the GPU, unless `--force` |
+| `golem-studio start [--open] [--force]` | Start, and wait until Invoke answers; `--open` opens the studio page then. Refuses while a game uses the GPU, unless `--force` |
 | `golem-studio stop [--when-idle \| --cancel-queue]` | Stop, and check the VRAM was freed; optionally wait for Invoke's queue, or cancel it first |
 | `golem-studio queue [--json]` | Invoke's queue |
 | `golem-studio update [--check]` | The update preview, and applying it (asks first in a terminal) |
@@ -19,7 +19,7 @@ to the [README](../README.md).
 | `golem-studio models dismiss <file>…` | Don't offer these Downloads files again (the app's **Not these**) |
 | `golem-studio inspect [--json] <file>` | What a `.safetensors` or `.gguf` file is: type, base model, folder, v-pred marker |
 | `golem-studio verify [--json]` · `golem-studio logs [-n N] [--follow] [--json]` | Self-check · the service journal |
-| `golem-studio open [invoke\|images\|models]` | Open Invoke in the browser, or a folder |
+| `golem-studio open [studio\|invoke\|images\|models]` | Open the studio page (the default) or Invoke in the browser, or a folder |
 | `golem-studio uninstall [--purge-models] [--purge-images] [--purge-user]` | Uninstall; each purge asks you to type a confirmation |
 | `golem-studio job run <command>` · `golem-studio job list --json` | How the app runs changes detached (as transient user units) |
 

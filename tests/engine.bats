@@ -240,12 +240,13 @@ EOF
   called "journalctl --user -u golem-studio.service --no-pager -n 50 -o short-unix"
 }
 
-@test "open images / models / invoke use xdg-open, detached" {
-  "$GS" open images; "$GS" open models; "$GS" open
+@test "open images / models / studio / invoke use xdg-open, detached" {
+  "$GS" open images; "$GS" open models; "$GS" open; "$GS" open invoke
   sleep 0.2
   called "xdg-open $HOME/Pictures/golem-studio"
   called "xdg-open $HOME/golem-studio-models"
-  called "xdg-open http://127.0.0.1:8188"
+  called "xdg-open http://127.0.0.1:8188/studio/$"
+  called "xdg-open http://127.0.0.1:8188$"
   ! called "inherited fd 9"
 }
 

@@ -1,13 +1,14 @@
 # Golem Studio
 
-From concept art to finished game asset, on the gaming rig. So far it's the engine: InvokeAI runs as an on/off service: it runs when you
+From concept art to finished game asset, on the gaming rig. A page with three buttons (**New concept**,
+**Show her back**, **Make her walk**) on top of InvokeAI, which runs as an on/off service: it runs when you
 turn it on, and when you turn it off it leaves no VRAM, RAM or processes behind. You use it in a
 browser, on the rig or on the laptop.
 
 **The Golem Studio app is the one place to run it:** start and stop, adding models, updates, verify,
 rollback and uninstall. The `golem-studio` commands underneath are the engine the app drives.
 
-> **Status: v0.6.0, not yet checked on the rig.** Runs InvokeAI 7. This tool was called local-ig up
+> **Status: v0.7.0, not yet checked on the rig** (0.6.0 was, on 2026-12-29). This tool was called local-ig up
 > to 0.5.0; nothing of the old name is used any more. The design is in [PLAN.md](PLAN.md); progress
 > is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
@@ -17,23 +18,24 @@ Download the one file on the latest GitHub release, `golem-studio-install-<versi
 in to GitHub; the repo is private), then in a terminal on the rig:
 
 ```bash
-bash ~/Downloads/golem-studio-install-0.6.0.sh
+bash ~/Downloads/golem-studio-install-0.7.0.sh
 ```
 
 The same command upgrades an existing install in place. Everything else — what it downloads,
 upgrading, updating InvokeAI, rollback, uninstalling, and rebuilding after a reformat — is in
 [SETUP.md](SETUP.md).
 
-## Open the app and make a first image
+## Open the app and make something
 
 Open **Golem Studio** from the app launcher, or press its Stream Deck key (Deckhand opens it like any
 other app). Launching it again while it's open brings the open window forward.
 
 1. **Start** on the Overview. It won't start while a game is using the GPU; it says so and offers
    **Start anyway**.
-2. **Open Invoke**: it opens in the browser, on the **Generate** tab.
-3. Pick your checkpoint, write a tag prompt, set the size and the model page's settings, and
-   click **Invoke**. [docs/FIRST-IMAGE.md](docs/FIRST-IMAGE.md) walks through it step by step.
+2. The studio page opens in the browser. The first time, press **Models** there and download what the
+   buttons need (about 72 GB). **Open the studio page** in the app opens it again.
+3. Press a button, set its controls and make something: [docs/STUDIO.md](docs/STUDIO.md). For
+   everything else, **Open the engine** is Invoke itself: [docs/FIRST-IMAGE.md](docs/FIRST-IMAGE.md).
 4. **Stop** when you're done. If Invoke is generating, it asks: **wait for the queue, then stop**,
    or **cancel the queue and stop** (the image in progress and the queued ones, so nothing runs by
    surprise next time). A notification confirms the VRAM was freed.
@@ -55,7 +57,7 @@ other app). Launching it again while it's open brings the open window forward.
 
 ## From the laptop
 
-Turn it on at the rig, then open **http://10.10.51.45:8188** on the laptop (the rig's DHCP
+Turn it on at the rig, then open **http://10.10.51.45:8188/studio/** on the laptop (the rig's DHCP
 reservation). InvokeAI has no login in this setup, so anything on the home network can use it
 while it's on, including its model manager. It's off whenever you're not using it.
 
@@ -79,6 +81,7 @@ two together when you back up.
 
 ## Guides
 
+- [docs/STUDIO.md](docs/STUDIO.md): the studio page: its models, the three buttons, seeds, licences.
 - [docs/FIRST-IMAGE.md](docs/FIRST-IMAGE.md): your first image in Invoke — the Civitai page's
   settings, prompting in Danbooru tags, a standard negative, sizes, reference images, widening a
   picture on the Canvas.

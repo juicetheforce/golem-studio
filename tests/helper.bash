@@ -60,12 +60,12 @@ latest_release() {
 make_release() {
   local rel=$1 inv=$2 ver=${3:-0.0.1} f
   mkdir -p "$rel/lock" "$STUB_DIR/downloads"
-  for f in bin lib systemd desktop config install.sh uninstall.sh README.md SETUP.md; do
+  for f in bin lib web systemd desktop config install.sh uninstall.sh README.md SETUP.md; do
     cp -r "$REPO/$f" "$rel/"
   done
   mkdir -p "$rel/app" "$rel/docs"
   cp -r "$REPO/app/golem_studio_admin" "$REPO/app/qml" "$rel/app/"
-  cp "$REPO"/docs/{FIRST-IMAGE,MODELS,TROUBLESHOOTING,COMMANDS}.md "$rel/docs/"
+  cp "$REPO"/docs/{STUDIO,FIRST-IMAGE,MODELS,TROUBLESHOOTING,COMMANDS}.md "$rel/docs/"
   cp "$REPO/lock/admin.txt" "$rel/lock/"
   # The Phosphor icon font, as npm's tarball lays it out.
   mkdir -p "$BATS_TEST_TMPDIR/phpkg/package/src/regular" "$BATS_TEST_TMPDIR/phpkg/package/src/fill"

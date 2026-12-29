@@ -4,7 +4,7 @@ For future me, after a reformat of the rig or the laptop, and for installing, up
 removing golem-studio. Keep this in step with README.md and the guides in docs/. Using it is in the
 [README](README.md); models in [docs/MODELS.md](docs/MODELS.md).
 
-> **Status: v0.6.0 (InvokeAI 7), not yet checked on the rig.** Up to 0.5.0 this tool was called
+> **Status: v0.7.0 (InvokeAI 7), not yet checked on the rig** (0.6.0 was). Up to 0.5.0 this tool was called
 > local-ig. The installer doesn't upgrade local-ig: uninstall that first.
 
 ## Rig (Nobara)
@@ -20,7 +20,7 @@ and Noto Sans otherwise.
    from the repo's Releases page. The repo is private, so be logged in to GitHub in the browser.
 2. **Run it.** The release notes show the exact command next to the download:
    ```bash
-   bash ~/Downloads/golem-studio-install-0.6.0.sh
+   bash ~/Downloads/golem-studio-install-0.7.0.sh
    ```
    That's all there is to it: nothing to extract.
    - It verifies its own contents by checksum first, and refuses if the file is damaged.
@@ -35,14 +35,14 @@ and Noto Sans otherwise.
      and data: see [Upgrading](#upgrading).
    - Later, the app's **Maintenance → Updates** moves to newer InvokeAI releases without a new
      installer. See [Updating InvokeAI](#updating-invokeai-and-rolling-back).
-3. **Check it:** open **Golem Studio** from the app launcher, press **Start**, then **Open Invoke**,
-   and make a first image by following [docs/FIRST-IMAGE.md](docs/FIRST-IMAGE.md). Then press **Stop**: the
+3. **Check it:** open **Golem Studio** from the app launcher and press **Start**. The studio page opens;
+   get its models and make something by following [docs/STUDIO.md](docs/STUDIO.md). Then press **Stop**: the
    VRAM gauge drops back to what the desktop uses. **Maintenance → Verify** checks everything,
    including that the tray icon and the app's fonts are found.
 4. **Rig address:** the router has a DHCP reservation giving the rig **10.10.51.45**. If you
    replace the router or the rig's network card, recreate it. InvokeAI listens on the network
    (port 8188) as soon as it starts, and no firewall changes are needed or made.
-5. **Models:** Illustrious and NoobAI checkpoints and LoRAs from Civitai.
+5. **Models for the engine (optional):** Illustrious and NoobAI checkpoints and LoRAs from Civitai.
    - Download them into `~/Downloads`, then add them in the app: the Overview offers them, or
      **Maintenance → Models → Add models**. It suggests each file's folder under
      `~/golem-studio-models/`, moves them there with their preview images, and registers them with
@@ -80,12 +80,12 @@ the release notes, next to the download.
 
 | To… | Do |
 |---|---|
-| **Install**, or **upgrade** an existing install | In a terminal: `bash ~/Downloads/golem-studio-install-0.6.0.sh` |
+| **Install**, or **upgrade** an existing install | In a terminal: `bash ~/Downloads/golem-studio-install-0.7.0.sh` |
 | **Update InvokeAI** to its newest release (no new installer needed) | **Maintenance → Updates** |
 | Undo the last InvokeAI update or upgrade | **Maintenance → Rollback** |
-| **Uninstall** (keeps models, images, and Invoke's settings and database) | **Maintenance → Uninstall**, or `bash ~/Downloads/golem-studio-install-0.6.0.sh --uninstall` |
+| **Uninstall** (keeps models, images, and Invoke's settings and database) | **Maintenance → Uninstall**, or `bash ~/Downloads/golem-studio-install-0.7.0.sh --uninstall` |
 | Also delete models / images / settings | In the Uninstall dialog, untick what to delete and type the phrase it asks for |
-| Check a downloaded installer isn't damaged | `bash ~/Downloads/golem-studio-install-0.6.0.sh --check` |
+| Check a downloaded installer isn't damaged | `bash ~/Downloads/golem-studio-install-0.7.0.sh --check` |
 
 **Installing** sets up the InvokeAI version this release was tested with (7.0.1), and the Golem
 Studio app. It downloads:
@@ -163,7 +163,7 @@ you delete those too.
 
 ## Laptop (Fedora)
 
-Nothing is needed just to *use* it: a browser pointed at `http://10.10.51.45:8188`.
+Nothing is needed just to *use* it: a browser pointed at `http://10.10.51.45:8188/studio/`.
 
 To *develop* this repo (user-local tools only, no sudo):
 ```bash
@@ -180,6 +180,8 @@ scripts/test-app.sh                        # the app's tests, offscreen against 
 scripts/e2e-cpu.sh ~/.cache/golem-studio-e2e   # real install, models sync and import, update, rollback, the app
                                            # (kill -9, jobs, upgrade), uninstall; InvokeAI on CPU
                                            # torch (~20 min, ~8 GB, real disk)
+node tests/check-graphs.mjs <address>      # the page's jobs against a running InvokeAI (needs node)
+node tests/check-page.mjs <address> <dir>  # the page in a real browser (needs Playwright; cloud sessions have it)
 scripts/check-lock.sh                      # really install the rig's CUDA packages in a temp folder,
                                            # hashes checked (~5 GB download, no graphics card needed)
 scripts/audit.py                           # known vulnerabilities in every package we ship

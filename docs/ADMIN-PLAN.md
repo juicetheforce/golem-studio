@@ -176,7 +176,7 @@ passes the driver check. An unknown CUDA major becomes "can't tell", and `update
   entry and the window (so the task switcher) use it.
 - **Clicks:** left-click shows or hides the window; middle-click does nothing. The tooltip gives
   the state, the VRAM and the queue.
-- **Tray menu:** the state (greyed out) · Open Invoke · Start/Stop Invoke (while a game is using
+- **Tray menu:** the state (greyed out) · Open the studio page · Open the engine (Invoke) · Start/Stop Invoke (while a game is using
   the GPU it reads "Start Invoke anyway…" and opens the window first) · Show Golem Studio · Quit Golem
   Studio…
 - **Notifications:** the ones the `golem-studio` commands already send stay as they are. The app adds

@@ -24,7 +24,7 @@ usage: golem-studio <command>     (the Golem Studio app runs these; add --events
 
   start [--open] [--force]   start InvokeAI and wait until it responds; then register new
                              model files in the background (see: models sync)
-                             --open   open it in the browser once ready
+                             --open   open the studio page once ready
                              --force  start even if a game is using the GPU
   stop [--when-idle | --cancel-queue | --abort-wait]
                              stop InvokeAI and confirm its VRAM was freed
@@ -53,8 +53,8 @@ usage: golem-studio <command>     (the Golem Studio app runs these; add --events
                              switch back to the previous InvokeAI release
   logs [-n N] [--follow] [--json]
                              InvokeAI's log (the service journal)
-  open [invoke|images|models]
-                             open InvokeAI in the browser, or a folder
+  open [studio|invoke|images|models]
+                             open the studio page or InvokeAI in the browser, or a folder
   job run <command…>         run a command detached, with --events to a file (for the app)
   job list --json            those jobs, running and finished
   uninstall [--purge-…]      remove golem-studio; keeps models, images, workflows and settings
@@ -116,12 +116,13 @@ open_detached() {
   setsid -f xdg-open "$1" 9>&- >/dev/null 2>&1 || true
 }
 
-open_browser() { open_detached "http://127.0.0.1:$PORT"; }
+open_studio() { open_detached "http://127.0.0.1:$PORT/studio/"; }
 
 cmd_open() {
   (( $# <= 1 )) || { usage >&2; exit 64; }
-  case ${1:-invoke} in
-    invoke) open_browser ;;
+  case ${1:-studio} in
+    studio) open_studio ;;
+    invoke) open_detached "http://127.0.0.1:$PORT" ;;
     images) open_detached "$GS_OUTPUT" ;;
     models) open_detached "$GS_MODELS" ;;
     *) usage >&2; exit 64 ;;
@@ -141,7 +142,7 @@ cmd_start() {
   if unit_active; then
     log "on (already running)"
     notify normal "InvokeAI is already on" "http://127.0.0.1:$PORT"
-    (( open )) && open_browser
+    (( open )) && open_studio
     return 0
   fi
 
@@ -175,7 +176,7 @@ cmd_start() {
 
   log "on"
   notify normal "InvokeAI is on" "Ready at http://127.0.0.1:$PORT (took ${waited}s)"
-  (( open )) && open_browser
+  (( open )) && open_studio
   # Register model files added since last time, in the background; notifies only if anything changed.
   if (( AUTO_SYNC_MODELS )); then
     # Without the lock fd (9) or the lock-held flag: a long sync must not block stop.
@@ -709,6 +710,7 @@ cmd_verify() {
     ip=$(lan_ip)
     echo "local:     $(curl -fsS -m 3 "http://127.0.0.1:$PORT/api/v1/app/version" 2>&1 || true)"
     echo "lan:       ${ip:-?} → $(curl -fsS -m 3 -o /dev/null -w '%{http_code}' "http://$ip:$PORT/api/v1/app/version" 2>&1 || true)"
+    echo "page:      $(page_ok "$PORT" && echo ok || echo "NOT ANSWERING at /studio/")"
     echo "models:    $(curl -fsS -m 5 "http://127.0.0.1:$PORT/api/v2/models/" 2>/dev/null | grep -o '"key"' | wc -l) registered with InvokeAI"
     echo "unit pids: $(unit_pids | tr '\n' ' ')"
   fi
@@ -734,6 +736,8 @@ verify_json() {
     code=$(curl -fsS -m 3 -o /dev/null -w '%{http_code}' "http://$ip:$PORT/api/v1/app/version" 2>/dev/null || true)
     if [[ $code == 200 ]]; then check invoke ok "InvokeAI $ver answers on port $PORT" "local and $ip"
     else check invoke warn "InvokeAI $ver answers locally, but not on the LAN address" "${ip:-no address}:$PORT"; fi
+    if page_ok "$PORT"; then check page ok "The studio page answers" "http://127.0.0.1:$PORT/studio/"
+    else check page fail "The studio page doesn't answer" "http://127.0.0.1:$PORT/studio/"; fi
     local n; n=$(curl -fsS -m 5 "http://127.0.0.1:$PORT/api/v2/models/" 2>/dev/null | grep -o '"key"' | wc -l || true)
     check models ok "Models registered with InvokeAI" "$n"
   elif unit_active; then check invoke warn "InvokeAI $ver is running but not answering yet" "port $PORT"

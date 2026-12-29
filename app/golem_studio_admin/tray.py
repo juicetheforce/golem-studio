@@ -86,6 +86,7 @@ def make_icon(kind):
 
 class Tray(QObject):
     toggle_window = Signal()
+    open_studio = Signal()
     open_invoke = Signal()
     start = Signal()
     stop = Signal()
@@ -101,7 +102,8 @@ class Tray(QObject):
         self.state_item = self.menu.addAction("…")
         self.state_item.setEnabled(False)
         self.menu.addSeparator()
-        self.open_item = self.menu.addAction("Open Invoke", self.open_invoke.emit)
+        self.open_item = self.menu.addAction("Open the studio page", self.open_studio.emit)
+        self.engine_item = self.menu.addAction("Open the engine (Invoke)", self.open_invoke.emit)
         self.startstop = QAction("Start Invoke", self.menu)
         self.startstop.triggered.connect(self._startstop)
         self.menu.addAction(self.startstop)
@@ -135,6 +137,7 @@ class Tray(QObject):
                                "Start Invoke anyway…" if gpu_busy else "Start Invoke")
         self.startstop.setEnabled(not busy)
         self.open_item.setEnabled(state == "on")
+        self.engine_item.setEnabled(state == "on")
 
     def notify(self, title, body, clicked=None):
         self.icon.showMessage(title, body, self.icons["on"], 8000)

@@ -132,6 +132,7 @@ and never copies or moves it.
      - Give it the full path, e.g. `/home/<user>/golem-studio-models/checkpoints`. `~` isn't
        expanded here either, and the scan finds nothing.
      - Tick **In-place install** here too.
+   - The studio page's own models are downloaded from its **Models** window ([STUDIO.md](STUDIO.md)).
    - **Starter Models** offers Invoke's curated downloads, such as the IP-Adapter needed for
      [reference images](FIRST-IMAGE.md#using-a-reference-image).
 

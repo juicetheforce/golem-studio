@@ -23,6 +23,8 @@ When something doesn't work. Back to the [README](../README.md).
   of model this InvokeAI doesn't know. Compare its size with the download page and download it again
   if they differ. If they match, a newer InvokeAI may read it. After replacing the file or updating
   InvokeAI, delete its entry in Invoke's **Models** tab (your file stays), then **Sync now**.
+- **The studio page doesn't open, a button fails or a download is refused:** see
+  [STUDIO.md](STUDIO.md#when-something-goes-wrong).
 - **An update or install says the new InvokeAI "couldn't be installed":** a package couldn't be
   downloaded, or no longer exists. **"failed its test"** means it installed but didn't start or
   couldn't use the graphics card. Either way nothing was switched, and the version you had still
@@ -46,7 +48,7 @@ When something doesn't work. Back to the [README](../README.md).
   `~/golem-studio/config/golem-studio.conf`.
 - **The app won't open:** run `golem-studio app` in a terminal to see why, and `golem-studio verify`.
 - **The laptop can't reach it:** InvokeAI must be on (the app's Overview says Running), and the
-  address is the rig's, `http://10.10.51.45:8188`. **Verify** checks that it answers on the LAN
+  address is the rig's, `http://10.10.51.45:8188/studio/`. **Verify** checks that it answers on the LAN
   address.
 
 ## From a terminal

@@ -235,7 +235,7 @@ class AppState(QObject):
 
     @Slot(bool)
     def start(self, force):
-        self._start_job(["start", "--force"] if force else ["start"])
+        self._start_job(["start", "--open"] + (["--force"] if force else []))
 
     def _queue_busy(self):
         q = self._status.get("queue") or {}
@@ -269,6 +269,10 @@ class AppState(QObject):
     @Slot()
     def abortWait(self):
         self.cli.run(["stop", "--abort-wait"], lambda *a: self.refresh())
+
+    @Slot()
+    def openStudio(self):
+        self.cli.run(["open", "studio"])
 
     @Slot()
     def openInvoke(self):

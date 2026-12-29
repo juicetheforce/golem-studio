@@ -1,0 +1,83 @@
+"""Start InvokeAI with Golem Studio's own page added at /studio/.
+
+The service and the smoke test run this with the current release's Python, in place of
+`invokeai-web`, with the same arguments. InvokeAI itself is untouched: everything outside /studio
+goes straight to it. The page (the web/ folder) is static files; it talks to InvokeAI's own API from
+the browser, so there is one process, one port and one thing to stop.
+"""
+import mimetypes
+import os
+import sys
+
+PREFIX = "/studio"
+WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web")
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+         ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+       "img-src 'self' blob: data:; media-src 'self' blob:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
+
+
+def page_file(path, web=WEB):
+    """The file for a request path under /studio/, or None. Never one outside the web folder."""
+    name = path[len(PREFIX) + 1:] or "index.html"
+    root = os.path.realpath(web)
+    file = os.path.realpath(os.path.join(root, name))
+    return file if file.startswith(root + os.sep) and os.path.isfile(file) else None
+
+
+class Studio:
+    """ASGI: /studio and /studio/… from the web folder, everything else to InvokeAI."""
+
+    def __init__(self, app, web=WEB):
+        self.app = app
+        self.web = web
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        if scope["type"] != "http" or not (path == PREFIX or path.startswith(PREFIX + "/")):
+            await self.app(scope, receive, send)
+            return
+        if path == PREFIX:
+            await self._answer(send, 307, [(b"location", PREFIX.encode() + b"/")])
+            return
+        if scope["method"] not in ("GET", "HEAD"):
+            await self._answer(send, 405, [(b"allow", b"GET, HEAD")])
+            return
+        file = page_file(path, self.web)
+        if file is None:
+            await self._answer(send, 404, [(b"content-type", b"text/plain")], b"Not found")
+            return
+        with open(file, "rb") as f:
+            body = f.read()
+        kind = TYPES.get(os.path.splitext(file)[1]) or mimetypes.guess_type(file)[0] or "application/octet-stream"
+        # no-cache: the browser asks again each time, so an upgrade shows up straight away.
+        headers = [(b"content-type", kind.encode()), (b"cache-control", b"no-cache"),
+                   (b"content-security-policy", CSP.encode()), (b"x-content-type-options", b"nosniff")]
+        await self._answer(send, 200, headers, body, scope["method"] == "HEAD")
+
+    @staticmethod
+    async def _answer(send, status, headers, body=b"", head=False):
+        headers = [*headers, (b"content-length", str(len(body)).encode())]
+        await send({"type": "http.response.start", "status": status, "headers": headers})
+        await send({"type": "http.response.body", "body": b"" if head else body})
+
+
+def main():
+    # InvokeAI builds its server with uvicorn.Config(app=…); wrap the app it passes.
+    import uvicorn
+
+    class Config(uvicorn.Config):
+        def __init__(self, app, *args, **kwargs):
+            super().__init__(Studio(app), *args, **kwargs)
+
+    uvicorn.Config = Config
+
+    from invokeai.app.run_app import run_app
+    run_app()
+
+
+if __name__ == "__main__":
+    # The lib folder isn't a place for InvokeAI to import from.
+    if sys.path and os.path.realpath(sys.path[0]) == os.path.dirname(os.path.realpath(__file__)):
+        sys.path.pop(0)
+    main()

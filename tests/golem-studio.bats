@@ -37,7 +37,7 @@ setup() {
   run "$GS" start --open
   [ "$status" -eq 0 ]
   sleep 0.2   # xdg-open is detached with setsid
-  called "xdg-open http://127.0.0.1:8188"
+  called "xdg-open http://127.0.0.1:8188/studio/"
   ! called "inherited fd 9"
 }
 
