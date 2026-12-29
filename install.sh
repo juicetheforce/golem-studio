@@ -127,7 +127,7 @@ install_app() {
   fi
   rm -rf "$admin/app"
   mkdir -p "$admin/app"
-  cp -r "$src/app/local_ig_admin" "$src/app/qml" "$admin/app/"
+  cp -R "$src/app/local_ig_admin" "$src/app/qml" "$admin/app/"
   find "$admin/app" -name __pycache__ -prune -exec rm -rf {} +
 
   if [[ ! -f $admin/fonts/.phosphor-$PHOSPHOR_VERSION ]]; then
@@ -202,7 +202,7 @@ main() {
   else
     step "Building InvokeAI $INVOKE_VERSION ($id)${cur:+ next to the current $cur_engine $cur_version}"
     build_and_test "$id" "$lock" installer "$INVOKE_VERSION" "$PYTHON_VERSION" \
-      || die "the new release failed its test; nothing was switched (current: ${cur_version:-none})"
+      || die "InvokeAI $INVOKE_VERSION $BUILD_FAILURE; nothing was switched (current: ${cur_version:-none})"
     switch_release "$id"
     log "current release: $id"
   fi

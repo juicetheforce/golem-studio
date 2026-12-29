@@ -6,6 +6,9 @@ case $1 in
   pip)
     case $2 in
       freeze) echo "torch==0.0+cu128" ;;
+      sync) if [[ -f $STUB_DIR/sync_fails && $* == *--torch-backend* ]]; then
+          echo "error: No solution found when resolving dependencies" >&2; exit 1
+        fi ;;
     esac ;;
   export)  # Invoke's uv.lock exported: torch 1.0 (cu130 if asked for) plus a new package
     # Like real uv: a project inside the cache dir is refused.
@@ -14,7 +17,7 @@ case $1 in
     fi
     [[ -f $STUB_DIR/export_fails ]] && exit 1
     cu=cu128; [[ -f $STUB_DIR/export_cu130 ]] && cu=cu130; [[ -f $STUB_DIR/export_cu140 ]] && cu=cu140
-    printf 'torch==1.0+%s ; sys_platform == '"'"'linux'"'"' \\\n    --hash=sha256:aa\nnewpkg==2.0 \\\n    --hash=sha256:bb\npywin32==9 ; sys_platform == '"'"'win32'"'"' \\\n    --hash=sha256:cc\n' "$cu" ;;
+    printf 'torch==1.0+%s ; sys_platform == '"'"'linux'"'"' \\\n    --hash=sha256:aa\ntorch==1.1+cu134 ; platform_machine == '"'"'ARM64'"'"' and sys_platform == '"'"'win32'"'"' \\\n    --hash=sha256:ab\nnewpkg==2.0 \\\n    --hash=sha256:bb\npywin32==9 ; sys_platform == '"'"'win32'"'"' \\\n    --hash=sha256:cc\n' "$cu" ;;
   venv)
     dir=${!#}; mkdir -p "$dir/bin"
     cat > "$dir/bin/python" <<'PY'

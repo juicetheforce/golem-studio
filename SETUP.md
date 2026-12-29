@@ -4,13 +4,13 @@ For future me, after a reformat of the rig or the laptop, and for installing, up
 removing local-ig. Keep this in step with README.md and the guides in docs/. Using it is in the
 [README](README.md); models in [docs/MODELS.md](docs/MODELS.md).
 
-> **Status: v0.4.0 (adding models, the new docs, the app's icon), released and passed on the rig
-> on 2026-09-28.**
+> **Status: v0.5.0 (InvokeAI 7), not yet checked on the rig.** v0.4.0 passed on the rig on
+> 2026-09-28.
 
 ## Rig (Nobara)
 
-Prerequisites: the NVIDIA driver is installed and `nvidia-smi` works. Driver 570 or newer is
-required, and the rig has 595.99; Nobara's packaged driver lags upstream a little on purpose, for
+Prerequisites: the NVIDIA driver is installed and `nvidia-smi` works. Driver 580 or newer is
+required, and the rig has 620.85.02; Nobara's packaged driver lags upstream a little on purpose, for
 stability. Nothing else is needed; don't install dev tools, and don't use Invoke's own launcher
 app. The **Local IG** app is the launcher and runs everything else too. It brings its own Qt; for
 its text it uses Google Sans Flex and Google Sans Code if they're installed (they are on the rig),
@@ -20,7 +20,7 @@ and Noto Sans otherwise.
    from the repo's Releases page. The repo is private, so be logged in to GitHub in the browser.
 2. **Run it.** The release notes show the exact command next to the download:
    ```bash
-   bash ~/Downloads/local-ig-install-0.4.0.sh
+   bash ~/Downloads/local-ig-install-0.5.0.sh
    ```
    That's all there is to it: nothing to extract.
    - It verifies its own contents by checksum first, and refuses if the file is damaged.
@@ -80,20 +80,20 @@ the release notes, next to the download.
 
 | To… | Do |
 |---|---|
-| **Install**, or **upgrade** an existing install (including 0.2 and 0.1.x) | In a terminal: `bash ~/Downloads/local-ig-install-0.4.0.sh` |
+| **Install**, or **upgrade** an existing install (including 0.2 and 0.1.x) | In a terminal: `bash ~/Downloads/local-ig-install-0.5.0.sh` |
 | **Update InvokeAI** to its newest release (no new installer needed) | **Maintenance → Updates** |
 | Undo the last InvokeAI update or upgrade | **Maintenance → Rollback** |
-| **Uninstall** (keeps models, images, Invoke's settings and database, and the old ComfyUI data) | **Maintenance → Uninstall**, or `bash ~/Downloads/local-ig-install-0.4.0.sh --uninstall` |
+| **Uninstall** (keeps models, images, Invoke's settings and database, and the old ComfyUI data) | **Maintenance → Uninstall**, or `bash ~/Downloads/local-ig-install-0.5.0.sh --uninstall` |
 | Also delete models / images / settings | In the Uninstall dialog, untick what to delete and type the phrase it asks for |
-| Check a downloaded installer isn't damaged | `bash ~/Downloads/local-ig-install-0.4.0.sh --check` |
+| Check a downloaded installer isn't damaged | `bash ~/Downloads/local-ig-install-0.5.0.sh --check` |
 
-**Installing** sets up the InvokeAI version this release was tested with (6.14.2), and the Local
+**Installing** sets up the InvokeAI version this release was tested with (7.0.1), and the Local
 IG app. It downloads:
 - uv, from its public GitHub release, checked against the checksum in `versions.env`.
 - Python 3.12, through uv, which checks its own built-in checksums.
 - InvokeAI and its Python packages, several GB the first time. The versions come from **Invoke's
-  own lock file** for that release (the same set Invoke's launcher installs, with torch 2.7.1 for
-  CUDA 12.8), and every package is checked against its hash. The InvokeAI package's hash is the
+  own lock file** for that release (the same set Invoke's launcher installs, with torch 2.13.0 for
+  CUDA 13.0), and every package is checked against its hash. The InvokeAI package's hash is the
   one PyPI publishes.
 - The app's packages: PySide6 (Qt for Python), about 80 MB, with its own Qt, so a Nobara Qt update
   can't break the app. Hashes are checked against `lock/admin.txt`.
@@ -102,7 +102,7 @@ IG app. It downloads:
 
 It's safe to re-run, and it removes its temporary files afterwards. It checks its own contents
 against a SHA-256 checksum first, and refuses if the download is damaged. It needs NVIDIA driver
-570 or newer; the rig has 595.99.
+580 or newer; the rig has 620.85.02.
 
 ## Upgrading
 
@@ -116,6 +116,13 @@ first.
 - If the installer's tested InvokeAI is newer than yours, it's built next to the current one,
   smoke-tested and switched to. The previous one is kept for Rollback.
 - It never downgrades a newer InvokeAI that an update installed.
+- **From 0.4 or older (InvokeAI 6.14):** use this installer, not **Maintenance → Updates**. The old
+  version's own update always looks for PyTorch built for CUDA 12.8, and InvokeAI 7 needs CUDA 13.0,
+  so it fails and stays on 6.14.
+  - InvokeAI 7 upgrades its database at its first start, and 6.14 can't read it afterwards.
+    **Rollback** restores the copy made before the switch.
+  - **Don't uninstall 0.4 first.** InvokeAI 6.14 can't be installed again: PyPI no longer has a
+    package it needs (mediapipe 0.10.14). The copy kept for Rollback is the only one.
 - **From 0.2:** the old "local-ig" launcher (which toggled InvokeAI on and off) is replaced by the
   **Local IG** app. Point the Stream Deck key at the app instead (step 9 under Rig, above).
 
@@ -219,7 +226,8 @@ Changing the *tested* versions the installer sets up:
 2. Update `versions.env`:
    - `INVOKE_VERSION` and `PYTHON_VERSION`.
    - `TORCH_BACKEND` and `MIN_DRIVER_MAJOR`, if Invoke's lock moves to a different CUDA build.
-     Check that build's minimum driver against the rig's; Nobara lags.
+     Check that build's minimum driver against the rig's; Nobara lags. (The build itself follows
+     the lock; these are for the installer's driver check and the release notes.)
    - `UV_SHA256` comes from the `.sha256` file on uv's release.
 3. Run `scripts/lock.sh`. It exports Invoke's own `uv.lock` for that release and adds the wheel
    hash from PyPI.

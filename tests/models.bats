@@ -68,6 +68,27 @@ installs() { cat "$FAKE_API_STATE/installs.jsonl" 2>/dev/null; }
   [[ $output == *"already registered from another path: $M/checkpoints/dup-copy.safetensors"* ]]
 }
 
+@test "a file Invoke can't identify is a failure, not a registration; later syncs still say so" {
+  mkst "$M/checkpoints/mystery.safetensors" something
+  mkst "$M/checkpoints/good.safetensors" model.diffusion_model.x
+  fake_invoke_api
+  run "$LIG" models sync --notify
+  [ "$status" -eq 1 ]
+  [[ $output == *"Registered 1 new model(s)"* ]]
+  [[ $output == *"failed: $M/checkpoints/mystery.safetensors: InvokeAI can't tell what this file is"* ]]
+  notified "1 could not be registered"
+
+  # Invoke now lists it, as type "unknown": still reported, but without another notification.
+  printf '[{"key": "k1", "name": "good", "type": "main", "path": "%s"}, {"key": "k2", "name": "mystery", "type": "unknown", "path": "%s"}]\n' \
+    "$M/checkpoints/good.safetensors" "$M/checkpoints/mystery.safetensors" > "$FAKE_API_STATE/models.json"
+  : > "$STUB_DIR/notify.log"
+  run "$LIG" models sync --notify
+  [ "$status" -eq 1 ]
+  [[ $output == *"Registered 0 new model(s) in place; 1 already known"* ]]
+  [[ $output == *"failed: $M/checkpoints/mystery.safetensors"* ]]
+  [ ! -s "$STUB_DIR/notify.log" ]
+}
+
 @test "--json gives a machine-readable summary" {
   mkst "$M/loras/a.safetensors" lora_unet_x.lora_down.weight
   fake_invoke_api
@@ -98,13 +119,15 @@ installs() { cat "$FAKE_API_STATE/installs.jsonl" 2>/dev/null; }
   fake_invoke_api
   # The API accepts the install, then disappears before the job can be polled.
   cat > "$STUB_DIR/killer.py" <<PY
-import os, signal, sys, time, runpy
+import io, os, signal, sys, time, runpy
 sys.argv = [sys.argv[1]] + sys.argv[2:]
 orig = __import__("urllib.request").request.urlopen
 def urlopen(req, *a, **k):
     r = orig(req, *a, **k)
     if getattr(req, "method", "") == "POST":
+        body = io.BytesIO(r.read())   # the whole answer first, or the kill can cut it short
         os.kill(int(os.environ["FAKE_API_PID"]), signal.SIGKILL)
+        return body
     return r
 __import__("urllib.request").request.urlopen = urlopen
 runpy.run_path(sys.argv[0], run_name="__main__")

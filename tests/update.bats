@@ -33,6 +33,28 @@ setup() {
   [[ $output == *"595.99 installed; PyTorch cu130 needs >= 580. OK"* ]]
 }
 
+@test "an update whose lock moves to another CUDA build is fetched from that build's index" {
+  touch "$STUB_DIR/export_cu130"
+  run "$LIG" update --yes
+  echo "$output"
+  [ "$status" -eq 0 ]
+  called "uv pip sync --require-hashes --torch-backend cu130 "
+  ! called "uv pip sync .*--torch-backend cu128"
+  [[ $(readlink "$H/current") == releases/invokeai-1.1.0-* ]]
+}
+
+@test "packages that can't be installed: said so, no smoke test, nothing switched or left behind" {
+  touch "$STUB_DIR/sync_fails"
+  run "$LIG" update --yes
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ $output == *"InvokeAI 1.1.0 couldn't be installed"* ]]
+  [[ $output != *"failed its test"* ]]
+  ! called "systemd-run"
+  [ "$(readlink "$H/current")" = "$OLD" ]
+  ! ls -d "$H"/releases/invokeai-1.1.0-* 2>/dev/null
+}
+
 @test "--check shows version, driver check and package changes, and changes nothing" {
   run "$LIG" update --check
   echo "$output"

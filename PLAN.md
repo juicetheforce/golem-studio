@@ -3,8 +3,9 @@
 Status: **v0.2.0 (InvokeAI) released and proven on the rig and from the laptop (2026-09-28).
 Admin app (§16) released as 0.3.0 and passed on the rig (2026-09-28). Model import
 (docs/IMPORT-PLAN.md), the docs restructure and the app icon released as 0.4.0 and passed on the
-rig (2026-09-28).** Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
-Researched 2026-09-27; every version below was checked against upstream that day.
+rig (2026-09-28). 0.5.0 moves to InvokeAI 7 (built 2026-12-29, not yet checked on the rig).**
+Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
+Researched 2026-09-27; the versions in §3 were checked again on 2026-12-29.
 
 ## 1. Goal
 
@@ -19,32 +20,32 @@ in a node graph.
 | | Rig | Laptop |
 |---|---|---|
 | OS | Nobara 44, Plasma 6.7.4 | Fedora 44 KDE |
-| GPU | RTX 4090 24 GB, driver 595.99 (Nobara's packaged driver; it lags upstream on purpose, for stability) | – |
+| GPU | RTX 4090 24 GB, driver 620.85.02 (Nobara's packaged driver; it lags upstream on purpose, for stability) | – |
 | Role | Runs InvokeAI; installs **only from GitHub release downloads** | Development, tests, cutting releases; uses InvokeAI in a browser |
 | Dev tools | None; none will be installed | Only what's needed to develop and test this repo (see §11) |
 | Address | **10.10.51.45** (DHCP reservation) | DHCP; only needs to reach the rig |
 
-## 3. Pinned versions (verified 2026-09-28)
+## 3. Pinned versions (verified 2026-12-29)
 
 | Component | Pin | Source / reason |
 |---|---|---|
-| InvokeAI | **6.14.2** (released 2026-09-27) | `gh release list -R invoke-ai/InvokeAI`. A bug-fix release, including a path-traversal security fix. |
+| InvokeAI | **7.0.1** | `gh release list -R invoke-ai/InvokeAI`. It has the models the next release needs. 6.14.x can't be installed any more: PyPI removed the mediapipe 0.10.14 it pins. |
 | Python | **3.12.14**, uv-managed | Invoke requires 3.11–3.12 and its `pins.json` says 3.12. 3.12.14 is the newest patch uv offers. |
-| PyTorch | **torch 2.7.1+cu128**, torchvision 0.22.1+cu128 | Invoke's Linux install docs say to use `--torch-backend=cu128` for NVIDIA. Invoke's own launcher installs `invokeai[cuda]` from the release's frozen `uv.lock`, and that's this set. The docs' plain `invokeai` + cu128 route would resolve torch 2.11, which Invoke doesn't ship. |
-| Driver | ≥ 570 (`MIN_DRIVER_MAJOR`) | CUDA 12.8 wheels. The rig's 595.99 is fine. |
+| PyTorch | **torch 2.13.0+cu130**, torchvision 0.28.0+cu130 | From the release's frozen `uv.lock`, the set Invoke's own launcher installs. |
+| Driver | ≥ 580 (`MIN_DRIVER_MAJOR`) | CUDA 13.0 wheels. The rig's 620.85.02 is fine. |
 | uv | 0.12.19, sha256 pinned | Downloaded from its GitHub release at install time. |
 
 **The lock:** `scripts/lock.sh` (laptop) and `local-ig update` (rig) share `lib/invoke-lock.sh`.
 It works like this:
 1. Fetch the release's `pyproject.toml`, `uv.lock` and `pins.json` from
    raw.githubusercontent.com.
-2. Run `uv export --frozen --no-dev --extra cuda --no-emit-project`, which gives 149 hashed
+2. Run `uv export --frozen --no-dev --extra cuda --no-emit-project`, which gives the hashed
    packages.
 3. Append `invokeai==<version>` with the wheel's sha256, taken from PyPI's simple index.
 
-The rig installs with `uv pip sync --require-hashes --torch-backend cu128`. That sync was tested
-on the laptop on 2026-09-28: every hash verified, and it gave torch 2.7.1+cu128 (CUDA 12.8) with
-invokeai 6.14.2, a 7.8 GB venv.
+The rig installs with `uv pip sync --require-hashes --torch-backend <backend>`, where the backend is
+**the lock's own CUDA tag** (`torch_backend_for` in `lib/release.sh`), here `cu130`. Up to 0.4.0 it
+was fixed at `cu128`, so `local-ig update` failed as soon as Invoke moved to CUDA 13.
 
 ## 4. Layout on the rig
 
@@ -89,6 +90,7 @@ EnvironmentFile=-~/local-ig/config/local-ig.conf
 Environment=TORCHINDUCTOR_CACHE_DIR=… TRITON_CACHE_DIR=…
 Environment=INVOKEAI_HOST=0.0.0.0 INVOKEAI_OUTPUTS_DIR=~/Pictures/local-ig INVOKEAI_MODELS_DIR=~/local-ig-models/invoke
 Environment=INVOKEAI_LOG_FORMAT=plain
+Environment=INVOKEAI_MULTIUSER=false
 ExecStart=/usr/bin/env INVOKEAI_PORT=${PORT} ~/local-ig/current/.venv/bin/invokeai-web --root ~/local-ig-user/invokeai
 KillMode=control-group      # SIGTERM then SIGKILL to EVERY process in the cgroup
 TimeoutStopSec=20
@@ -143,7 +145,9 @@ refuses a CUDA build whose driver requirement local-ig doesn't know.
 
 InvokeAI listens on `0.0.0.0:8188` from the first start; the port stayed the same as with
 ComfyUI. The laptop uses **http://10.10.51.45:8188**. There are **no firewall changes**, and
-nothing system-wide. Invoke's optional login (`multiuser`) stays off.
+nothing system-wide. Invoke's login (`multiuser`) stays off, as the owner decided
+again on 2026-12-29. InvokeAI 7 turns it on by default, which also locks out local-ig's own calls, so
+the unit sets `INVOKEAI_MULTIUSER=false`.
 
 ## 8. Installer, install.sh, `local-ig update`, uninstall
 
@@ -158,7 +162,7 @@ nothing system-wide. Invoke's optional login (`multiuser`) stays off.
 - The private repo is never contacted from the rig.
 
 **install.sh** is idempotent, safe to re-run, and upgrades in place:
-1. Preflight: the required commands exist, the NVIDIA driver is ≥ 570, and it's not run as root.
+1. Preflight: the required commands exist, the NVIDIA driver is ≥ 580, and it's not run as root.
 2. On an existing install, stop the service if it's running; start it again at the end.
 3. Install local-ig's own files. `local-ig.conf` and `invokeai.yaml` are written **only if
    absent**. Create the model folders, `invoke/` and the images folder.
@@ -209,6 +213,8 @@ nothing system-wide. Invoke's optional login (`multiuser`) stays off.
   outputs and models dir, and `INVOKEAI_USE_MEMORY_DB=true`.
   - It must answer `/api/v1/app/version` within 180 s.
   - `torch.cuda.is_available()` must be true on the rig.
+- **If a build fails**, the message says whether the packages couldn't be installed or the test
+  failed, and the unfinished release folder is removed. Nothing is switched.
 - **Switch:**
   1. Back up `invokeai.db` (+ `-wal`/`-shm`) for the outgoing release. The service is stopped
      at this point, and a newer Invoke migrates the database on its first start.
@@ -311,15 +317,18 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
 9. ✅ **0.4.0 passed on the rig, 2026-09-28** (IMPORT-PLAN.md §6) and is a full release. Invoke
    shows a moved preview only for LoRAs named `<name>.png/.jpg/.jpeg/.webp` (checked in its code);
    docs/MODELS.md says so.
+10. **InvokeAI 7** (0.5.0), built 2026-12-29, not yet checked on the rig: the pins, the PyTorch build
+    taken from the lock, accounts kept off, clearer build failures, and files Invoke can't identify
+    reported as failed.
 
 ## 11. Testing: what can and can't be proven on the laptop
 
 | On the laptop | Only on the rig |
 |---|---|
-| shellcheck on everything | Real CUDA with torch cu128 on driver 595.99 |
+| shellcheck on everything | Real CUDA with torch cu130 on the rig's driver |
 | 150 bats tests: control script, installer, upgrade and migration, update with the driver check, rollback with DB restore, uninstall, models sync, model inspect/scan/import, the queue and graceful stops, jobs, the app's install/upgrade/removal | VRAM freed after stop (`nvidia-smi`) |
 | 21 app tests (`scripts/test-app.sh`): close/quit rules, graceful stops, jobs, single instance, Add models, the tray drawing the icon's sparkle, every screen loading warning-free | The tray, notifications and the window on the rig's Plasma; the Stream Deck launching the app; dropping files from Dolphin |
-| The cu128 lock syncs with every hash verified | GPU-busy threshold against a real game |
+| The lock syncs with every hash verified | GPU-busy threshold against a real game |
 | `scripts/e2e-cpu.sh`, with CPU torch and real systemd (below) | Your real checkpoints: identification, v-pred, generation quality |
 | | Reference images and outpainting |
 | | Laptop → rig access |
@@ -332,7 +341,7 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
    a Downloads folder on another filesystem is imported as a job: copied, verified, the original
    and its preview moved, and registered straight away.
 5. `stop` leaves no processes.
-6. `update` 6.14.1 → 6.14.2 from Invoke's lock.
+6. `update` from the second-newest InvokeAI to the newest, from Invoke's lock.
 7. The older installer doesn't downgrade.
 8. `rollback` restores the database.
 9. The app: its self-check with the real PySide6; `kill -9` on the app leaves InvokeAI running;
@@ -419,6 +428,8 @@ when the phase starts.
 | **v0.2.0** | **InvokeAI replaces ComfyUI**: engine, model sync, Invoke-lock updates, migration (§3–§11) | **Done.** Released 2026-09-28; proven on the rig (§10) |
 | **Admin app (0.3.0)** | The Local IG app: the one interface for local-ig (§16) | **Done.** Released 2026-09-28; passed on the rig |
 | **Model import (0.4.0)** | Add models from Downloads in the app (docs/IMPORT-PLAN.md), the docs restructure, the app icon | **Done.** Released 2026-09-28; passed on the rig |
+| **InvokeAI 7 (0.5.0)** | The engine works again on InvokeAI 7; first release of the Golem Studio plan | Built; rig check pending |
+| Next | Golem Studio's page with three buttons: New concept, Show her back, Make her walk | Agreed 2026-12-29; not started |
 | Later | Ultrawide wallpapers (§12), reworked as a Canvas procedure | Not started |
 
 ## 15. How the InvokeAI switch was decided (2026-09-28)

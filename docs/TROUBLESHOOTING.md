@@ -19,6 +19,16 @@ When something doesn't work. Back to the [README](../README.md).
 - **A model doesn't show up in Invoke:** **Maintenance → Models → Sync now**, and read what it
   says. Check the file is in the right folder with `local-ig inspect <file>`
   ([MODELS.md](MODELS.md)).
+- **The Models page says InvokeAI can't tell what a file is:** the file is damaged, or it's a kind
+  of model this InvokeAI doesn't know. Compare its size with the download page and download it again
+  if they differ. If they match, a newer InvokeAI may read it. After replacing the file or updating
+  InvokeAI, delete its entry in Invoke's **Models** tab (your file stays), then **Sync now**.
+- **An update or install says the new InvokeAI "couldn't be installed":** a package couldn't be
+  downloaded, or no longer exists. **"failed its test"** means it installed but didn't start or
+  couldn't use the graphics card. Either way nothing was switched, and the version you had still
+  works. Copy the log.
+- **Invoke asks you to sign in:** it shouldn't. InvokeAI 7 has accounts, and local-ig turns them off
+  in its service file. Re-run the installer to restore that file, then stop and start InvokeAI.
 - **Add models doesn't offer a file from Downloads:**
   - it may still be downloading, or have finished less than 30 seconds ago: open the dialog again;
   - `.ckpt`, `.pt`, `.pth` and `.bin` files are never added (they can run code when loaded); the
@@ -30,8 +40,8 @@ When something doesn't work. Back to the [README](../README.md).
 - **Grey or brown mush from a NoobAI model:** see
   [V-prediction](MODELS.md#v-prediction-noobai-v-pred-checkpoints).
 - **InvokeAI's own settings** live in `~/local-ig-user/invokeai/invokeai.yaml`; after editing,
-  stop and start InvokeAI. The host, port, image folder and Invoke's models folder are set by
-  local-ig, so changing those there has no effect. The port is `PORT` in
+  stop and start InvokeAI. The host, port, image folder, Invoke's models folder and accounts
+  (`multiuser`, off) are set by local-ig, so changing those there has no effect. The port is `PORT` in
   `~/local-ig/config/local-ig.conf`.
 - **The app won't open:** run `local-ig app` in a terminal to see why, and `local-ig verify`.
 - **The laptop can't reach it:** InvokeAI must be on (the app's Overview says Running), and the

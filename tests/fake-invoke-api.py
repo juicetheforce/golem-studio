@@ -3,7 +3,8 @@ queue (for `status --json`, `queue` and the graceful stops).
 
 State dir:
 - models.json (the registered models) and installs.jsonl (every install request). A source
-  containing "bad" fails; one containing "dup" fails as an already-installed duplicate.
+  containing "bad" fails; one containing "dup" fails as an already-installed duplicate; one
+  containing "mystery" completes as type "unknown", as Invoke does with files it can't identify.
 - queue.json: {"left": <images not finished>, "polls_per_item": <status reads per image>}. The
   first image is in progress, the rest pending; one finishes every polls_per_item status reads
   (0: never). Cancels are logged to cancels.jsonl.
@@ -110,13 +111,17 @@ class Handler(BaseHTTPRequestHandler):
         jid = len(jobs) + 1
         name = os.path.splitext(os.path.basename(source))[0]
         if "bad" in source:
-            job = {"id": jid, "status": "error", "error_reason": "Unable to determine model type"}
+            job = {"id": jid, "status": "error", "error_reason": "ValueError",
+                   "error_traceback": "Traceback (most recent call last):\nValueError: Unable to determine model type\n"}
         elif "dup" in source:
-            job = {"id": jid, "status": "error", "error": "DuplicateModelException",
-                   "error_reason": "A model with this hash is already installed"}
+            job = {"id": jid, "status": "error", "error_reason": "DuplicateModelException",
+                   "error_traceback": "Traceback (most recent call last):\ninvokeai.x.DuplicateModelException: "
+                                      f"A model with path '{source}' is already installed\n"}
         else:
             job = {"id": jid, "status": "completed",
                    "config_out": {"name": name, "type": "main", "base": "sdxl", "path": source}}
+            if "mystery" in source:
+                job["config_out"].update(type="unknown", base="unknown")
         jobs[jid] = job
         self.send({"id": jid, "status": "waiting"})
 

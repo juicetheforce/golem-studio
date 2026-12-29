@@ -65,6 +65,7 @@ setup() {
   "$REL1/install.sh"
   fake_app hidden
   unit_on
+  echo 1 > "$STUB_DIR/up_after"
   run "$REL1/install.sh"
   echo "$output"
   [ "$status" -eq 0 ]
@@ -107,6 +108,7 @@ setup() {
   ! grep -q '^\[Install\]' "$unit"
   grep -qF "ExecStart=/usr/bin/env INVOKEAI_PORT=\${PORT} $H/current/.venv/bin/invokeai-web --root $HOME/local-ig-user/invokeai" "$unit"
   grep -q "INVOKEAI_HOST=0.0.0.0" "$unit"
+  grep -q "^Environment=INVOKEAI_MULTIUSER=false$" "$unit"
   grep -q "INVOKEAI_OUTPUTS_DIR=$HOME/Pictures/local-ig" "$unit"
   grep -q "INVOKEAI_MODELS_DIR=$HOME/local-ig-models/invoke" "$unit"
   grep -q "TORCHINDUCTOR_CACHE_DIR=$H/cache/torchinductor" "$unit"
@@ -229,7 +231,7 @@ setup() {
   [ "$(readlink "$H/current")" = "$cur" ]
 }
 
-@test "install refuses an NVIDIA driver older than 570" {
+@test "install refuses an NVIDIA driver older than the release needs" {
   echo 565.77 > "$STUB_DIR/driver"
   run "$REL1/install.sh"
   [ "$status" -eq 1 ]

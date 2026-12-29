@@ -7,8 +7,8 @@ browser, on the rig or on the laptop.
 **The Local IG app is the one place to run it:** start and stop, adding models, updates, verify,
 rollback and uninstall. The `local-ig` commands underneath are the engine the app drives.
 
-> **Status: v0.4.0, released and passed on the rig on 2026-09-28:** adding models from Downloads,
-> these docs and the app's icon, on top of v0.3.0's Local IG app. The design is in
+> **Status: v0.5.0, not yet checked on the rig:** moves the engine to InvokeAI 7, which 0.4.0's
+> own update couldn't install. v0.4.0 passed on the rig on 2026-09-28. The design is in
 > [PLAN.md](PLAN.md); progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Install
@@ -17,7 +17,7 @@ Download the one file on the latest GitHub release, `local-ig-install-<version>.
 in to GitHub; the repo is private), then in a terminal on the rig:
 
 ```bash
-bash ~/Downloads/local-ig-install-0.4.0.sh
+bash ~/Downloads/local-ig-install-0.5.0.sh
 ```
 
 The same command upgrades an existing install in place. Everything else — what it downloads,
@@ -93,6 +93,6 @@ two together when you back up.
 
 ## Versions
 
-InvokeAI 6.14.2 with PyTorch 2.7.1 for CUDA 12.8 (from Invoke's own lock), Python 3.12 managed
+InvokeAI 7.0.1 with PyTorch 2.13.0 for CUDA 13.0 (from Invoke's own lock), Python 3.12 managed
 by uv. The app: PySide6 6.11.2 (Qt 6.11, Qt Quick) on its own Python 3.12, and the Phosphor 2.1.2
 icon font. The exact pins are in `versions.env` and `lock/`.

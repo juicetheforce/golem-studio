@@ -44,10 +44,10 @@ sed -i 's/^TORCH_BACKEND=.*/TORCH_BACKEND=cpu/' "$work/old/versions.env"
 "$work/old/scripts/lock.sh" >/dev/null
 "$work/old/scripts/build-installer.sh" "$work/old" "$work/local-ig-install-0.1.2.sh" >/dev/null
 
-cp -r "$repo"/{install.sh,uninstall.sh,bin,lib,systemd,desktop,config,scripts,versions.env,README.md,SETUP.md,PLAN.md} "$work/new/"
+cp -R "$repo"/{install.sh,uninstall.sh,bin,lib,systemd,desktop,config,scripts,versions.env,README.md,SETUP.md,PLAN.md} "$work/new/"
 mkdir -p "$work/new/app" "$work/new/lock" "$work/new/docs"
 cp "$repo"/docs/{FIRST-IMAGE,MODELS,TROUBLESHOOTING,COMMANDS}.md "$work/new/docs/"
-cp -r "$repo/app/local_ig_admin" "$repo/app/qml" "$work/new/app/"
+cp -R "$repo/app/local_ig_admin" "$repo/app/qml" "$work/new/app/"
 cp "$repo/lock/admin.txt" "$work/new/lock/"
 find "$work/new" -name __pycache__ -prune -exec rm -rf {} +
 sed -i -e "s/^INVOKE_VERSION=.*/INVOKE_VERSION=$older/" -e 's/^TORCH_EXTRA=.*/TORCH_EXTRA=cpu/' \
@@ -108,7 +108,7 @@ curl -fsS -m 5 -o /dev/null "http://$ip:$port/api/v1/app/version" || fail "not r
 pass "InvokeAI $v answers on 127.0.0.1 and the LAN address $ip:$port"
 
 # The background sync after start registers the LoRA in place.
-for _ in $(seq 60); do api /api/v2/models/ | grep -q anime-slider && break; sleep 2; done
+for _ in $(seq 60); do grep -q anime-slider <<<"$(api /api/v2/models/)" && break; sleep 2; done
 models=$(api /api/v2/models/)
 grep -q "\"path\": *\"$lora\"" <<<"$models" || { echo "$models" | head -c 800; fail "LoRA not registered in place by the background sync"; }
 grep -q '"base": *"sdxl"' <<<"$models" || fail "LoRA not identified as SDXL"
@@ -143,7 +143,7 @@ grep -q '"phase":"verifying"' "$events" || { cat "$events"; fail "import didn't 
   || fail "imported files not in loras/"
 [[ -z $(ls -A "$dl") ]] || fail "originals left in Downloads: $(ls "$dl")"
 [[ -z $(find "$HOME/local-ig-models" -name '.*.importing') ]] || fail "temp copy left behind"
-api /api/v2/models/ | grep -q "\"path\": *\"$HOME/local-ig-models/loras/anime-import.safetensors\"" \
+grep -q "\"path\": *\"$HOME/local-ig-models/loras/anime-import.safetensors\"" <<<"$(api /api/v2/models/)" \
   || fail "imported LoRA not registered by the import's sync"
 pass "models import: copied across filesystems, verified, original and preview moved, registered in place"
 
@@ -167,7 +167,7 @@ sed -n '/Packages/,/What happens/p' "$work/update-check.log" | head -8
 [[ $("$L" status) == on ]] || fail "not running again after the update"
 v=$(api /api/v1/app/version | grep -oE '"version": *"[^"]+"' | cut -d'"' -f4)
 [[ $v == "$newest" ]] || fail "after update InvokeAI reports $v"
-api /api/v2/models/ | grep -q anime-slider || fail "model registration lost in the update"
+grep -q anime-slider <<<"$(api /api/v2/models/)" || fail "model registration lost in the update"
 pass "update --yes: $older → $newest from Invoke's own lock, tested, switched, restarted; models kept"
 
 bash "$work/local-ig-install-new.sh" > "$work/install3.log" 2>&1 || fail "installer after update"
@@ -180,7 +180,7 @@ pass "re-running the older installer keeps $newest and restarts InvokeAI"
 "$L" start >/dev/null || fail "start after rollback"
 v=$(api /api/v1/app/version | grep -oE '"version": *"[^"]+"' | cut -d'"' -f4)
 [[ $v == "$older" ]] || fail "after rollback InvokeAI reports $v"
-api /api/v2/models/ | grep -q anime-slider || fail "model registration lost in the rollback"
+grep -q anime-slider <<<"$(api /api/v2/models/)" || fail "model registration lost in the rollback"
 "$L" stop >/dev/null
 pass "rollback returns to $older with its database; it starts and still knows the LoRA"
 

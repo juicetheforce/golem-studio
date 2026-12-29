@@ -461,25 +461,6 @@ cmd_releases() {
     "$(release_json "$(release_target previous)")"
 }
 
-# name==version for Linux x86_64, from a lock file (with environment markers) or `pip freeze`,
-# normalised and sorted by name. Where a lock lists a package twice for different platforms, the
-# local build (e.g. torch 2.7.1+cu128) wins.
-pkg_versions() {
-  awk '
-    /^[A-Za-z0-9]/ {
-      spec = $1
-      if ((i = index($0, ";")) > 0) {
-        m = substr($0, i)
-        if (m !~ /linux/) next
-        if (m ~ /aarch64/ && m !~ /x86_64/) next
-      }
-      if (split(spec, part, "==") < 2) next
-      name = tolower(part[1]); gsub(/[._]/, "-", name); ver = part[2]; sub(/\\$/, "", ver)
-      if (!(name in v) || ver ~ /\+/) v[name] = ver
-    }
-    END { for (n in v) print n "==" v[n] }' "$1" | LC_ALL=C sort
-}
-
 # Show what an update changes between two package lists: changed, added and removed.
 pkg_diff() {  # <old list> <new list>
   LC_ALL=C join -t= -a1 -a2 -e '-' -o 0,1.2,2.2 \
@@ -613,8 +594,8 @@ EOF
   take_lock update
   log "Building InvokeAI $latest…"
   if ! build_and_test "$id" "$work/requirements.lock" update "$latest" "$python"; then
-    notify critical "InvokeAI update failed" "$latest failed its test; still on $cur_version."
-    die "InvokeAI $latest failed its test; nothing was switched (still on $cur_version)"
+    notify critical "InvokeAI update failed" "$latest $BUILD_FAILURE; still on $cur_version."
+    die "InvokeAI $latest $BUILD_FAILURE; nothing was switched (still on $cur_version)"
   fi
   local was_on=0
   ev_step stop 4 5 "Stopping InvokeAI and backing up its database"

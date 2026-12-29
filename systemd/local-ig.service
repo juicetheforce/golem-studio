@@ -17,6 +17,10 @@ Environment=TORCHINDUCTOR_CACHE_DIR=@LIG_HOME@/cache/torchinductor TRITON_CACHE_
 # models folder inside ~/local-ig-models (Invoke only ever deletes model files inside that folder).
 Environment=INVOKEAI_HOST=0.0.0.0 INVOKEAI_OUTPUTS_DIR=@LIG_OUTPUT@ INVOKEAI_MODELS_DIR=@LIG_MODELS@/invoke
 Environment=INVOKEAI_LOG_FORMAT=plain
+# No sign-in, as before InvokeAI 7, which turns it on by default: local-ig's own calls (model sync,
+# queue, graceful stop) have no account. Set here because 7 writes `multiuser: true` into
+# invokeai.yaml, which 6.14 would otherwise obey after a rollback.
+Environment=INVOKEAI_MULTIUSER=false
 WorkingDirectory=@LIG_USER@/invokeai
 # The port comes from local-ig.conf; systemd expands ${PORT} here, env passes it on to Invoke.
 ExecStart=/usr/bin/env INVOKEAI_PORT=${PORT} @LIG_HOME@/current/.venv/bin/invokeai-web --root @LIG_USER@/invokeai
