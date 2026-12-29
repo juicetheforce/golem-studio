@@ -1,6 +1,6 @@
 # local-ig progress (handoff)
 
-Last updated 2026-09-28 (0.3.0 and 0.4.0 released and passed on the rig). The full design is in [PLAN.md](../PLAN.md); how
+Last updated 2026-12-29 (0.5.0 built, not yet checked on the rig). The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
 are in [CLAUDE.md](../CLAUDE.md).
@@ -83,7 +83,17 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 
 ## Where the next session picks up
 
-- Nothing is waiting. Open idea for the owner: on import, name a LoRA's `<name>.preview.png`
+- **0.5.0 (InvokeAI 7)**, built 2026-12-29, waits for its rig check: install it, start, stop (VRAM
+  freed), Maintenance → Verify, and the Models page.
+  - Why: 0.4.0's update fetched PyTorch for CUDA 12.8 whatever Invoke's lock said, and InvokeAI 7
+    needs CUDA 13.0. The build now follows the lock.
+  - InvokeAI 7 turns accounts on by default; the unit keeps them off.
+  - InvokeAI 6.14 can't be installed fresh any more (mediapipe 0.10.14 left PyPI), so don't
+    uninstall on the rig before 0.5.0 has passed.
+  - The owner had the rig's old models and images deleted on 2026-12-29 to start clean.
+- **After that:** the Golem Studio page with three buttons (New concept, Show her back, Make her
+  walk), agreed 2026-12-29.
+- Open idea for the owner: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the
   plan: ultrawide wallpapers (PLAN.md §12).
 - Dev on the laptop: `scripts/test-app.sh` builds `.venv-admin`; `app/tests/fake_local_ig.py

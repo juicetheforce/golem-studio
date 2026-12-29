@@ -40,7 +40,7 @@ anything.
 
 ## Rig constraints
 
-Nobara 44, RTX 4090 24 GB, NVIDIA driver 595.99. Nobara lags upstream drivers on purpose, so
+Nobara 44, RTX 4090 24 GB, NVIDIA driver 620.85.02. Nobara lags upstream drivers on purpose, so
 never assume a new CUDA build is supported: check its minimum driver. It's a gaming machine and
 is shut down nightly. It has no dev tools, no git clones and no GitHub token. Scripts may rely
 only on bash, coreutils, curl, tar, gzip, systemd, notify-send, xdg-open and nvidia-smi. Anything
@@ -66,7 +66,7 @@ Single source of truth: `versions.env`. Don't pick versions from memory. Check u
 - InvokeAI releases: `gh release list -R invoke-ai/InvokeAI`
 - Python: the release's `pins.json`.
 - PyTorch build: Invoke's Linux install docs and its launcher, currently the `cuda` extra
-  (torch 2.7.1+cu128) of Invoke's own `uv.lock`. Never resolve Invoke's packages fresh.
+  (torch 2.13.0+cu130) of Invoke's own `uv.lock`. Never resolve Invoke's packages fresh.
 - Regenerate `lock/` with `scripts/lock.sh` after any pin change.
 
 ## Working safely

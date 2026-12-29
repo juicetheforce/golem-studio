@@ -13,7 +13,7 @@ to the [README](../README.md).
 | `local-ig queue [--json]` | Invoke's queue |
 | `local-ig update [--check]` | The update preview, and applying it (asks first in a terminal) |
 | `local-ig rollback` · `local-ig releases --json` | Switch back to the previous InvokeAI · what's kept |
-| `local-ig models sync` · `local-ig models last --json` | Register model files in place · the last sync's result |
+| `local-ig models sync` · `local-ig models last --json` | Register model files in place (exit 1 if any failed, including files Invoke can't identify) · the last sync's result |
 | `local-ig models scan [--json] [<dir or file>…]` | What's waiting in `~/Downloads` (or the paths given): each file's type, suggested folder, duplicates, and what isn't offered and why |
 | `local-ig models import [--copy] <file>=<folder>…` | Move (or copy) files into `~/local-ig-models/<folder>` with their previews, checking any copy before the original goes; then sync if Invoke is on |
 | `local-ig models dismiss <file>…` | Don't offer these Downloads files again (the app's **Not these**) |

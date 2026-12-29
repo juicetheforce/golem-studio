@@ -56,19 +56,29 @@ check_disk() {
   (( avail_gb >= MIN_FREE_GB )) || die "only ${avail_gb} GB free in $LIG_HOME; need ${MIN_FREE_GB} GB"
 }
 
+# torch_backend_for <lock file> — uv's --torch-backend for a lock: the CUDA build that lock pins, so
+# an InvokeAI that moves to another CUDA version is fetched from the right PyTorch index.
+torch_backend_for() {
+  local tag=""
+  [[ $TORCH_BACKEND == cpu ]] || tag=$(lock_cuda_tag "$1")
+  printf '%s\n' "${tag:-$TORCH_BACKEND}"
+}
+
 # build_release <id> <lock file> <source: installer|update> <invoke version> <python version>
+# Every step returns on failure itself: callers run this in a condition, where `set -e` is off.
 build_release() {
   local id=$1 lock=$2 source=$3 version=$4 python=$5 dir=$LIG_HOME/releases/$1
   if [[ -f $dir/.complete ]]; then log "release $id already built"; return 0; fi
   rm -rf "$dir"; mkdir -p "$dir"
 
   uv_env
-  local uv=$LIG_HOME/bin/uv
-  "$uv" python install --no-bin "$python"
-  "$uv" venv --quiet --python "$python" "$dir/.venv"
-  log "installing InvokeAI $version and its Python packages ($TORCH_BACKEND; several GB the first time)"
-  "$uv" pip sync --require-hashes --torch-backend "$TORCH_BACKEND" --python "$dir/.venv/bin/python" "$lock"
-  cp "$lock" "$dir/requirements.lock"
+  local uv=$LIG_HOME/bin/uv backend
+  backend=$(torch_backend_for "$lock")
+  "$uv" python install --no-bin "$python" || return 1
+  "$uv" venv --quiet --python "$python" "$dir/.venv" || return 1
+  log "installing InvokeAI $version and its Python packages ($backend; several GB the first time)"
+  "$uv" pip sync --require-hashes --torch-backend "$backend" --python "$dir/.venv/bin/python" "$lock" || return 1
+  cp "$lock" "$dir/requirements.lock" || return 1
   printf 'ENGINE=invokeai\nVERSION=%s\nSOURCE=%s\nPYTHON=%s\nBUILT=%s\n' \
     "$version" "$source" "$python" "$(date -Iseconds)" > "$dir/.release"
   touch "$dir/.complete"
@@ -102,7 +112,7 @@ smoke_test() {  # <release id>
   systemd-run --user --quiet --collect --unit="$SMOKE_UNIT" \
     -p KillMode=control-group -p TimeoutStopSec=20 -p Environment=PYTHONUNBUFFERED=1 \
     -p "Environment=TORCHINDUCTOR_CACHE_DIR=$TORCHINDUCTOR_CACHE_DIR TRITON_CACHE_DIR=$TRITON_CACHE_DIR" \
-    -p "Environment=INVOKEAI_HOST=127.0.0.1 INVOKEAI_PORT=$SMOKE_PORT INVOKEAI_USE_MEMORY_DB=true INVOKEAI_LOG_FORMAT=plain" \
+    -p "Environment=INVOKEAI_HOST=127.0.0.1 INVOKEAI_PORT=$SMOKE_PORT INVOKEAI_USE_MEMORY_DB=true INVOKEAI_LOG_FORMAT=plain INVOKEAI_MULTIUSER=false" \
     -p "Environment=INVOKEAI_OUTPUTS_DIR=$tmp/out INVOKEAI_MODELS_DIR=$tmp/models" \
     "$dir/.venv/bin/invokeai-web" --root "$tmp/root"
 
@@ -119,13 +129,22 @@ smoke_test() {  # <release id>
   (( ok ))
 }
 
-# build_and_test <id> <lock> <source> <version> <python> — leaves nothing behind if the test fails.
+# build_and_test <id> <lock> <source> <version> <python> — leaves nothing behind if the build or the
+# test fails, and sets BUILD_FAILURE to which of the two it was.
 build_and_test() {
   check_disk
   ev_step build 2 5 "Building InvokeAI $4 beside the current version"
-  build_release "$@"
+  BUILD_FAILURE=""
+  if ! build_release "$@"; then
+    # shellcheck disable=SC2034  # read by install.sh and bin/local-ig
+    BUILD_FAILURE="couldn't be installed: a package download or install failed (see the lines above)"
+    rm -rf "${LIG_HOME:?}/releases/$1"
+    return 1
+  fi
   ev_step test 3 5 "Testing InvokeAI $4 on a spare port"
   if ! smoke_test "$1"; then
+    # shellcheck disable=SC2034
+    BUILD_FAILURE="failed its test"
     rm -rf "${LIG_HOME:?}/releases/$1"
     return 1
   fi
@@ -143,8 +162,28 @@ min_driver_for() {
   esac
 }
 
-# CUDA build tag of the torch in a lock file ("cu128"), or empty for CPU/other builds.
-lock_cuda_tag() { grep -oE '^torch==[^ ]+\+cu[0-9]+' "$1" | head -1 | grep -oE 'cu[0-9]+$' || true; }
+# name==version for Linux x86_64, from a lock file (with environment markers) or `pip freeze`,
+# normalised and sorted by name. Where a lock lists a package twice for different platforms, the
+# local build (e.g. torch 2.7.1+cu128) wins.
+pkg_versions() {
+  awk '
+    /^[A-Za-z0-9]/ {
+      spec = $1
+      if ((i = index($0, ";")) > 0) {
+        m = substr($0, i)
+        if (m !~ /linux/) next
+        if (m ~ /aarch64/ && m !~ /x86_64/) next
+      }
+      if (split(spec, part, "==") < 2) next
+      name = tolower(part[1]); gsub(/[._]/, "-", name); ver = part[2]; sub(/\\$/, "", ver)
+      if (!(name in v) || ver ~ /\+/) v[name] = ver
+    }
+    END { for (n in v) print n "==" v[n] }' "$1" | LC_ALL=C sort
+}
+
+# CUDA build tag of the torch a lock file pins for Linux x86_64 ("cu130"), or empty for CPU/other
+# builds. A lock can pin other builds for other platforms (7.0's has cu134 for Windows on ARM).
+lock_cuda_tag() { pkg_versions "$1" | sed -n 's/^torch==.*+\(cu[0-9][0-9]*\)$/\1/p'; }
 
 # The installed NVIDIA driver version ("595.99"), or empty.
 driver_version() { nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1 | tr -d ' ' || true; }

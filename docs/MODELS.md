@@ -84,7 +84,7 @@ such as `<name>.preview.png`, `<name>.png`/`.jpg`/`.jpeg`/`.webp`, `<name>.civit
 `<name>.json`, `<name>.yaml` and `<name>.txt`. One whose name is already taken in the target
 folder stays where it is.
 
-What Invoke does with them (checked in InvokeAI 6.14.2's code): **for LoRAs only**, when it
+What Invoke does with them (checked in InvokeAI 7.0.1's code): **for LoRAs only**, when it
 registers the file, it makes `<name>.png`, `.jpg`, `.jpeg` or `.webp` the model's thumbnail and
 reads `<name>.json` for its description and trigger phrases. It doesn't read
 `<name>.preview.png`, and it ignores these files for checkpoints and everything else. It reads
@@ -110,6 +110,9 @@ and never copies or moves it.
 - **By hand**, while it's running: **Maintenance → Models → Sync now**. The Models page shows how
   many models Invoke has of each kind, what the last sync registered, what it couldn't register
   and why, and which registered files have gone missing. It never removes anything.
+- **Files Invoke can't identify** count as failed, with the reason, at every sync until you fix
+  them. Invoke itself lists them as "unknown" without an error, but can't use them. What to do:
+  [TROUBLESHOOTING.md](TROUBLESHOOTING.md#common-problems).
 - **V-pred checkpoints:** files carrying the `v_pred` marker are registered with Prediction Type
   `v_prediction` automatically. See [V-prediction](#v-prediction-noobai-v-pred-checkpoints).
 

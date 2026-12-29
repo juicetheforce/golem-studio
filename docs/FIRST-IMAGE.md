@@ -38,7 +38,7 @@ sample images. Use those, not Invoke's defaults. Here's where each one goes:
 
 **CLIP skip:** most Illustrious and NoobAI pages say "CLIP skip 2". For SDXL, Invoke always
 encodes prompts from the second-to-last CLIP layer, which is what CLIP skip 2 means. So there's
-nothing to set. This was checked in InvokeAI 6.14.2's `invocations/compel.py`. Invoke's **CLIP
+nothing to set. This was checked in InvokeAI 7.0.1's `invocations/text_encoder/compel.py`. Invoke's **CLIP
 Skip** slider only affects SD 1.5 models.
 
 For reference, the official model cards give these settings:

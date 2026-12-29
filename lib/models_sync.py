@@ -4,6 +4,8 @@ Files are never copied, moved or deleted: each unregistered file is installed wi
 so Invoke records its path. SDXL checkpoints carrying the `v_pred` marker are registered with
 Prediction Type v_prediction, because Invoke 6.x always probes SDXL checkpoints as epsilon.
 Registrations whose file has gone missing are reported, not removed.
+Invoke also registers files it can't identify, as type "unknown", and calls that completed. Those
+can't be used, so they are reported as failed, at every sync while the file is there.
 
 Runs with the current release's Python; standard library only.
 Exit status: 0 ok, 1 some registrations failed, 2 InvokeAI not reachable.
@@ -55,7 +57,16 @@ def model_files(root, skip):
                 yield os.path.realpath(os.path.join(dirpath, name))
 
 
+UNKNOWN = "InvokeAI can't tell what this file is, so it can't use it (damaged, or newer than this InvokeAI)"
+
+
 def job_error(job):
+    """What went wrong. Invoke's error_reason is only the exception's name; its message is in the traceback."""
+    reason = job.get("error_reason")
+    for line in reversed((job.get("error_traceback") or "").splitlines()):
+        name, _, message = line.partition(": ")
+        if reason and message and name.rsplit(".", 1)[-1] == reason:
+            return message
     return job.get("error_reason") or job.get("error") or job.get("status") or "unknown error"
 
 
@@ -90,12 +101,15 @@ def main():
 
     known = {}
     missing = []
+    unreadable = []   # registered earlier, but Invoke couldn't identify them
     for m in models:
         p = m.get("path") or ""
         full = os.path.realpath(p if os.path.isabs(p) else os.path.join(invoke_dir, p))
         known[full] = m
         if full.startswith(root + os.sep) and not full.startswith(invoke_dir + os.sep) and not os.path.exists(full):
             missing.append({"name": m.get("name"), "path": full})
+        elif full.startswith(root + os.sep) and m.get("type") == "unknown":
+            unreadable.append({"path": full, "error": UNKNOWN})
 
     jobs = []
     for path in model_files(root, invoke_dir):
@@ -133,6 +147,8 @@ def main():
                 j["name"], j["type"], j["base"] = cfg.get("name"), cfg.get("type"), cfg.get("base")
                 if j["status"] != "completed":
                     j["error"] = job_error(job)
+                elif j["type"] == "unknown":
+                    j["status"], j["error"] = "error", UNKNOWN
                 pending.remove(j)
     for j in pending:
         j["status"], j["error"] = "error", "timed out waiting for InvokeAI"
@@ -142,9 +158,9 @@ def main():
     failed = [j for j in jobs if j["status"] != "completed" and j not in duplicates]
     summary = {
         "registered": [{k: j.get(k) for k in ("path", "name", "type", "base", "vpred")} for j in registered],
-        "already_known": len(known),
+        "already_known": len(known) - len(unreadable),
         "duplicates": [{"path": j["path"], "error": j.get("error")} for j in duplicates],
-        "failed": [{"path": j["path"], "error": j.get("error")} for j in failed],
+        "failed": [{"path": j["path"], "error": j.get("error")} for j in failed + unreadable],
         "missing": missing,
         "total": len(models) + len(registered),
         # Everything Invoke knows, by type (main, lora, vae, embedding, …), for the Models page.
@@ -162,18 +178,19 @@ def main():
     if args.json:
         print(json.dumps(summary, indent=2))
     else:
-        print(f"Registered {len(registered)} new model(s) in place; {len(known)} already known to InvokeAI.")
+        print(f"Registered {len(registered)} new model(s) in place; {summary['already_known']} already known to InvokeAI.")
         for j in registered:
             what = " ".join(x for x in (j.get("base"), j.get("type")) if x)
             vp = ", v-prediction" if j["vpred"] else ""
             print(f"  + {j.get('name') or os.path.basename(j['path'])} ({what}{vp})  {j['path']}")
         for j in duplicates:
             print(f"  = already registered from another path: {j['path']}")
-        for j in failed:
+        for j in summary["failed"]:
             print(f"  ! failed: {j['path']}: {j.get('error')}")
         for m in missing:
             print(f"  ? registered but the file is missing: {m['name']}  {m['path']}")
 
+    # Only what this sync found: a file already known to be unreadable doesn't notify at every start.
     if args.notify and (registered or failed or missing):
         parts = []
         if registered:
@@ -185,7 +202,7 @@ def main():
             parts.append(f"{len(missing)} registered model file(s) missing")
         notify("InvokeAI models", "\n".join(parts), "critical" if failed else "normal")
 
-    return 1 if failed else 0
+    return 1 if summary["failed"] else 0
 
 
 if __name__ == "__main__":
