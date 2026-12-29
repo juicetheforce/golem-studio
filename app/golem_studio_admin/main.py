@@ -1,4 +1,4 @@
-"""Local IG: start-up, the window, the tray, and the rules for closing and quitting.
+"""Golem Studio: start-up, the window, the tray, and the rules for closing and quitting.
 
 - The window's X hides to the tray; the app and the service carry on. The first time, a
   notification says so.
@@ -40,11 +40,11 @@ def load_icon_fonts():
         if f.exists():
             QFontDatabase.addApplicationFont(str(f))
         else:
-            print(f"local-ig-admin: icon font missing: {f}", file=sys.stderr)
+            print(f"golem-studio-admin: icon font missing: {f}", file=sys.stderr)
 
 
 class Controller(QObject):
-    """What the QML window calls for anything that isn't local-ig itself."""
+    """What the QML window calls for anything that isn't golem-studio itself."""
 
     quitAsked = Signal(bool)          # the quit dialog: True when Invoke is running
     stopAsked = Signal("QVariant")    # the stop-while-generating dialog, with the queue
@@ -127,13 +127,13 @@ class Controller(QObject):
 
     @Property(bool, notify=framelessChanged)
     def frameless(self):
-        # The design's own title bar (ADMIN-PLAN.md §3); LOCAL_IG_NATIVE_FRAME=1 falls back to KWin's.
-        return os.environ.get("LOCAL_IG_NATIVE_FRAME", "0") != "1"
+        # The design's own title bar (ADMIN-PLAN.md §3); GOLEM_STUDIO_NATIVE_FRAME=1 falls back to KWin's.
+        return os.environ.get("GOLEM_STUDIO_NATIVE_FRAME", "0") != "1"
 
     @Property(bool, notify=framelessChanged)
     def outline(self):
         # KWin draws no shadow around a frameless Qt window, so the window gets a 1px edge instead.
-        return os.environ.get("LOCAL_IG_OUTLINE", "1") != "0"
+        return os.environ.get("GOLEM_STUDIO_OUTLINE", "1") != "0"
 
     @Slot()
     def windowClosing(self):
@@ -145,7 +145,7 @@ class Controller(QObject):
         if self.settings.value("notice/tray", "") != "shown":
             self.settings.setValue("notice/tray", "shown")
             self.settings.sync()
-            self.tray.notify("Local IG is still in the tray",
+            self.tray.notify("Golem Studio is still in the tray",
                              "Closing the window doesn't quit the app or stop Invoke. "
                              "Quit from the tray icon's menu.")
 
@@ -156,7 +156,7 @@ class Controller(QObject):
         from pathlib import Path
         d = Path.home() / "Downloads"
         d.mkdir(exist_ok=True)
-        f = d / time.strftime("local-ig-log-%Y%m%d-%H%M%S.txt")
+        f = d / time.strftime("golem-studio-log-%Y%m%d-%H%M%S.txt")
         f.write_text(text + "\n")
         self.tray.notify("Log saved", str(f))
 
@@ -223,7 +223,7 @@ class Controller(QObject):
         if st == "on" and s.get("uptime_s") is not None:
             m = s["uptime_s"] // 60
             line += f" · up {m // 60} h {m % 60} min" if m >= 60 else f" · up {m} min"
-        tip = "Local IG — " + " · ".join(x for x in (words.get(st, st), vram, f"{left} in the queue" if left else "") if x)
+        tip = "Golem Studio — " + " · ".join(x for x in (words.get(st, st), vram, f"{left} in the queue" if left else "") if x)
         self.tray.update(st, line, tip, bool(g.get("busy")))
 
     def _transition(self, old, new):
@@ -234,18 +234,18 @@ class Controller(QObject):
 
 
 def use_own_cache():
-    """Before Qt starts: its caches go to ~/local-ig/cache/app (paths.CACHE)."""
+    """Before Qt starts: its caches go to ~/golem-studio/cache/app (paths.CACHE)."""
     os.environ["XDG_CACHE_HOME"] = str(paths.CACHE)
 
 
 def self_check():
-    """--self-check (for `local-ig verify`): load the QML components offscreen and report the fonts
+    """--self-check (for `golem-studio verify`): load the QML components offscreen and report the fonts
     and plugins as one JSON line. Starts no window, no tray and no second instance."""
     import json
     use_own_cache()
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     QQuickStyle.setStyle("Basic")
-    app = QGuiApplication(["local-ig-admin"])
+    app = QGuiApplication(["golem-studio-admin"])
     load_icon_fonts()
     fams = set(QFontDatabase.families())
     engine = QQmlApplicationEngine()
@@ -269,9 +269,9 @@ def main(argv=None):
     use_own_cache()
     QQuickStyle.setStyle("Basic")
     app = QApplication(argv)
-    app.setApplicationName("Local IG")
-    app.setOrganizationName("local-ig")
-    app.setDesktopFileName("local-ig")
+    app.setApplicationName("Golem Studio")
+    app.setOrganizationName("golem-studio")
+    app.setDesktopFileName("golem-studio")
     app.setQuitOnLastWindowClosed(False)
 
     if instance.hand_over(argv):
@@ -328,7 +328,7 @@ def main(argv=None):
     state.followLogs()
     if "--hidden" not in argv:
         ctl.show(os.environ.pop("XDG_ACTIVATION_TOKEN", ""))
-    shot = os.environ.get("LOCAL_IG_ADMIN_SHOT")
+    shot = os.environ.get("GOLEM_STUDIO_ADMIN_SHOT")
     if shot:
         _screenshot(app, ctl, engine.rootObjects()[0], shot)
 
@@ -339,7 +339,7 @@ def main(argv=None):
 
 
 def _screenshot(app, ctl, window, spec):
-    """Tests and design checks: LOCAL_IG_ADMIN_SHOT=<png>[,<page>[,<dialog>]] renders one screen
+    """Tests and design checks: GOLEM_STUDIO_ADMIN_SHOT=<png>[,<page>[,<dialog>]] renders one screen
     (dialog: quit, stop, menu, import or import-run), saves it and quits. Works offscreen (QT_QPA_PLATFORM=offscreen)."""
     out, page, dialog = (spec.split(",") + ["", ""])[:3]
     if page:
@@ -365,7 +365,7 @@ def _screenshot(app, ctl, window, spec):
         ctl.quitting = True
         app.quit()
     QTimer.singleShot(1500, open_dialog)
-    QTimer.singleShot(int(os.environ.get("LOCAL_IG_ADMIN_SHOT_MS", "2500")), save)
+    QTimer.singleShot(int(os.environ.get("GOLEM_STUDIO_ADMIN_SHOT_MS", "2500")), save)
 
 
 def _tray_start(ctl, state):

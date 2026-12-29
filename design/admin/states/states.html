@@ -6,7 +6,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>Local IG states</title>
+<title>Golem Studio states</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=block">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
@@ -99,18 +99,18 @@ function rail(sel, o={}){
     h+=`<div class="ri parent"><i class="ph ph-wrench" style="color:var(--color-accent)"></i>Maintenance</div>`
       +s('updates','Updates',o.badge?'<span class="tag tag-accent">1</span>':'')+s('verify','Verify')+s('models','Models')+s('rollback','Rollback')+s('uninstall','<span style="color:var(--color-neutral-500)">Uninstall</span>');
   } else h+=it('maint','wrench','Maintenance',o.badge?'<span class="tag tag-accent">1</span>':'');
-  h+=`<div class="foot">Laptop: <span class="mono">10.10.51.45:8188</span><br>local-ig 0.3.0</div>`;
+  h+=`<div class="foot">Laptop: <span class="mono">10.10.51.45:8188</span><br>golem-studio 0.3.0</div>`;
   return `<div class="rail">${h}</div>`;
 }
 function win(main, o={}){
-  return `<div class="tb"><span class="brand ${o.menu?'open':''}"><i class="ph ph-sparkle" style="color:${o.dim?'var(--color-neutral-500)':'var(--color-accent)'}"></i>Local IG<i class="ph ph-caret-down"></i></span><div class="wc"><i class="ph ph-minus"></i><i class="ph ph-square"></i><i class="ph ph-x"></i></div></div>
+  return `<div class="tb"><span class="brand ${o.menu?'open':''}"><i class="ph ph-sparkle" style="color:${o.dim?'var(--color-neutral-500)':'var(--color-accent)'}"></i>Golem Studio<i class="ph ph-caret-down"></i></span><div class="wc"><i class="ph ph-minus"></i><i class="ph ph-square"></i><i class="ph ph-x"></i></div></div>
   <div class="body">${rail(o.rail||'overview',o)}<div class="main" style="${o.mainStyle||''}">${main}</div></div>${o.over||''}`;
 }
 const logRun = `<div class="log">
   <div><span class="ts">12:41:07</span><span class="new">Loaded model 'waiIllustriousSDXL_v150' (SDXL) onto cuda in 2.3 s</span></div>
   <div><span class="ts">12:40:51</span><span>Queue item 41 finished · 1024×1344 · 28 steps · 6.1 s</span></div>
   <div><span class="ts">12:38:02</span><span>Invoke running on http://0.0.0.0:8188</span></div>
-  <div style="opacity:.6"><span class="ts">12:37:59</span><span>Started by local-ig</span></div></div>`;
+  <div style="opacity:.6"><span class="ts">12:37:59</span><span>Started by golem-studio</span></div></div>`;
 function header(state, title, line, acts, dot){
   return `<div class="hd"><div><div class="kick ${state==='dim'?'dim':''}">Service</div><div style="display:flex;align-items:center;gap:12px"><span class="dot ${dot}"></span><h2 style="${state==='dim'?'color:var(--color-neutral-300)':''}">${title}</h2></div><div class="sl">${line}</div></div><div class="acts">${acts}</div></div>`;
 }
@@ -132,7 +132,7 @@ add('s1','Home · running — 1b with 1d\'s status line; real values', win(
 add('s2','Home · off — Start is the one action; Open Invoke waits', win(
   header('dim', 'Off', 'Invoke 6.14.2 · RTX 4090 · off since 12:58, freed 7.8 GB', `<button class="btn btn-secondary" disabled><i class="ph ph-arrow-square-out"></i>Open Invoke</button><button class="btn btn-primary"><i class="ph ph-play"></i>Start</button>`, 'off')
   + gaugesOff()
-  + `<div class="log faded"><div><span class="ts">12:58:40</span><span class="new">Stopped by local-ig · freed 7.8 GB VRAM · no Invoke processes left</span></div><div><span class="ts">12:41:07</span><span>Loaded model 'waiIllustriousSDXL_v150' (SDXL) onto cuda in 2.3 s</span></div></div>`, {dim:true}));
+  + `<div class="log faded"><div><span class="ts">12:58:40</span><span class="new">Stopped by golem-studio · freed 7.8 GB VRAM · no Invoke processes left</span></div><div><span class="ts">12:41:07</span><span>Loaded model 'waiIllustriousSDXL_v150' (SDXL) onto cuda in 2.3 s</span></div></div>`, {dim:true}));
 
 add('s3','Home · starting — waits for Invoke to answer; nothing to press yet', win(
   header('', 'Starting…', 'Waiting for Invoke to answer on port 8188 · 23 s', `<button class="btn btn-primary" disabled><i class="ph ph-arrow-square-out"></i>Open Invoke</button>`, 'half')
@@ -140,21 +140,21 @@ add('s3','Home · starting — waits for Invoke to answer; nothing to press yet'
   + `<div class="gauges">
   <div class="g">${arc(18,'4.3','of 24 GB')}<div><div class="t">VRAM</div><div class="s">Invoke 2.6 GB, loading<br>desktop and apps 1.7 GB</div></div></div>
   <div class="g">${arc(9,'9 %','41 °C','var(--color-accent-600)')}<div><div class="t">GPU</div><div class="s">starting up</div></div></div></div>`
-  + `<div class="log"><div><span class="ts">12:37:21</span><span class="new">Initializing database · 1 migration to run</span></div><div><span class="ts">12:37:12</span><span>Patchmatch is disabled (patchmatch: false)</span></div><div><span class="ts">12:37:10</span><span>Using torch device: NVIDIA GeForce RTX 4090</span></div><div style="opacity:.6"><span class="ts">12:36:58</span><span>Started by local-ig · GPU check passed (1.7 GB, 1 %)</span></div></div>`));
+  + `<div class="log"><div><span class="ts">12:37:21</span><span class="new">Initializing database · 1 migration to run</span></div><div><span class="ts">12:37:12</span><span>Patchmatch is disabled (patchmatch: false)</span></div><div><span class="ts">12:37:10</span><span>Using torch device: NVIDIA GeForce RTX 4090</span></div><div style="opacity:.6"><span class="ts">12:36:58</span><span>Started by golem-studio · GPU check passed (1.7 GB, 1 %)</span></div></div>`));
 
-add('s4','Home · stopping — through local-ig stop; shows the VRAM coming back', win(
+add('s4','Home · stopping — through golem-studio stop; shows the VRAM coming back', win(
   header('', 'Stopping…', 'Waiting for Invoke\'s processes to exit and the driver to free VRAM', `<button class="btn btn-secondary" disabled><i class="ph ph-play"></i>Start</button>`, 'half')
   + `<div class="pbar" style="width:100%;overflow:hidden"><div style="width:28%;margin-left:55%"></div></div>`
   + `<div class="gauges">
   <div class="g">${arc(22,'5.2','of 24 GB')}<div><div class="t">VRAM</div><div class="s">releasing…<br>was 9.5 GB</div></div></div>
   <div class="g">${arc(1,'1 %','42 °C','var(--color-accent-600)')}<div><div class="t">GPU</div><div class="s">idle</div></div></div></div>`
-  + `<div class="log"><div><span class="ts">12:58:37</span><span class="new">Shutting down…</span></div><div><span class="ts">12:58:36</span><span>Stop requested by Local IG (queue was empty)</span></div><div style="opacity:.6"><span class="ts">12:41:07</span><span>Loaded model 'waiIllustriousSDXL_v150' (SDXL) onto cuda in 2.3 s</span></div></div>`));
+  + `<div class="log"><div><span class="ts">12:58:37</span><span class="new">Shutting down…</span></div><div><span class="ts">12:58:36</span><span>Stop requested by Golem Studio (queue was empty)</span></div><div style="opacity:.6"><span class="ts">12:41:07</span><span>Loaded model 'waiIllustriousSDXL_v150' (SDXL) onto cuda in 2.3 s</span></div></div>`));
 
 add('s5','Home · off, a game is using the GPU — Start becomes "Start anyway"', win(
   header('dim', 'Off', 'Invoke 6.14.2 · RTX 4090 · off', `<button class="btn btn-secondary" disabled><i class="ph ph-arrow-square-out"></i>Open Invoke</button><button class="btn btn-secondary"><i class="ph ph-play"></i>Start anyway</button>`, 'off')
   + `<div class="card"><div style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500"><i class="ph ph-game-controller" style="color:var(--color-accent);font-size:18px"></i>A game is using the GPU</div>
      <div style="font-size:13px;color:var(--color-neutral-400);line-height:1.5">18.6 of 24 GB VRAM in use and 94 % load. Invoke needs about 8 GB more once a model loads, so the game could stutter or run out of memory. Close the game first, or start anyway.</div>
-     <div style="font-size:11.5px;color:var(--color-neutral-600)">local-ig holds back above 8 GB VRAM or 50 % load (GPU_MAX_VRAM_MB, GPU_MAX_UTIL in local-ig.conf)</div></div>`
+     <div style="font-size:11.5px;color:var(--color-neutral-600)">golem-studio holds back above 8 GB VRAM or 50 % load (GPU_MAX_VRAM_MB, GPU_MAX_UTIL in golem-studio.conf)</div></div>`
   + `<div class="gauges">
   <div class="g">${arc(77,'18.6','of 24 GB','var(--color-neutral-300)')}<div><div class="t">VRAM</div><div class="s">other apps 18.6 GB<br>nothing from Invoke</div></div></div>
   <div class="g">${arc(94,'94 %','71 °C','var(--color-neutral-400)')}<div><div class="t">GPU</div><div class="s">busy</div></div></div></div>`, {dim:true}));
@@ -183,7 +183,7 @@ add('s8','Quit (tray menu or app menu) while Invoke is running', win(
   header('', 'Running', 'Invoke 6.14.2 · RTX 4090 · up 2 h 14 min', `<button class="btn btn-secondary"><i class="ph ph-stop"></i>Stop</button><button class="btn btn-primary"><i class="ph ph-arrow-square-out"></i>Open Invoke</button>`, 'on')
   + gaugesRun + logRun,
   {over:`<div class="scrim"><div class="dialog" style="width:590px">
-    <div class="dialog-title">Quit Local IG?</div>
+    <div class="dialog-title">Quit Golem Studio?</div>
     <div class="dialog-body" style="color:var(--color-neutral-300)">Invoke is running. Quitting the app only stops Invoke if you choose that here.</div>
     <div class="dialog-actions"><button class="btn btn-ghost" style="color:var(--color-neutral-400);margin-right:auto">Cancel</button><button class="btn btn-secondary">Quit and leave Invoke running</button><button class="btn btn-primary">Stop Invoke and quit</button></div></div></div>`}));
 
@@ -191,10 +191,10 @@ add('s9','App menu — the brand opens it; Quit lives here and in the tray', win
   header('', 'Running', 'Invoke 6.14.2 · RTX 4090 · up 2 h 14 min', `<button class="btn btn-secondary"><i class="ph ph-stop"></i>Stop</button><button class="btn btn-primary"><i class="ph ph-arrow-square-out"></i>Open Invoke</button>`, 'on')
   + gaugesRun + logRun,
   {menu:true, over:`<div style="position:absolute;top:36px;left:8px;width:250px;background:var(--color-surface);border-radius:var(--radius-md);box-shadow:var(--shadow-lg);padding:6px;font-size:13px;display:flex;flex-direction:column">
-    ${[['arrow-square-out','Open Invoke','',''],['copy','Copy laptop address','10.10.51.45:8188',''],['folder-open','Open images folder','',''],['sep'],['info','About Local IG','',''],['sep'],['power','Quit','Ctrl+Q','']].map(r=>r[0]==='sep'?'<div class="rule" style="height:1px;margin:5px 0"></div>':`<div style="display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:6px;${r[1]==='Quit'?'background:color-mix(in srgb,var(--color-accent) 12%,transparent);color:var(--color-accent)':''}"><i class="ph ph-${r[0]}" style="color:${r[1]==='Quit'?'var(--color-accent)':'var(--color-neutral-400)'}"></i>${r[1]}<span style="margin-left:auto;font-size:11.5px;color:var(--color-neutral-600)">${r[2]}</span></div>`).join('')}</div>`}));
+    ${[['arrow-square-out','Open Invoke','',''],['copy','Copy laptop address','10.10.51.45:8188',''],['folder-open','Open images folder','',''],['sep'],['info','About Golem Studio','',''],['sep'],['power','Quit','Ctrl+Q','']].map(r=>r[0]==='sep'?'<div class="rule" style="height:1px;margin:5px 0"></div>':`<div style="display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:6px;${r[1]==='Quit'?'background:color-mix(in srgb,var(--color-accent) 12%,transparent);color:var(--color-accent)':''}"><i class="ph ph-${r[0]}" style="color:${r[1]==='Quit'?'var(--color-accent)':'var(--color-neutral-400)'}"></i>${r[1]}<span style="margin-left:auto;font-size:11.5px;color:var(--color-neutral-600)">${r[2]}</span></div>`).join('')}</div>`}));
 
 add('s10','Stopped unexpectedly — 1l in 1b\'s chrome; the reason is the journal\'s last error, not a guess', win(
-  header('dim', 'Stopped unexpectedly', 'Invoke 6.14.2 · exited at 12:58 with code 1 · local-ig never restarts it by itself', `<button class="btn btn-ghost" style="color:var(--color-neutral-400)"><i class="ph ph-scroll"></i>See log</button><button class="btn btn-primary"><i class="ph ph-play"></i>Start</button>`, 'off')
+  header('dim', 'Stopped unexpectedly', 'Invoke 6.14.2 · exited at 12:58 with code 1 · golem-studio never restarts it by itself', `<button class="btn btn-ghost" style="color:var(--color-neutral-400)"><i class="ph ph-scroll"></i>See log</button><button class="btn btn-primary"><i class="ph ph-play"></i>Start</button>`, 'off')
   + `<div class="card"><div style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500"><i class="ph ph-warning" style="color:var(--color-accent)"></i>Invoke exited on its own</div>
      <div style="font-size:13px;color:var(--color-neutral-400);line-height:1.5">Its last error is below. Starting again is safe: nothing was changed. If it keeps happening, run Maintenance → Verify.</div>
      <div class="mono" style="font-size:11px;color:var(--color-neutral-500);line-height:1.6">12:58:40 ERROR torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 3.50 GiB. GPU 0 has a total capacity of 23.52 GiB of which 1.21 GiB is free…</div></div>`
@@ -244,26 +244,26 @@ add('s13','Maintenance → Updates · applying — the real steps; safe to close
    <div style="display:flex;align-items:center;gap:12px;font-size:12px;color:var(--color-neutral-500);margin-top:auto"><span>You can close this window: the update carries on, and a notification says when it's done.</span><button class="btn btn-ghost" style="margin-left:auto;color:var(--color-neutral-400)">Show details</button></div>`,
   {rail:'maint', sub:'updates', mainStyle:'gap:22px;padding:24px 30px 20px 24px'}));
 
-add('s14','Maintenance → Rollback — local-ig keeps exactly one earlier version; the database caveat is spelled out', win(
-  `<div><h3 style="margin:0;font-size:24px">Go back to the previous version</h3><div class="sl" style="font-size:13px;margin-top:4px">local-ig keeps the version before the last update, with a copy of Invoke's database from that moment.</div></div>
+add('s14','Maintenance → Rollback — golem-studio keeps exactly one earlier version; the database caveat is spelled out', win(
+  `<div><h3 style="margin:0;font-size:24px">Go back to the previous version</h3><div class="sl" style="font-size:13px;margin-top:4px">golem-studio keeps the version before the last update, with a copy of Invoke's database from that moment.</div></div>
    <div style="display:flex;flex-direction:column">
-     <div style="display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center;padding:12px 4px;font-size:14px"><div><div>Invoke 6.14.3 <span class="tag tag-accent" style="margin-left:6px;padding:1px 7px;font-size:10px">current</span></div><div class="m" style="font-size:12px;color:var(--color-neutral-500)">From local-ig update · 12 Oct 2026, 14:02 · Python 3.12</div></div><span></span></div>
+     <div style="display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center;padding:12px 4px;font-size:14px"><div><div>Invoke 6.14.3 <span class="tag tag-accent" style="margin-left:6px;padding:1px 7px;font-size:10px">current</span></div><div class="m" style="font-size:12px;color:var(--color-neutral-500)">From golem-studio update · 12 Oct 2026, 14:02 · Python 3.12</div></div><span></span></div>
      <div class="rule" style="display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center;padding:12px 4px;font-size:14px"><div><div>Invoke 6.14.2</div><div style="font-size:12px;color:var(--color-neutral-500)">From the installer · 28 Sep 2026 · database copy from 12 Oct, 14:02</div></div><button class="btn btn-primary">Roll back</button></div>
    </div>
    <div class="card" style="gap:6px;font-size:13px;color:var(--color-neutral-400);line-height:1.5"><div style="display:flex;gap:8px;align-items:center;color:var(--color-text);font-weight:500"><i class="ph ph-info" style="color:var(--color-accent)"></i>What rolling back does</div>
-     Stops Invoke (after the queue), switches to 6.14.2 and puts back its database from 12 Oct, 14:02. Images made since then stay in ~/Pictures/local-ig but drop out of Invoke's gallery and boards. Models and settings aren't touched.</div>`,
+     Stops Invoke (after the queue), switches to 6.14.2 and puts back its database from 12 Oct, 14:02. Images made since then stay in ~/Pictures/golem-studio but drop out of Invoke's gallery and boards. Models and settings aren't touched.</div>`,
   {rail:'maint', sub:'rollback', mainStyle:'gap:18px;padding:24px 30px 20px 24px'}));
 
-add('s15','Maintenance → Verify — local-ig verify as a checklist; the raw report is one click away to copy', win(
+add('s15','Maintenance → Verify — golem-studio verify as a checklist; the raw report is one click away to copy', win(
   `<div style="display:flex;align-items:flex-start;gap:14px"><div><h3 style="margin:0;font-size:24px">Everything checks out</h3><div class="sl" style="font-size:13px;margin-top:4px">10 checks · finished 14 s ago · one thing worth knowing</div></div><button class="btn btn-secondary" style="margin-left:auto"><i class="ph ph-arrow-clockwise"></i>Run again</button></div>
    <div style="display:flex;flex-direction:column">
-   ${[['c','Service installed, never starts on its own','static · active'],['c','Invoke 6.14.2 answers on port 8188','local and 10.10.51.45'],['c','PyTorch sees the GPU','2.7.1+cu128 · RTX 4090'],['c','NVIDIA driver','595.99'],['c','Folders present','models, invoke/, user, images'],['c','Models registered with Invoke','23'],['w','Disk space: 38 GB free in ~/local-ig','updates need 20 GB'],['c','Previous version kept for rollback','6.14.1']].map((r,i)=>`<div class="row ${i?'rule':''}" style="padding:7px 4px;font-size:13.5px"><i class="ph ${r[0]==='c'?'ph-check-circle':'ph-warning-circle'}" style="color:${r[0]==='c'?'var(--color-accent)':'var(--color-neutral-300)'}"></i><span>${r[1]}</span><span class="m">${r[2]}</span></div>`).join('')}
+   ${[['c','Service installed, never starts on its own','static · active'],['c','Invoke 6.14.2 answers on port 8188','local and 10.10.51.45'],['c','PyTorch sees the GPU','2.7.1+cu128 · RTX 4090'],['c','NVIDIA driver','595.99'],['c','Folders present','models, invoke/, user, images'],['c','Models registered with Invoke','23'],['w','Disk space: 38 GB free in ~/golem-studio','updates need 20 GB'],['c','Previous version kept for rollback','6.14.1']].map((r,i)=>`<div class="row ${i?'rule':''}" style="padding:7px 4px;font-size:13.5px"><i class="ph ${r[0]==='c'?'ph-check-circle':'ph-warning-circle'}" style="color:${r[0]==='c'?'var(--color-accent)':'var(--color-neutral-300)'}"></i><span>${r[1]}</span><span class="m">${r[2]}</span></div>`).join('')}
    </div>
    <div style="display:flex;gap:8px;margin-top:auto"><button class="btn btn-ghost" style="color:var(--color-neutral-400)"><i class="ph ph-copy"></i>Copy report</button><button class="btn btn-ghost" style="color:var(--color-neutral-400)">Show technical report</button></div>`,
   {rail:'maint', sub:'verify', mainStyle:'gap:16px;padding:24px 30px 18px 24px'}));
 
 add('s16','Maintenance → Models — what models sync really reports; it never removes anything', win(
-  `<div style="display:flex;align-items:flex-start;gap:14px"><div><h3 style="margin:0;font-size:24px">2 new models registered</h3><div class="sl" style="font-size:13px;margin-top:4px">Last sync today, 12:38, after start · ~/local-ig-models, registered in place</div></div><button class="btn btn-primary" style="margin-left:auto"><i class="ph ph-arrows-clockwise"></i>Sync now</button></div>
+  `<div style="display:flex;align-items:flex-start;gap:14px"><div><h3 style="margin:0;font-size:24px">2 new models registered</h3><div class="sl" style="font-size:13px;margin-top:4px">Last sync today, 12:38, after start · ~/golem-studio-models, registered in place</div></div><button class="btn btn-primary" style="margin-left:auto"><i class="ph ph-arrows-clockwise"></i>Sync now</button></div>
    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
      <div class="card" style="padding:12px 14px;gap:2px"><div style="font-size:24px;font-weight:500;color:var(--color-accent)">2</div><div style="font-size:12px;color:var(--color-neutral-500)">registered now</div></div>
      <div class="card" style="padding:12px 14px;gap:2px"><div style="font-size:24px;font-weight:500">21</div><div style="font-size:12px;color:var(--color-neutral-500)">already known</div></div>
@@ -277,17 +277,17 @@ add('s16','Maintenance → Models — what models sync really reports; it never 
   {rail:'maint', sub:'models', mainStyle:'gap:18px;padding:24px 30px 18px 24px'}));
 
 add('s17','Maintenance → Uninstall — keep everything by default; each purge has its own typed phrase (the CLI\'s)', win(
-  `<div style="opacity:.5"><h3 style="margin:0;font-size:24px">Remove local-ig</h3></div>`,
+  `<div style="opacity:.5"><h3 style="margin:0;font-size:24px">Remove golem-studio</h3></div>`,
   {rail:'maint', sub:'uninstall', over:`<div class="scrim"><div class="dialog" style="width:520px;gap:12px">
-    <div class="dialog-title" style="display:flex;align-items:center;gap:10px"><i class="ph ph-trash" style="color:var(--color-neutral-400)"></i>Remove local-ig and this app?</div>
-    <div class="dialog-body" style="color:var(--color-neutral-300)">Invoke is stopped (after the queue), then ~/local-ig, the service, the launchers and this app are removed. Everything below is kept unless you untick it.</div>
+    <div class="dialog-title" style="display:flex;align-items:center;gap:10px"><i class="ph ph-trash" style="color:var(--color-neutral-400)"></i>Remove golem-studio and this app?</div>
+    <div class="dialog-body" style="color:var(--color-neutral-300)">Invoke is stopped (after the queue), then ~/golem-studio, the service, the launchers and this app are removed. Everything below is kept unless you untick it.</div>
     <div style="display:flex;flex-direction:column;gap:10px;font-size:14px">
-      <label style="display:flex;align-items:center;gap:12px"><span style="width:18px;height:18px;border-radius:4px;background:var(--color-accent);display:grid;place-items:center;color:#161826"><i class="ph ph-check" style="font-size:13px"></i></span><span><span style="line-height:1.35">Keep my models<br><span class="mono" style="font-size:11.5px;color:var(--color-neutral-500)">~/local-ig-models</span></span></span><span style="margin-left:auto;font-size:12px;color:var(--color-neutral-500);white-space:nowrap">61 GB</span></label>
-      <label style="display:flex;align-items:center;gap:12px"><span style="width:18px;height:18px;border-radius:4px;border:1px solid var(--color-neutral-500);box-sizing:border-box"></span><span><span style="line-height:1.35">Keep my images<br><span class="mono" style="font-size:11.5px;color:var(--color-neutral-500)">~/Pictures/local-ig</span></span></span><span style="margin-left:auto;font-size:12px;color:var(--color-neutral-500);white-space:nowrap">4.2 GB</span></label>
+      <label style="display:flex;align-items:center;gap:12px"><span style="width:18px;height:18px;border-radius:4px;background:var(--color-accent);display:grid;place-items:center;color:#161826"><i class="ph ph-check" style="font-size:13px"></i></span><span><span style="line-height:1.35">Keep my models<br><span class="mono" style="font-size:11.5px;color:var(--color-neutral-500)">~/golem-studio-models</span></span></span><span style="margin-left:auto;font-size:12px;color:var(--color-neutral-500);white-space:nowrap">61 GB</span></label>
+      <label style="display:flex;align-items:center;gap:12px"><span style="width:18px;height:18px;border-radius:4px;border:1px solid var(--color-neutral-500);box-sizing:border-box"></span><span><span style="line-height:1.35">Keep my images<br><span class="mono" style="font-size:11.5px;color:var(--color-neutral-500)">~/Pictures/golem-studio</span></span></span><span style="margin-left:auto;font-size:12px;color:var(--color-neutral-500);white-space:nowrap">4.2 GB</span></label>
       <div class="field" style="margin-left:30px"><label>Type <b style="color:var(--color-text);font-weight:500">delete images</b> to delete them</label><input class="input" value="delete ima" style="min-height:32px"></div>
-      <label style="display:flex;align-items:center;gap:12px"><span style="width:18px;height:18px;border-radius:4px;background:var(--color-accent);display:grid;place-items:center;color:#161826"><i class="ph ph-check" style="font-size:13px"></i></span><span><span style="line-height:1.35">Keep Invoke's settings, gallery and workflows<br><span class="mono" style="font-size:11.5px;color:var(--color-neutral-500)">~/local-ig-user (and the old ComfyUI data)</span></span></span><span style="margin-left:auto;font-size:12px;color:var(--color-neutral-500);white-space:nowrap">210 MB</span></label>
+      <label style="display:flex;align-items:center;gap:12px"><span style="width:18px;height:18px;border-radius:4px;background:var(--color-accent);display:grid;place-items:center;color:#161826"><i class="ph ph-check" style="font-size:13px"></i></span><span><span style="line-height:1.35">Keep Invoke's settings, gallery and workflows<br><span class="mono" style="font-size:11.5px;color:var(--color-neutral-500)">~/golem-studio-user (and the old ComfyUI data)</span></span></span><span style="margin-left:auto;font-size:12px;color:var(--color-neutral-500);white-space:nowrap">210 MB</span></label>
     </div>
-    <div class="dialog-actions"><button class="btn btn-secondary">Cancel</button><button class="btn btn-primary" disabled>Remove local-ig</button></div></div></div>`}));
+    <div class="dialog-actions"><button class="btn btn-secondary">Cancel</button><button class="btn btn-primary" disabled>Remove golem-studio</button></div></div></div>`}));
 
 // ---------- Plasma surfaces ----------
 const trayIcon = (state) => {
@@ -302,7 +302,7 @@ add('s18','Tray icon and menu — the icon is ours; the menu and tooltip are dra
   <div style="padding:28px 26px;display:flex;flex-direction:column;gap:18px;border-right:1px solid var(--color-divider)">
    <div class="kick">Tray icon states</div>
    ${[['off','Off','outline, grey'],['starting','Starting or stopping','accent outline + spinner badge'],['on','Running','filled accent'],['error','Stopped unexpectedly','grey + warning badge']].map(r=>`<div style="display:flex;align-items:center;gap:16px"><div style="background:#1b1e20;border-radius:6px;padding:9px;display:flex;gap:14px;align-items:center">${trayIcon(r[0])}<span style="transform:scale(2);transform-origin:center;display:inline-block;margin:0 10px">${trayIcon(r[0])}</span></div><div><div style="font-size:13px">${r[1]}</div><div class="cap">${r[2]}</div></div></div>`).join('')}
-   <div class="cap" style="line-height:1.55;margin-top:auto">Left-click shows or hides the window. The tooltip reads e.g. "Local IG — Running · 9.5 of 24 GB VRAM · generating 2 of 4". Middle-click does nothing, so a stray click can't stop Invoke.</div>
+   <div class="cap" style="line-height:1.55;margin-top:auto">Left-click shows or hides the window. The tooltip reads e.g. "Golem Studio — Running · 9.5 of 24 GB VRAM · generating 2 of 4". Middle-click does nothing, so a stray click can't stop Invoke.</div>
   </div>
   <div class="plasma" style="position:relative">
    <div class="pmenu" style="position:absolute;right:70px;bottom:54px">
@@ -310,9 +310,9 @@ add('s18','Tray icon and menu — the icon is ours; the menu and tooltip are dra
      <div class="sep"></div>
      <div class="it"><i class="ph ph-arrow-square-out"></i>Open Invoke</div>
      <div class="it hl"><i class="ph ph-stop"></i>Stop Invoke</div>
-     <div class="it"><i class="ph ph-app-window"></i>Show Local IG</div>
+     <div class="it"><i class="ph ph-app-window"></i>Show Golem Studio</div>
      <div class="sep"></div>
-     <div class="it"><i class="ph ph-power"></i>Quit Local IG…</div>
+     <div class="it"><i class="ph ph-power"></i>Quit Golem Studio…</div>
    </div>
    <div class="cap" style="position:absolute;left:24px;top:26px;width:300px;line-height:1.55">When Invoke is off the second item reads <b style="color:#fcfcfc;font-weight:500">Start Invoke</b>; while a game is using the GPU it reads <b style="color:#fcfcfc;font-weight:500">Start Invoke anyway…</b> and opens the window first. While starting or stopping, Start/Stop is greyed out.</div>
    <div class="panel" style="position:absolute;left:0;right:0;bottom:0;justify-content:flex-end;gap:14px">
@@ -323,21 +323,21 @@ add('s18','Tray icon and menu — the icon is ours; the menu and tooltip are dra
   </div>
  </div>`);
 
-const notif = (icon, title, body, acts, who) => `<div class="notif"><div class="app"><i class="ph-fill ph-sparkle" style="color:#9184d9"></i>${who||'Local IG'} · now<i class="ph ph-x x"></i></div><div class="ic" style="background:#161826">${icon}</div><div><div class="ti">${title}</div><div class="bd">${body}</div></div>${acts?`<div class="acts">${acts.map(a=>`<span>${a}</span>`).join('')}</div>`:''}</div>`;
-add('s19','Notifications — Plasma draws them; the app sends three of its own, the rest come from the local-ig commands it runs', `
+const notif = (icon, title, body, acts, who) => `<div class="notif"><div class="app"><i class="ph-fill ph-sparkle" style="color:#9184d9"></i>${who||'Golem Studio'} · now<i class="ph ph-x x"></i></div><div class="ic" style="background:#161826">${icon}</div><div><div class="ti">${title}</div><div class="bd">${body}</div></div>${acts?`<div class="acts">${acts.map(a=>`<span>${a}</span>`).join('')}</div>`:''}</div>`;
+add('s19','Notifications — Plasma draws them; the app sends three of its own, the rest come from the golem-studio commands it runs', `
  <div class="plasma" style="flex:1;display:grid;grid-template-columns:1fr 1fr;gap:14px 20px;padding:22px 24px;background:linear-gradient(160deg,#20243a,#0d0e16);align-content:start">
   <div style="display:flex;flex-direction:column;gap:12px">
    <div class="kick">App · only while it's open</div>
-   ${notif('<i class="ph ph-tray" style="font-size:22px;color:#9184d9"></i>','Local IG is still in the tray','Closing the window doesn\'t quit the app or stop Invoke. Quit from the tray icon\'s menu. (Shown once.)')}
+   ${notif('<i class="ph ph-tray" style="font-size:22px;color:#9184d9"></i>','Golem Studio is still in the tray','Closing the window doesn\'t quit the app or stop Invoke. Quit from the tray icon\'s menu. (Shown once.)')}
    ${notif('<i class="ph ph-warning" style="font-size:22px;color:#9184d9"></i>','Invoke stopped unexpectedly','It exited with code 1: CUDA out of memory. It stays off until you start it.',['Show','Start'])}
    ${notif('<i class="ph ph-hourglass-medium" style="font-size:22px;color:#9184d9"></i>','Queue finished — stopping Invoke','All 3 images are done. Stopping as you asked.')}
   </div>
   <div style="display:flex;flex-direction:column;gap:12px">
-   <div class="kick dim">The engine's own (local-ig commands the app runs)</div>
-   ${notif('<i class="ph-fill ph-sparkle" style="font-size:22px;color:#9184d9"></i>','InvokeAI is on','Ready at http://127.0.0.1:8188 (took 31s)',null,'local-ig')}
-   ${notif('<i class="ph ph-sparkle" style="font-size:22px;color:#9da3a8"></i>','InvokeAI is off','Freed 7.8 GB VRAM. 1.7 GB now in use; no InvokeAI processes left.',null,'local-ig')}
-   ${notif('<i class="ph ph-game-controller" style="font-size:22px;color:#9da3a8"></i>','local-ig not started','GPU busy: 18.6 of 24.0 GB VRAM used, 94% load. Close the game or use \'local-ig start --force\'.',null,'local-ig')}
-   ${notif('<i class="ph ph-arrow-circle-up" style="font-size:22px;color:#9184d9"></i>','InvokeAI updated','Now on 6.14.3. Back to 6.14.2: local-ig rollback',null,'local-ig')}
+   <div class="kick dim">The engine's own (golem-studio commands the app runs)</div>
+   ${notif('<i class="ph-fill ph-sparkle" style="font-size:22px;color:#9184d9"></i>','InvokeAI is on','Ready at http://127.0.0.1:8188 (took 31s)',null,'golem-studio')}
+   ${notif('<i class="ph ph-sparkle" style="font-size:22px;color:#9da3a8"></i>','InvokeAI is off','Freed 7.8 GB VRAM. 1.7 GB now in use; no InvokeAI processes left.',null,'golem-studio')}
+   ${notif('<i class="ph ph-game-controller" style="font-size:22px;color:#9da3a8"></i>','golem-studio not started','GPU busy: 18.6 of 24.0 GB VRAM used, 94% load. Close the game or use \'golem-studio start --force\'.',null,'golem-studio')}
+   ${notif('<i class="ph ph-arrow-circle-up" style="font-size:22px;color:#9184d9"></i>','InvokeAI updated','Now on 6.14.3. Back to 6.14.2: golem-studio rollback',null,'golem-studio')}
   </div>
  </div>`);
 

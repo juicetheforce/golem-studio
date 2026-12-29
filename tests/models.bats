@@ -1,14 +1,14 @@
 #!/usr/bin/env bats
-# local-ig models sync against a fake InvokeAI model-manager API (real HTTP, real helper script).
+# golem-studio models sync against a fake InvokeAI model-manager API (real HTTP, real helper script).
 
 load helper
 
 setup() {
   common_setup
-  M=$HOME/local-ig-models
-  mkdir -p "$M"/{checkpoints,loras,vae,invoke/sdxl/main} "$HOME/local-ig/config"
-  export LOCAL_IG_HELPER_PYTHON=python3
-  LIG="$REPO/bin/local-ig"
+  M=$HOME/golem-studio-models
+  mkdir -p "$M"/{checkpoints,loras,vae,invoke/sdxl/main} "$HOME/golem-studio/config"
+  export GOLEM_STUDIO_HELPER_PYTHON=python3
+  GS="$REPO/bin/golem-studio"
 }
 
 teardown() { [[ -n ${FAKE_API_PID:-} ]] && kill "$FAKE_API_PID" 2>/dev/null; return 0; }
@@ -20,7 +20,7 @@ installs() { cat "$FAKE_API_STATE/installs.jsonl" 2>/dev/null; }
   mkst "$M/checkpoints/illustrious.safetensors" model.diffusion_model.x conditioner.embedders.1.y
   mkst "$M/loras/style.safetensors" lora_unet_x.lora_down.weight
   fake_invoke_api
-  run "$LIG" models sync
+  run "$GS" models sync
   echo "$output"
   [ "$status" -eq 0 ]
   [[ $output == *"Registered 3 new model(s) in place"* ]]
@@ -39,7 +39,7 @@ installs() { cat "$FAKE_API_STATE/installs.jsonl" 2>/dev/null; }
   mkdir -p "$BATS_TEST_TMPDIR/api"
   printf '[{"key": "k1", "name": "known", "path": "%s"}]\n' "$M/checkpoints/known.safetensors" > "$BATS_TEST_TMPDIR/api/models.json"
   fake_invoke_api
-  run "$LIG" models sync
+  run "$GS" models sync
   [ "$status" -eq 0 ]
   [[ $output == *"Registered 0 new model(s) in place; 1 already known"* ]]
   [ -z "$(installs)" ]
@@ -50,7 +50,7 @@ installs() { cat "$FAKE_API_STATE/installs.jsonl" 2>/dev/null; }
   printf '[{"key": "k1", "name": "gone", "path": "%s"}, {"key": "k2", "name": "managed", "path": "sdxl/main/x.safetensors"}]\n' \
     "$M/checkpoints/gone.safetensors" > "$BATS_TEST_TMPDIR/api/models.json"
   fake_invoke_api
-  run "$LIG" models sync
+  run "$GS" models sync
   [ "$status" -eq 0 ]
   [[ $output == *"registered but the file is missing: gone"* ]]
   [[ $output != *"managed"* ]]
@@ -61,7 +61,7 @@ installs() { cat "$FAKE_API_STATE/installs.jsonl" 2>/dev/null; }
   mkst "$M/checkpoints/dup-copy.safetensors" model.diffusion_model.x
   mkst "$M/checkpoints/good.safetensors" model.diffusion_model.x
   fake_invoke_api
-  run "$LIG" models sync
+  run "$GS" models sync
   [ "$status" -eq 1 ]
   [[ $output == *"Registered 1 new model(s)"* ]]
   [[ $output == *"failed: $M/checkpoints/bad-file.safetensors: Unable to determine model type"* ]]
@@ -72,7 +72,7 @@ installs() { cat "$FAKE_API_STATE/installs.jsonl" 2>/dev/null; }
   mkst "$M/checkpoints/mystery.safetensors" something
   mkst "$M/checkpoints/good.safetensors" model.diffusion_model.x
   fake_invoke_api
-  run "$LIG" models sync --notify
+  run "$GS" models sync --notify
   [ "$status" -eq 1 ]
   [[ $output == *"Registered 1 new model(s)"* ]]
   [[ $output == *"failed: $M/checkpoints/mystery.safetensors: InvokeAI can't tell what this file is"* ]]
@@ -82,7 +82,7 @@ installs() { cat "$FAKE_API_STATE/installs.jsonl" 2>/dev/null; }
   printf '[{"key": "k1", "name": "good", "type": "main", "path": "%s"}, {"key": "k2", "name": "mystery", "type": "unknown", "path": "%s"}]\n' \
     "$M/checkpoints/good.safetensors" "$M/checkpoints/mystery.safetensors" > "$FAKE_API_STATE/models.json"
   : > "$STUB_DIR/notify.log"
-  run "$LIG" models sync --notify
+  run "$GS" models sync --notify
   [ "$status" -eq 1 ]
   [[ $output == *"Registered 0 new model(s) in place; 1 already known"* ]]
   [[ $output == *"failed: $M/checkpoints/mystery.safetensors"* ]]
@@ -92,24 +92,24 @@ installs() { cat "$FAKE_API_STATE/installs.jsonl" 2>/dev/null; }
 @test "--json gives a machine-readable summary" {
   mkst "$M/loras/a.safetensors" lora_unet_x.lora_down.weight
   fake_invoke_api
-  run "$LIG" models sync --json
+  run "$GS" models sync --json
   [ "$status" -eq 0 ]
   python3 -c "import json,sys; d=json.loads(sys.argv[1]); assert len(d['registered'])==1 and d['failed']==[] and d['missing']==[] and d['by_type']=={'main': 1}" "$output"
 }
 
 @test "--notify sends a desktop notification only when something changed" {
   fake_invoke_api
-  run "$LIG" models sync --notify
+  run "$GS" models sync --notify
   [ "$status" -eq 0 ]
   [ ! -s "$STUB_DIR/notify.log" ]
   mkst "$M/loras/new.safetensors" lora_unet_x.lora_down.weight
-  run "$LIG" models sync --notify
+  run "$GS" models sync --notify
   notified "InvokeAI models"
   notified "1 new model"
 }
 
 @test "refuses when InvokeAI isn't running" {
-  run "$LIG" models sync
+  run "$GS" models sync
   [ "$status" -eq 1 ]
   [[ $output == *"InvokeAI isn't running"* ]]
 }
@@ -134,8 +134,8 @@ runpy.run_path(sys.argv[0], run_name="__main__")
 PY
   export FAKE_API_PID
   printf '#!/usr/bin/env bash\nexec python3 "%s" "$@"\n' "$STUB_DIR/killer.py" > "$STUB_DIR/py"; chmod +x "$STUB_DIR/py"
-  export LOCAL_IG_HELPER_PYTHON=$STUB_DIR/py
-  run timeout 60 "$LIG" models sync --notify
+  export GOLEM_STUDIO_HELPER_PYTHON=$STUB_DIR/py
+  run timeout 60 "$GS" models sync --notify
   [ "$status" -eq 2 ]
   [[ $output == *"stopped during the sync"* ]]
   [ ! -s "$STUB_DIR/notify.log" ]

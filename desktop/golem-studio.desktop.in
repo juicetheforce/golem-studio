@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=Local IG
+Name=Golem Studio
 GenericName=InvokeAI on this rig
 Comment=Start, stop, update and check InvokeAI
-Exec=@LIG_HOME@/bin/local-ig app
-Icon=@LIG_HOME@/share/local-ig.svg
+Exec=@GS_HOME@/bin/golem-studio app
+Icon=@GS_HOME@/share/golem-studio.svg
 Terminal=false
 SingleMainWindow=true
 StartupNotify=true
 Categories=Graphics;
-Keywords=invokeai;invoke;stable diffusion;image;local-ig;
+Keywords=invokeai;invoke;stable diffusion;image;golem-studio;

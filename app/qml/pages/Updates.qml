@@ -1,8 +1,8 @@
 import QtQuick
-import LocalIg
-import "../LocalIg/Fmt.js" as Fmt
+import GolemStudio
+import "../GolemStudio/Fmt.js" as Fmt
 
-// Maintenance → Updates: the preview from `local-ig update --check --json` (s11), with the driver
+// Maintenance → Updates: the preview from `golem-studio update --check --json` (s11), with the driver
 // check first; Update disabled with the reason when the driver is too old (s12); the real steps
 // while it applies (s13). Release-note bullets only when GitHub's release had usable notes.
 Item {
@@ -101,7 +101,7 @@ Item {
             width: parent.width; wrapMode: Text.Wrap
             font.family: Theme.ui; font.pixelSize: 13; color: Theme.n500
             text: page.loading ? "Asking GitHub, then fetching the new version's package list to compare."
-                : page.p && page.p.error ? page.p.error : "Nothing to do. local-ig checks again each time the app starts."
+                : page.p && page.p.error ? page.p.error : "Nothing to do. golem-studio checks again each time the app starts."
         }
         Bar { visible: page.loading; width: parent.width }
         NButton { visible: !page.loading; icon: "arrow-clockwise"; text: "Check again"; onClicked: app.loadPreview() }
@@ -151,7 +151,7 @@ Item {
                 Row {
                     spacing: 8
                     Icon { name: "warning-circle"; size: 18; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
-                    Text { text: prev.d.needs ? "The NVIDIA driver is too old for this update" : "local-ig can't tell which driver this update needs"; font.family: Theme.ui; font.pixelSize: 14; font.weight: Font.Medium; color: Theme.text }
+                    Text { text: prev.d.needs ? "The NVIDIA driver is too old for this update" : "golem-studio can't tell which driver this update needs"; font.family: Theme.ui; font.pixelSize: 14; font.weight: Font.Medium; color: Theme.text }
                 }
                 Text {
                     width: parent.width; wrapMode: Text.Wrap

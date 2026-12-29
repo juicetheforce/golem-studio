@@ -1,6 +1,6 @@
-"""Short, read-only `local-ig` queries (status --json, releases --json, …) without blocking the UI.
+"""Short, read-only `golem-studio` queries (status --json, releases --json, …) without blocking the UI.
 
-Anything that changes local-ig runs as a detached job instead (jobs.py). So a query killed with the
+Anything that changes golem-studio runs as a detached job instead (jobs.py). So a query killed with the
 app, as QProcess does on exit, never leaves anything half done.
 """
 import json
@@ -16,11 +16,11 @@ class Cli(QObject):
         self._running = set()
 
     def query(self, args, done, timeout_ms=60000):
-        """Run `local-ig <args>`; call done(ok, data, error) with stdout parsed as JSON."""
+        """Run `golem-studio <args>`; call done(ok, data, error) with stdout parsed as JSON."""
         self._run(args, lambda ok, out, err: self._parse(ok, out, err, done), timeout_ms)
 
     def run(self, args, done=None, timeout_ms=60000):
-        """Run `local-ig <args>` for its effect (open, a stop request); done(ok, stdout, stderr)."""
+        """Run `golem-studio <args>` for its effect (open, a stop request); done(ok, stdout, stderr)."""
         self._run(args, done or (lambda *a: None), timeout_ms)
 
     @staticmethod
@@ -28,7 +28,7 @@ class Cli(QObject):
         try:
             data = json.loads(out) if out.strip() else None
         except ValueError:
-            return done(False, None, err or "local-ig printed something that isn't JSON")
+            return done(False, None, err or "golem-studio printed something that isn't JSON")
         done(ok, data, err)
 
     def _run(self, args, done, timeout_ms):

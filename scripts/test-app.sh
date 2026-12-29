@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Laptop only: the admin app's tests (app/tests/test_app.py), offscreen, against a fake local-ig.
+# Laptop only: the admin app's tests (app/tests/test_app.py), offscreen, against a fake golem-studio.
 # Uses a dev venv at .venv-admin built from lock/admin.txt (user-local, git-ignored), with the
 # Phosphor fonts fetched the way install.sh fetches them.
 set -euo pipefail

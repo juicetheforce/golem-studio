@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
-import LocalIg
-import "../LocalIg/Fmt.js" as Fmt
+import GolemStudio
+import "../GolemStudio/Fmt.js" as Fmt
 
 // Maintenance → Models (2a, s16): the last `models sync`, what Invoke has by kind, Sync now, and
 // Add models, which opens the import dialog (2b); files dropped anywhere on the page open it too.
@@ -50,8 +50,8 @@ Item {
                 Text {
                     width: parent.width; elide: Text.ElideRight
                     font.family: Theme.ui; font.pixelSize: 13; color: Theme.n500
-                    text: page.m ? "Last sync " + Fmt.dayTime(page.m.at) + " · files in ~/local-ig-models are registered in place"
-                                 : "A sync runs after every start. Files in ~/local-ig-models are registered in place."
+                    text: page.m ? "Last sync " + Fmt.dayTime(page.m.at) + " · files in ~/golem-studio-models are registered in place"
+                                 : "A sync runs after every start. Files in ~/golem-studio-models are registered in place."
                 }
             }
             Row {

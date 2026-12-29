@@ -1,6 +1,7 @@
-# local-ig progress (handoff)
+# golem-studio progress (handoff)
 
-Last updated 2026-12-29 (0.5.0 built, not yet checked on the rig). The full design is in [PLAN.md](../PLAN.md); how
+Last updated 2026-12-29 (0.6.0 built, not yet checked on the rig). Up to 0.5.0 the project was
+called local-ig; older entries below use the new name throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
 are in [CLAUDE.md](../CLAUDE.md).
@@ -10,15 +11,15 @@ are in [CLAUDE.md](../CLAUDE.md).
 **v0.2.0, released 2026-09-28: InvokeAI replaced ComfyUI.**
 - **Engine:** InvokeAI 6.14.2, Python 3.12, and torch 2.7.1+cu128 from Invoke's own `uv.lock`.
 - **Service:** a systemd user service on port 8188 over the LAN, never started at boot.
-  `local-ig start/stop/toggle/status/verify` all work, as do the desktop launcher and the Stream
+  `golem-studio start/stop/toggle/status/verify` all work, as do the desktop launcher and the Stream
   Deck toggle.
-- **Models:** `local-ig models sync` registers the files in `~/local-ig-models` in place, setting
+- **Models:** `golem-studio models sync` registers the files in `~/golem-studio-models` in place, setting
   v-pred where the file has the marker. It also runs in the background after every start.
-- **Updates:** `local-ig update` uses each release's own lock, with a driver check in the
+- **Updates:** `golem-studio update` uses each release's own lock, with a driver check in the
   preview. The database is backed up before each switch, and `rollback` restores it.
-- **Installer:** one small self-extracting file, `local-ig-install-<v>.sh`. It installs, upgrades
+- **Installer:** one small self-extracting file, `golem-studio-install-<v>.sh`. It installs, upgrades
   in place (0.1.x ComfyUI installs are migrated, with their data moved to
-  `~/local-ig-user/comfyui-legacy/`), and uninstalls with `--uninstall`, keeping your data.
+  `~/golem-studio-user/comfyui-legacy/`), and uninstalls with `--uninstall`, keeping your data.
 - **Tests:** 88 bats tests. `scripts/e2e-cpu.sh` covers the real 0.1.2 → 0.2 migration, in-place
   model registration, update, rollback and uninstall, on CPU torch.
 
@@ -29,13 +30,13 @@ are in [CLAUDE.md](../CLAUDE.md).
 - VRAM:
   - **1,773 MiB** before start;
   - **9,752 MiB** with a model loaded, of which Invoke's process used 7,676 MiB;
-  - **1,766 MiB** after `local-ig stop`, with the process gone. Stop releases everything.
+  - **1,766 MiB** after `golem-studio stop`, with the process gone. Stop releases everything.
 - Doc fixes from the rig, already applied:
   - Invoke's Scan Folder and Local Path need full paths, because they don't expand `~`.
   - The Negative Prompt box is hidden behind a button, and a Prompt Template can hold a standard
     negative.
 
-## The admin app: Local IG (0.3.0, built on the laptop 2026-09-28)
+## The admin app: Golem Studio (0.3.0, built on the laptop 2026-09-28)
 
 Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../design/admin/MOCKUPS.md)
 (the export's artboards 1a–1l and the derived states s1–s19).
@@ -43,8 +44,8 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   `--events`, detached jobs (`job run`), the update preview as JSON with Invoke's release notes,
   `releases`, `verify --json`, `logs --json`, `open`, `app`, and uninstall plans and confirmations.
   `toggle` is gone.
-- **App:** PySide6 + QML in `~/local-ig/admin`, every screen of the design, the tray, single
-  instance, the close and quit rules. It only runs `local-ig` commands.
+- **App:** PySide6 + QML in `~/golem-studio/admin`, every screen of the design, the tray, single
+  instance, the close and quit rules. It only runs `golem-studio` commands.
 - **Installer:** installs, upgrades (closing and reopening a running app) and removes it.
 - **Tests:** 134 bats tests, 15 app tests offscreen, the end-to-end test with the app.
 
@@ -53,7 +54,7 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 1. ✅ **The title bar**, approved and built: frameless, KWin moves, snaps and resizes it; KWin
    draws no shadow for it (checked), so it has a 1px outline.
 2. ✅ **0.3.0 passed the rig checklist** (ADMIN-PLAN.md §9) on 2026-09-28 with nothing broken, and
-   is a full release (https://github.com/juicetheforce/local-ig/releases/tag/v0.3.0). Verify on
+   is a full release (https://github.com/juicetheforce/golem-studio/releases/tag/v0.3.0). Verify on
    the rig: service static and active, torch 2.7.1+cu128 on the RTX 4090 (driver 595.99.02), the
    app loading with Google Sans Flex/Code and Phosphor, the tray host present, the LAN address
    answering, 5 models registered.
@@ -65,13 +66,13 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 4. ✅ **Docs restructured:** README is a ~100-line front page; the detail moved, nothing dropped,
    into docs/FIRST-IMAGE.md, docs/MODELS.md, docs/TROUBLESHOOTING.md, docs/COMMANDS.md (internal
    appendix) and SETUP.md (install, upgrade, update, uninstall). The installer ships the four
-   guides to `~/local-ig/docs`. CLAUDE.md's docs rule covers them all. In 0.4.0.
+   guides to `~/golem-studio/docs`. CLAUDE.md's docs rule covers them all. In 0.4.0.
 5. ✅ **App icon:** the owner chose variant A of three (the design's sparkle in the accent on
-   Nocturne's dark tile, with an accent outline so it holds on dark panels): `desktop/local-ig.svg`
+   Nocturne's dark tile, with an accent outline so it holds on dark panels): `desktop/golem-studio.svg`
    for the launcher and the window. The tray draws the same path, filled: accent gradient on,
    grey off. In 0.4.0.
 6. ✅ **0.4.0 passed its rig checks** (IMPORT-PLAN.md §6) on 2026-09-28 and is a full release
-   (https://github.com/juicetheforce/local-ig/releases/tag/v0.4.0). The launcher showed the new
+   (https://github.com/juicetheforce/golem-studio/releases/tag/v0.4.0). The launcher showed the new
    icon only after a restart (Plasma's cache). Whether Invoke shows a moved preview was answered
    from Invoke 6.14.2's code: for LoRAs only, from `<name>.png/.jpg/.jpeg/.webp` (not
    `.preview.png`), with `<name>.json` giving the description and trigger phrases; MODELS.md says
@@ -83,19 +84,22 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 
 ## Where the next session picks up
 
-- **0.5.0 (InvokeAI 7)**, built 2026-12-29, waits for its rig check: install it, start, stop (VRAM
-  freed), Maintenance → Verify, and the Models page.
-  - Why: 0.4.0's update fetched PyTorch for CUDA 12.8 whatever Invoke's lock said, and InvokeAI 7
-    needs CUDA 13.0. The build now follows the lock.
+- **0.6.0 (Golem Studio, InvokeAI 7)**, built 2026-12-29, waits for its rig check: install it, start,
+  make a picture with a starter model, stop (VRAM freed), Maintenance → Verify.
+  - 0.5.0 never installed on the rig: uv's `--torch-backend` took triton 3.7.1 from PyTorch's index,
+    which has a different file under that version than PyPI, so its hash didn't match Invoke's lock.
+    `sync_lock` in `lib/release.sh` now names the indexes itself, and `scripts/check-lock.sh`
+    installs the real CUDA set before every release.
   - InvokeAI 7 turns accounts on by default; the unit keeps them off.
-  - InvokeAI 6.14 can't be installed fresh any more (mediapipe 0.10.14 left PyPI), so don't
-    uninstall on the rig before 0.5.0 has passed.
-  - The owner had the rig's old models and images deleted on 2026-12-29 to start clean.
+  - The rename from local-ig is complete and there's no upgrade path from it, on purpose: the owner
+    wanted nothing kept. The rig was cleaned of the old install, models and images on 2026-12-29.
+  - After 0.6.0 is published, the owner renames the GitHub repo to `golem-studio`; then update the
+    laptop clone's remote. The mockup PNGs in design/admin still show the old name.
 - **After that:** the Golem Studio page with three buttons (New concept, Show her back, Make her
   walk), agreed 2026-12-29.
 - Open idea for the owner: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the
   plan: ultrawide wallpapers (PLAN.md §12).
-- Dev on the laptop: `scripts/test-app.sh` builds `.venv-admin`; `app/tests/fake_local_ig.py
+- Dev on the laptop: `scripts/test-app.sh` builds `.venv-admin`; `app/tests/fake_golem_studio.py
   --write <dir>` gives scenarios for looking at every screen (SETUP.md, "Laptop").
 

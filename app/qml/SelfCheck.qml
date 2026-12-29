@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import LocalIg
+import GolemStudio
 
-// `local-ig verify` runs the app with --self-check: this loads every component offscreen, so a
+// `golem-studio verify` runs the app with --self-check: this loads every component offscreen, so a
 // missing Qt Quick plugin or a broken install shows up without opening a window.
 Item {
     width: 400; height: 300

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""A stand-in `local-ig` for the app's tests and for looking at every screen on the laptop.
+"""A stand-in `golem-studio` for the app's tests and for looking at every screen on the laptop.
 
 Answers the commands the app runs from a scenario (JSON): what `status --json` and the other
-queries print, and how jobs behave. LOCAL_IG_CLI points the app at this file;
-FAKE_LIG_SCENARIO names the scenario file (see scenarios() below for the built-in ones:
-`fake_local_ig.py --write <dir>` writes them all). Every call is appended to <scenario>.calls.
+queries print, and how jobs behave. GOLEM_STUDIO_CLI points the app at this file;
+FAKE_GS_SCENARIO names the scenario file (see scenarios() below for the built-in ones:
+`fake_golem_studio.py --write <dir>` writes them all). Every call is appended to <scenario>.calls.
 """
 import copy
 import json
@@ -13,17 +13,17 @@ import sys
 import time
 from pathlib import Path
 
-RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "local-ig" / "jobs"
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "golem-studio" / "jobs"
 
 GPU = {"name": "NVIDIA GeForce RTX 4090", "vram_used_mb": 9728, "vram_total_mb": 24564, "util": 2,
        "temp_c": 43, "invoke_vram_mb": 7676, "busy": False, "max_vram_mb": 8192, "max_util": 50}
 BASE = {"state": "on", "operation": None, "stop_waiting": False, "since": int(time.time()) - 8040,
         "uptime_s": 8040, "port": 8188, "lan_ip": "10.10.51.45", "invoke_version": "6.14.2",
-        "local_ig_version": "0.3.0", "gpu": GPU,
+        "golem_studio_version": "0.3.0", "gpu": GPU,
         "queue": {"pending": 0, "in_progress": 0, "waiting": 0, "item_id": None, "started_at": None},
         "failure": None}
 LOGS = [
-    (8040, "systemd", "INFO", "Started local-ig.service - local-ig (InvokeAI)."),
+    (8040, "systemd", "INFO", "Started golem-studio.service - golem-studio (InvokeAI)."),
     (8030, "InvokeAI", "INFO", "Invoke running on http://0.0.0.0:8188 (Press CTRL+C to quit)"),
     (260, "InvokeAI", "INFO", "Queue item 41 finished · 1024×1344 · 28 steps · 6.1 s"),
     (250, "ModelManagerService", "INFO", "Loaded model 'waiIllustriousSDXL_v150' (SDXL) onto cuda in 2.3s"),
@@ -57,15 +57,15 @@ VERIFY = {"at": "2026-10-12T14:10:00+02:00", "checks": [
     {"id": "torch", "status": "ok", "label": "PyTorch sees the GPU", "detail": "2.7.1+cu128 · RTX 4090"},
     {"id": "driver", "status": "ok", "label": "NVIDIA driver", "detail": "595.99 · PyTorch cu128 needs >= 525"},
     {"id": "folders", "status": "ok", "label": "Folders present", "detail": "models, invoke/, user, images"},
-    {"id": "disk", "status": "warn", "label": "Disk space: 18 GB free in ~/local-ig", "detail": "updates need 20 GB"},
+    {"id": "disk", "status": "warn", "label": "Disk space: 18 GB free in ~/golem-studio", "detail": "updates need 20 GB"},
     {"id": "rollback", "status": "ok", "label": "Previous version kept for rollback", "detail": "6.14.1"}]}
 MODELS = {"registered": [
-    {"path": "/home/r/local-ig-models/checkpoints/noobaiXLNAIXL_vPred10Version.safetensors",
+    {"path": "/home/r/golem-studio-models/checkpoints/noobaiXLNAIXL_vPred10Version.safetensors",
      "name": "noobaiXLNAIXL_vPred10Version", "type": "main", "base": "sdxl", "vpred": True},
-    {"path": "/home/r/local-ig-models/loras/sdxl_detail_slider.safetensors", "name": "sdxl_detail_slider",
+    {"path": "/home/r/golem-studio-models/loras/sdxl_detail_slider.safetensors", "name": "sdxl_detail_slider",
      "type": "lora", "base": "sdxl", "vpred": False}],
     "already_known": 21, "duplicates": [], "failed": [],
-    "missing": [{"name": "old_test_lora", "path": "/home/r/local-ig-models/loras/old_test_lora.safetensors"}],
+    "missing": [{"name": "old_test_lora", "path": "/home/r/golem-studio-models/loras/old_test_lora.safetensors"}],
     "total": 23, "by_type": {"main": 9, "lora": 12, "vae": 1, "embedding": 1}, "at": "2026-10-12T12:38:00+0200"}
 FOLDERS = ["checkpoints", "clip_vision", "configs", "controlnet", "diffusion_models", "embeddings", "loras",
            "latent_upscale_models", "model_patches", "style_models", "text_encoders", "upscale_models", "vae", "vae_approx"]
@@ -80,7 +80,7 @@ def _file(name, size, kind, base, folder, vpred=False, dup=None, same_drive=True
             "companions": [{"name": c, "size": 412000} for c in companions]}
 
 
-SCAN = {"dir": "/home/r/Downloads", "models_dir": "/home/r/local-ig-models", "free_mb": 38912, "folders": FOLDERS,
+SCAN = {"dir": "/home/r/Downloads", "models_dir": "/home/r/golem-studio-models", "free_mb": 38912, "folders": FOLDERS,
         "files": [_file("waiIllustriousSDXL_v160.safetensors", 6938040682, "checkpoint", "SDXL", "checkpoints",
                         companions=["waiIllustriousSDXL_v160.preview.png"]),
                   _file("add-detail-xl.safetensors", 228 * 1048576, "lora", "SDXL", "loras"),
@@ -104,10 +104,10 @@ IMPORT_JOB = [
     {"event": "step", "id": "sync", "n": 3, "of": 3, "text": "Registering with InvokeAI"},
     {"event": "line", "text": "Registered 1 new model(s) in place; 23 already known to InvokeAI."},
     {"event": "done", "exit": 1, "message": "add-detail-xl.safetensors: already in loras/ as add-detail-xl.safetensors"}]
-PLAN = {"remove": [{"path": "/home/r/local-ig", "exists": True, "size_mb": 8100, "purge": None, "phrase": None}],
-        "keep": [{"path": "/home/r/local-ig-models", "exists": True, "size_mb": 62464, "purge": "--purge-models", "phrase": "delete models"},
-                 {"path": "/home/r/Pictures/local-ig", "exists": True, "size_mb": 4300, "purge": "--purge-images", "phrase": "delete images"},
-                 {"path": "/home/r/local-ig-user", "exists": True, "size_mb": 210, "purge": "--purge-user", "phrase": "delete settings"}]}
+PLAN = {"remove": [{"path": "/home/r/golem-studio", "exists": True, "size_mb": 8100, "purge": None, "phrase": None}],
+        "keep": [{"path": "/home/r/golem-studio-models", "exists": True, "size_mb": 62464, "purge": "--purge-models", "phrase": "delete models"},
+                 {"path": "/home/r/Pictures/golem-studio", "exists": True, "size_mb": 4300, "purge": "--purge-images", "phrase": "delete images"},
+                 {"path": "/home/r/golem-studio-user", "exists": True, "size_mb": 210, "purge": "--purge-user", "phrase": "delete settings"}]}
 
 
 def status(**over):
@@ -157,7 +157,7 @@ def scenarios():
 
 
 def load():
-    path = os.environ.get("FAKE_LIG_SCENARIO")
+    path = os.environ.get("FAKE_GS_SCENARIO")
     sc = json.loads(Path(path).read_text()) if path else scenarios()["running"]
     return sc, path
 
@@ -206,7 +206,7 @@ def main(argv):
     elif argv[:2] == ["verify", "--json"]:
         print(json.dumps(sc.get("verify", VERIFY)))
     elif argv[:1] == ["verify"]:
-        print("== local-ig verify (fake)\nunit:      static / active\nport:      8188")
+        print("== golem-studio verify (fake)\nunit:      static / active\nport:      8188")
     elif cmd == ["models", "last", "--json"]:
         print(json.dumps(sc.get("models_last", MODELS)))
     elif argv[:3] == ["models", "scan", "--json"]:
@@ -234,7 +234,7 @@ def main(argv):
     elif argv[:1] in (["open"], ["stop"]):
         pass
     else:
-        print(f"fake local-ig: unhandled {argv}", file=sys.stderr)
+        print(f"fake golem-studio: unhandled {argv}", file=sys.stderr)
         return 64
     return 0
 

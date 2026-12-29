@@ -1,5 +1,5 @@
-"""Detached `local-ig` jobs: every change the app makes (start, stop, update, rollback, sync,
-uninstall) runs through `local-ig job run`, in its own transient user unit. The app only reads the
+"""Detached `golem-studio` jobs: every change the app makes (start, stop, update, rollback, sync,
+uninstall) runs through `golem-studio job run`, in its own transient user unit. The app only reads the
 job's event file, so closing or crashing the app can't interrupt an update or a stop, and a
 restarted app picks the job up again (`job list --json`).
 """
@@ -73,7 +73,7 @@ class Job(QObject):
 
 
 class Jobs(QObject):
-    """Starts jobs and keeps track of the one running (local-ig's lock allows one change at a time)."""
+    """Starts jobs and keeps track of the one running (golem-studio's lock allows one change at a time)."""
 
     started = Signal(object)        # Job
     failed_to_start = Signal(str, str)  # command, error
@@ -88,7 +88,7 @@ class Jobs(QObject):
 
         def done(ok, data, err):
             if not ok or not data:
-                self.failed_to_start.emit(command, err or "local-ig job run failed")
+                self.failed_to_start.emit(command, err or "golem-studio job run failed")
                 return
             self._adopt(data["id"], command, data["events"])
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Remove local-ig. By default keeps models, generated images, and InvokeAI's settings and database.
-#   --purge-models   also delete ~/local-ig-models (your model files and Invoke's downloads)
-#   --purge-images   also delete ~/Pictures/local-ig
-#   --purge-user     also delete ~/local-ig-user (InvokeAI's settings, database with the gallery,
-#                    boards and model list, workflows, and the old ComfyUI data in comfyui-legacy/)
+# Remove golem-studio. By default keeps models, generated images, and InvokeAI's settings and database.
+#   --purge-models   also delete ~/golem-studio-models (your model files and Invoke's downloads)
+#   --purge-images   also delete ~/Pictures/golem-studio
+#   --purge-user     also delete ~/golem-studio-user (InvokeAI's settings, database with the gallery,
+#                    boards and model list, and workflows)
 # Each purge asks you to type a confirmation. Without a terminal (the app), pass the same phrase
 # with --confirm "<phrase>", once per purge. --plan --json shows what would be removed and kept.
-# --when-idle / --cancel-queue: how to stop InvokeAI if it's generating (see local-ig stop).
+# --when-idle / --cancel-queue: how to stop InvokeAI if it's generating (see golem-studio stop).
 set -euo pipefail
 
 src=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
@@ -44,11 +44,11 @@ if (( plan )); then
       "$(if [[ -n ${4:-} ]]; then json_str "$4"; else printf null; fi)"
   }
   printf '{"remove":[%s,%s,%s,%s],"keep":[%s,%s,%s]}\n' \
-    "$(entry "$LIG_HOME")" "$(entry "$LIG_UNIT_DIR/$LIG_UNIT")" "$(entry "$LIG_APPS_DIR/local-ig.desktop")" \
-    "$(entry "$LIG_BIN_LINK")" \
-    "$(entry "$LIG_MODELS" false --purge-models "$PHRASE_MODELS")" \
-    "$(entry "$LIG_OUTPUT" false --purge-images "$PHRASE_IMAGES")" \
-    "$(entry "$LIG_USER" false --purge-user "$PHRASE_USER")"
+    "$(entry "$GS_HOME")" "$(entry "$GS_UNIT_DIR/$GS_UNIT")" "$(entry "$GS_APPS_DIR/golem-studio.desktop")" \
+    "$(entry "$GS_BIN_LINK")" \
+    "$(entry "$GS_MODELS" false --purge-models "$PHRASE_MODELS")" \
+    "$(entry "$GS_OUTPUT" false --purge-images "$PHRASE_IMAGES")" \
+    "$(entry "$GS_USER" false --purge-user "$PHRASE_USER")"
   exit 0
 fi
 
@@ -71,43 +71,43 @@ confirm_purge() {
 }
 
 # Ask for all confirmations first, so nothing is removed if you change your mind halfway.
-(( purge_models )) && { confirm_purge "$LIG_MODELS" "$PHRASE_MODELS" || purge_models=0; }
-(( purge_images )) && { confirm_purge "$LIG_OUTPUT" "$PHRASE_IMAGES" || purge_images=0; }
-(( purge_user ))   && { confirm_purge "$LIG_USER" "$PHRASE_USER" \
-  "That is InvokeAI's settings and database (gallery, boards, model list), your workflows, and the old ComfyUI data. Image files in ~/Pictures/local-ig stay unless you purge those too." \
+(( purge_models )) && { confirm_purge "$GS_MODELS" "$PHRASE_MODELS" || purge_models=0; }
+(( purge_images )) && { confirm_purge "$GS_OUTPUT" "$PHRASE_IMAGES" || purge_images=0; }
+(( purge_user ))   && { confirm_purge "$GS_USER" "$PHRASE_USER" \
+  "That is InvokeAI's settings and database (gallery, boards, model list) and your workflows. Image files in ~/Pictures/golem-studio stay unless you purge those too." \
   || purge_user=0; }
 
 app_was=$(stop_app)
-[[ -n $app_was ]] && log "Closed the Local IG app"
-log "Stopping local-ig"
-if systemctl --user is-active --quiet "$LIG_UNIT" 2>/dev/null; then
-  if [[ -x $LIG_HOME/bin/local-ig ]]; then
-    rc=0; "$LIG_HOME/bin/local-ig" stop "${stop_opts[@]+"${stop_opts[@]}"}" || rc=$?
+[[ -n $app_was ]] && log "Closed the Golem Studio app"
+log "Stopping golem-studio"
+if systemctl --user is-active --quiet "$GS_UNIT" 2>/dev/null; then
+  if [[ -x $GS_HOME/bin/golem-studio ]]; then
+    rc=0; "$GS_HOME/bin/golem-studio" stop "${stop_opts[@]+"${stop_opts[@]}"}" || rc=$?
     (( rc != 3 )) || die "not uninstalled: the stop was withdrawn, and InvokeAI keeps running"
-  else systemctl --user stop "$LIG_UNIT" || true; fi
+  else systemctl --user stop "$GS_UNIT" || true; fi
 fi
-systemctl --user stop local-ig-smoke.service >/dev/null 2>&1 || true
+systemctl --user stop golem-studio-smoke.service >/dev/null 2>&1 || true
 
 log "Removing the service, launcher and command"
-rm -f "$LIG_UNIT_DIR/$LIG_UNIT" "$LIG_APPS_DIR/local-ig.desktop"
-if [[ -L $LIG_BIN_LINK && $(readlink "$LIG_BIN_LINK") == "$LIG_HOME/"* ]]; then rm -f "$LIG_BIN_LINK"; fi
+rm -f "$GS_UNIT_DIR/$GS_UNIT" "$GS_APPS_DIR/golem-studio.desktop"
+if [[ -L $GS_BIN_LINK && $(readlink "$GS_BIN_LINK") == "$GS_HOME/"* ]]; then rm -f "$GS_BIN_LINK"; fi
 systemctl --user daemon-reload 2>/dev/null || true
-systemctl --user reset-failed "$LIG_UNIT" >/dev/null 2>&1 || true
+systemctl --user reset-failed "$GS_UNIT" >/dev/null 2>&1 || true
 
-if [[ -f $LIG_HOME/$LIG_MARKER ]]; then
-  log "Removing $LIG_HOME"
-  rm -rf "${LIG_HOME:?}"
-elif [[ -e $LIG_HOME ]]; then
-  warn "$LIG_HOME has no $LIG_MARKER file, so it may not be a local-ig install; left alone"
+if [[ -f $GS_HOME/$GS_MARKER ]]; then
+  log "Removing $GS_HOME"
+  rm -rf "${GS_HOME:?}"
+elif [[ -e $GS_HOME ]]; then
+  warn "$GS_HOME has no $GS_MARKER file, so it may not be a golem-studio install; left alone"
 fi
 
-(( purge_models )) && { log "Deleting $LIG_MODELS"; rm -rf "${LIG_MODELS:?}"; }
-(( purge_images )) && { log "Deleting $LIG_OUTPUT"; rm -rf "${LIG_OUTPUT:?}"; }
-(( purge_user ))   && { log "Deleting $LIG_USER"; rm -rf "${LIG_USER:?}"; }
+(( purge_models )) && { log "Deleting $GS_MODELS"; rm -rf "${GS_MODELS:?}"; }
+(( purge_images )) && { log "Deleting $GS_OUTPUT"; rm -rf "${GS_OUTPUT:?}"; }
+(( purge_user ))   && { log "Deleting $GS_USER"; rm -rf "${GS_USER:?}"; }
 
 log ""
-log "local-ig is uninstalled."
-for d in "$LIG_MODELS" "$LIG_OUTPUT" "$LIG_USER"; do
+log "golem-studio is uninstalled."
+for d in "$GS_MODELS" "$GS_OUTPUT" "$GS_USER"; do
   [[ -d $d ]] && log "  kept: $d"
 done
 exit 0

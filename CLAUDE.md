@@ -1,7 +1,7 @@
-# CLAUDE.md — local-ig
+# CLAUDE.md — golem-studio
 
 InvokeAI on the owner's gaming rig as an on/off systemd **user** service, run from a desktop app
-(Local IG). InvokeAI replaced ComfyUI in v0.2.0. Development happens on the laptop, and the rig installs only from a GitHub release
+(Golem Studio). It was called local-ig up to 0.5.0; don't use that name for anything new. Development happens on the laptop, and the rig installs only from a GitHub release
 download: one self-extracting installer script. PLAN.md is the design; read it before changing
 anything.
 
@@ -11,8 +11,8 @@ anything.
   `$HOME`. Scripts never call sudo.
 - **Nothing starts at boot or login.** The unit file has no `[Install]` section. Never run
   `systemctl --user enable`, never enable lingering, never add autostart entries.
-- **Nothing system-wide at all.** Everything lives under `$HOME`: `~/local-ig`,
-  `~/local-ig-models`, `~/local-ig-user`, `~/Pictures/local-ig`, `~/.config/systemd/user`,
+- **Nothing system-wide at all.** Everything lives under `$HOME`: `~/golem-studio`,
+  `~/golem-studio-models`, `~/golem-studio-user`, `~/Pictures/golem-studio`, `~/.config/systemd/user`,
   `~/.local/share/applications`, `~/.local/bin`.
 - **Never add, change or propose firewall rules on any of the owner's machines** unless the
   owner explicitly asks. The owner runs many servers on the home network, and restricting ports
@@ -24,16 +24,16 @@ anything.
   TROUBLESHOOTING.md and COMMANDS.md (the command reference, an internal appendix). Update every
   one that's affected, together and in the same commit, whenever behaviour, paths, versions or
   steps change. Detail goes into the guides, not the README. The installer ships README, SETUP and
-  the four guides to `~/local-ig`.
+  the four guides to `~/golem-studio`.
 - **No containers, no distrobox, no SwarmUI, no ComfyUI node graphs, no Invoke launcher app.**
   Plain InvokeAI in a uv-managed venv; the systemd service is the launcher.
 - **Upgrades are in place.** A newer installer stops the service if it's running, upgrades, and
   starts it again. It never needs an uninstall, including for the future admin app, and it never
-  downgrades an InvokeAI that `local-ig update` installed.
-- **Never delete models, generated images or user data** (`~/local-ig-user`: Invoke's settings and
-  database, plus `comfyui-legacy/`) in install, update or uninstall. They go only on an explicit
+  downgrades an InvokeAI that `golem-studio update` installed.
+- **Never delete models, generated images or user data** (`~/golem-studio-user`: Invoke's settings and
+  database) in install, update or uninstall. They go only on an explicit
   `--purge-*` flag with a typed confirmation.
-- **Invoke's own models folder is `~/local-ig-models/invoke/`, never `~/local-ig-models`
+- **Invoke's own models folder is `~/golem-studio-models/invoke/`, never `~/golem-studio-models`
   itself.** Invoke deletes model files that are inside its models folder when a model is deleted
   in its UI. The owner's files are registered in place (`inplace=true`) and must stay outside
   that folder, so Invoke can only unregister them.
@@ -62,12 +62,19 @@ afterwards.
 
 ## Versions
 
-Single source of truth: `versions.env`. Don't pick versions from memory. Check upstream first:
+Single source of truth: `versions.env`. **Every release uses the newest stable version of everything
+we choose** (the owner's rule, because of vulnerabilities in old packages); packages inside Invoke
+stay at its own lock. If something can't be the newest, tell the owner which and why. Before a
+release, read `scripts/audit.py`'s report and tell the owner about the findings that matter for how
+this tool is used. Don't pick versions from memory. Check upstream first:
 - InvokeAI releases: `gh release list -R invoke-ai/InvokeAI`
 - Python: the release's `pins.json`.
 - PyTorch build: Invoke's Linux install docs and its launcher, currently the `cuda` extra
   (torch 2.13.0+cu130) of Invoke's own `uv.lock`. Never resolve Invoke's packages fresh.
-- Regenerate `lock/` with `scripts/lock.sh` after any pin change.
+- uv, Python, PySide6 (`app/requirements.in`), Phosphor and the bats submodule: their newest releases.
+- Regenerate `lock/` with `scripts/lock.sh` (and `--admin`) after any pin change, then run
+  `scripts/check-lock.sh`: it installs the rig's real CUDA packages with their hashes, which the CPU
+  tests can't show.
 
 ## Working safely
 
@@ -83,29 +90,29 @@ Single source of truth: `versions.env`. Don't pick versions from memory. Check u
 - Bash with `set -euo pipefail`. Everything must pass shellcheck. Shared code goes in `lib/common.sh`.
 - Install and update are idempotent. Config files are written only if absent.
 - **The app is the one interface** (docs/ADMIN-PLAN.md): starting, stopping, updating, verifying,
-  syncing and adding models, uninstalling. The `local-ig` commands are the engine it drives,
+  syncing and adding models, uninstalling. The `golem-studio` commands are the engine it drives,
   documented as an internal and troubleshooting reference in docs/COMMANDS.md. The Stream Deck launches the app like any
-  desktop app; nothing local-ig-specific goes into Deckhand. There is no toggle command or toggle
+  desktop app; nothing golem-studio-specific goes into Deckhand. There is no toggle command or toggle
   launcher.
-- Plain `local-ig status` still prints exactly `on`/`off` and exits 0/1.
+- Plain `golem-studio status` still prints exactly `on`/`off` and exits 0/1.
 - Test with bats plus stubs (`tests/stubs/`) for nvidia-smi, systemctl, systemd-run, journalctl,
   busctl, notify-send and curl, plus `tests/fake-invoke-api.py` for Invoke's model and queue API,
   against a temporary `$HOME`. The app has its own tests (`scripts/test-app.sh`: stdlib unittest,
-  Qt offscreen, `app/tests/fake_local_ig.py` in place of the CLI).
+  Qt offscreen, `app/tests/fake_golem_studio.py` in place of the CLI).
 - **Mockups are a guide, not a spec** (design/admin/). Get as close as is practical: layout,
   hierarchy, spacing, colours and overall feel matter most. Every value in them is a placeholder
   (GPU, VRAM, versions, ports, file names, numbers, log lines): always show real values from the
   system. Where Qt Quick can't reproduce something exactly, use the nearest good equivalent and
   note it briefly instead of spending effort on exact duplication. Function comes first.
-- The admin app (docs/ADMIN-PLAN.md) must only call `local-ig` commands; any logic it needs goes
+- The admin app (docs/ADMIN-PLAN.md) must only call `golem-studio` commands; any logic it needs goes
   into the CLI first. It never stops the service as a side effect of quitting or crashing, and
-  every stop it causes is graceful (`local-ig stop`, queue-aware). It's single-instance, and the
+  every stop it causes is graceful (`golem-studio stop`, queue-aware). It's single-instance, and the
   tray exists only while it's open.
-- Anything that can only be verified on the rig goes into `local-ig verify`, so the owner can
+- Anything that can only be verified on the rig goes into `golem-studio verify`, so the owner can
   run it and paste the output back.
 - Releases: cut them only with `scripts/release.sh`. Tags are `vMAJOR.MINOR.PATCH`.
   - **Every release publishes exactly one asset**, the self-extracting
-    `local-ig-install-<version>.sh`.
+    `golem-studio-install-<version>.sh`.
   - **Its release notes show the install, update and uninstall commands** next to the download:
-    `bash ~/Downloads/local-ig-install-<version>.sh`, `local-ig update`, `local-ig uninstall`.
+    `bash ~/Downloads/golem-studio-install-<version>.sh`, `golem-studio update`, `golem-studio uninstall`.
   - Run `scripts/e2e-cpu.sh` before releasing.

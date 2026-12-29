@@ -1,8 +1,8 @@
-"""The app's own tests: stdlib unittest, Qt offscreen, a fake `local-ig` (fake_local_ig.py).
+"""The app's own tests: stdlib unittest, Qt offscreen, a fake `golem-studio` (fake_golem_studio.py).
 
     scripts/test-app.sh            (laptop; builds the dev venv from lock/admin.txt if needed)
 
-They check what the app asks local-ig to do, not what local-ig does (the bats tests cover that):
+They check what the app asks golem-studio to do, not what golem-studio does (the bats tests cover that):
 the close and quit rules, graceful stops, jobs, single-instance handover, and that every screen
 loads without a QML warning.
 """
@@ -16,20 +16,20 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-TMP = Path(tempfile.mkdtemp(prefix="lig-app-", dir=os.environ.get("XDG_RUNTIME_DIR") or None))
+TMP = Path(tempfile.mkdtemp(prefix="gs-app-", dir=os.environ.get("XDG_RUNTIME_DIR") or None))
 os.environ.update({
     "QT_QPA_PLATFORM": "offscreen",
-    "LOCAL_IG_CLI": str(HERE / "fake_local_ig.py"),
-    "LOCAL_IG_ADMIN_SETTINGS": str(TMP / "admin.ini"),
-    "LOCAL_IG_ADMIN_FONTS": str(HERE.parent.parent / ".venv-admin" / "fonts"),
+    "GOLEM_STUDIO_CLI": str(HERE / "fake_golem_studio.py"),
+    "GOLEM_STUDIO_ADMIN_SETTINGS": str(TMP / "admin.ini"),
+    "GOLEM_STUDIO_ADMIN_FONTS": str(HERE.parent.parent / ".venv-admin" / "fonts"),
     "XDG_RUNTIME_DIR": str(TMP),
-    "LOCAL_IG_ADMIN_CACHE": str(TMP / "cache"),
+    "GOLEM_STUDIO_ADMIN_CACHE": str(TMP / "cache"),
 })
 sys.path[:0] = [str(HERE.parent), str(HERE)]
 SCEN = TMP / "scenarios"
-import fake_local_ig  # noqa: E402
+import fake_golem_studio  # noqa: E402
 
-fake_local_ig.main(["--write", str(SCEN)])
+fake_golem_studio.main(["--write", str(SCEN)])
 
 from PySide6.QtCore import (Q_ARG, QCoreApplication, QEventLoop, QMetaObject, QObject, QTimer, QUrl,  # noqa: E402
                             qInstallMessageHandler)
@@ -40,11 +40,11 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 QQuickStyle.setStyle("Basic")
 APP = QApplication.instance() or QApplication(["test"])
 
-from local_ig_admin import instance, main as appmain, paths  # noqa: E402
-from local_ig_admin.cli import Cli  # noqa: E402
-from local_ig_admin.jobs import Job  # noqa: E402
-from local_ig_admin.state import AppState  # noqa: E402
-from local_ig_admin.tray import Tray  # noqa: E402
+from golem_studio_admin import instance, main as appmain, paths  # noqa: E402
+from golem_studio_admin.cli import Cli  # noqa: E402
+from golem_studio_admin.jobs import Job  # noqa: E402
+from golem_studio_admin.state import AppState  # noqa: E402
+from golem_studio_admin.tray import Tray  # noqa: E402
 
 appmain.load_icon_fonts()
 
@@ -70,7 +70,7 @@ def use(scenario, **extra):
     sc.update(extra)
     f = TMP / f"{scenario}-{time.monotonic_ns()}.json"
     f.write_text(json.dumps(sc))
-    os.environ["FAKE_LIG_SCENARIO"] = str(f)
+    os.environ["FAKE_GS_SCENARIO"] = str(f)
     return Path(str(f) + ".calls")
 
 
@@ -131,7 +131,7 @@ class CloseAndQuit(unittest.TestCase):
         self.assertFalse(h.window.isVisible())
         h.ctl.show()
         h.ctl.windowClosing()
-        self.assertEqual(h.notes, ["Local IG is still in the tray"])
+        self.assertEqual(h.notes, ["Golem Studio is still in the tray"])
         self.assertEqual(h.quit_called, [])
         self.assertFalse(any(c.startswith(("stop", "job run stop")) for c in calls(h.calls)))
         h.close()
@@ -276,16 +276,16 @@ class SingleInstance(unittest.TestCase):
         got = []
         first.show_requested.connect(got.append)
         os.environ["XDG_ACTIVATION_TOKEN"] = "tok-123"
-        self.assertTrue(instance.hand_over(["local-ig-admin"]))
+        self.assertTrue(instance.hand_over(["golem-studio-admin"]))
         spin(until=lambda: got)
         self.assertEqual(got, ["tok-123"])
         self.assertEqual(paths.PID_FILE.read_text().split(), [str(os.getpid()), "hidden"])
-        self.assertTrue(instance.hand_over(["local-ig-admin", "--hidden"]))   # the installer's relaunch
+        self.assertTrue(instance.hand_over(["golem-studio-admin", "--hidden"]))   # the installer's relaunch
         spin(300)
         self.assertEqual(got, ["tok-123"])
         first.close()
         self.assertFalse(paths.PID_FILE.exists())
-        self.assertFalse(instance.hand_over(["local-ig-admin"]))
+        self.assertFalse(instance.hand_over(["golem-studio-admin"]))
 
 
 def qml_call(obj, name, *args):
@@ -372,8 +372,8 @@ class Import(unittest.TestCase):
 class Icon(unittest.TestCase):
     def test_the_tray_draws_the_app_icons_sparkle_in_every_state(self):
         import re
-        from local_ig_admin import tray
-        svg = (HERE.parent.parent / "desktop" / "local-ig.svg").read_text()
+        from golem_studio_admin import tray
+        svg = (HERE.parent.parent / "desktop" / "golem-studio.svg").read_text()
         self.assertEqual(re.search(r'<path [^>]*d="([^"]+)"', svg).group(1), tray.SPARKLE_PATH)
         for kind in ("on", "off", "busy", "error"):
             for size in (16, 22):

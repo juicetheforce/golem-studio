@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Stub. A smoke test: records the launch; its "server" is up unless $STUB_DIR/smoke_fails exists.
-# A local-ig job (--unit=local-ig-job-…): runs the command in the background, with --setenv and
+# A golem-studio job (--unit=golem-studio-job-…): runs the command in the background, with --setenv and
 # StandardOutput=file: applied, and marks the unit active while it runs.
 echo "systemd-run $*" >> "$STUB_DIR/calls.log"
 unit="" out=/dev/null envs=()
@@ -15,10 +15,10 @@ while (( $# )); do
   esac
   shift
 done
-if [[ $unit == local-ig-job-* ]]; then
+if [[ $unit == golem-studio-job-* ]]; then
   touch "$STUB_DIR/active.$unit.service"
   ( env "${envs[@]}" "$@" > "$out" 2>&1; rm -f "$STUB_DIR/active.$unit.service" ) &
   exit 0
 fi
-touch "$STUB_DIR/active.local-ig-smoke.service"
+touch "$STUB_DIR/active.golem-studio-smoke.service"
 [[ -f $STUB_DIR/smoke_fails ]] || touch "$STUB_DIR/http_up.18188"

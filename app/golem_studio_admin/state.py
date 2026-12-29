@@ -1,5 +1,5 @@
-"""What QML sees: local-ig's status and the data behind each page, all read through `local-ig`
-commands, and the actions, all run as `local-ig` jobs. No logic of local-ig's own lives here: the
+"""What QML sees: golem-studio's status and the data behind each page, all read through `golem-studio`
+commands, and the actions, all run as `golem-studio` jobs. No logic of golem-studio's own lives here: the
 app decides only what to ask and how to show the answer.
 """
 import time
@@ -17,7 +17,7 @@ LOG_KEEP = 600
 JOB_TITLES = {
     "start": "Starting InvokeAI", "stop": "Stopping InvokeAI", "update": "Updating InvokeAI",
     "rollback": "Rolling back", "models": "Syncing models", "import": "Adding models",
-    "uninstall": "Removing local-ig",
+    "uninstall": "Removing golem-studio",
 }
 
 
@@ -128,7 +128,7 @@ class AppState(QObject):
         def done(ok, data, err):
             self._polling = False
             if not ok or not isinstance(data, dict):
-                self._set("error", err or "local-ig status failed")
+                self._set("error", err or "golem-studio status failed")
                 return
             old = self._status.get("state")
             self._set("status", data)
@@ -152,7 +152,7 @@ class AppState(QObject):
 
     def _start_job(self, args):
         if self.jobs.current and not self.jobs.current.done:
-            self._set("error", "local-ig is still busy with: " + self.jobs.current.command)
+            self._set("error", "golem-studio is still busy with: " + self.jobs.current.command)
             return False
         self._set("error", "")
         self.jobs.start(args)
@@ -406,7 +406,7 @@ class AppState(QObject):
 
     @Slot()
     def followLogs(self):
-        """`local-ig logs --follow --json`, kept running while the app is open (read-only)."""
+        """`golem-studio logs --follow --json`, kept running while the app is open (read-only)."""
         if self._log_proc:
             return
         p = QProcess(self)

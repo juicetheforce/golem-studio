@@ -1,6 +1,6 @@
 """The tray icon (s18). Only the icon is ours: Plasma draws the menu, tooltip and notifications.
 
-Icons are drawn from the app icon's own sparkle (desktop/local-ig.svg) at startup: filled with the
+Icons are drawn from the app icon's own sparkle (desktop/golem-studio.svg) at startup: filled with the
 icon's accent gradient when on, grey when off, dimmed accent with a spinner badge while starting or
 stopping, grey with a warning badge after a crash. The tray exists only while
 the app runs; nothing starts at login.
@@ -15,7 +15,7 @@ GREY = QColor("#b2b6ca")
 WARNING = ""   # Phosphor "warning" (fill)
 
 
-# The Phosphor sparkle (fill) in the app icon's 64-unit grid: the same path as desktop/local-ig.svg
+# The Phosphor sparkle (fill) in the app icon's 64-unit grid: the same path as desktop/golem-studio.svg
 # (app/tests checks that they match).
 SPARKLE_PATH = (
     "M43.88 35.12 C43.88 35.67 43.73 36.15 43.43 36.56 C43.13 36.98 42.75 37.28 42.28 37.47 L42.23 37.47 "
@@ -96,7 +96,7 @@ class Tray(QObject):
         super().__init__(parent)
         self.icons = {k: make_icon(k) for k in ("off", "busy", "on", "error")}
         self.icon = QSystemTrayIcon(self.icons["off"], self)
-        self.icon.setToolTip("Local IG")
+        self.icon.setToolTip("Golem Studio")
         self.menu = QMenu()
         self.state_item = self.menu.addAction("…")
         self.state_item.setEnabled(False)
@@ -105,9 +105,9 @@ class Tray(QObject):
         self.startstop = QAction("Start Invoke", self.menu)
         self.startstop.triggered.connect(self._startstop)
         self.menu.addAction(self.startstop)
-        self.menu.addAction("Show Local IG", self.show_window.emit)
+        self.menu.addAction("Show Golem Studio", self.show_window.emit)
         self.menu.addSeparator()
-        self.menu.addAction("Quit Local IG…", self.quit.emit)
+        self.menu.addAction("Quit Golem Studio…", self.quit.emit)
         self.icon.setContextMenu(self.menu)
         self.icon.activated.connect(self._activated)
         self._running = False

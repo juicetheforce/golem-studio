@@ -1,6 +1,6 @@
 import QtQuick
-import LocalIg
-import "../LocalIg/Fmt.js" as Fmt
+import GolemStudio
+import "../GolemStudio/Fmt.js" as Fmt
 
 // Home (1b with 1d's status line): s1 running, s2 off, s3 starting, s4 stopping, s5 a game on
 // the GPU, s7 waiting for the queue, s10 stopped unexpectedly.
@@ -54,7 +54,7 @@ Item {
                         if (page.st === "stopping")
                             return "Waiting for Invoke's processes to exit and the driver to free VRAM"
                         if (page.st === "failed")
-                            return page.inv + " · exited at " + Fmt.clock(page.s.since) + " with code " + ((page.s.failure || {}).exit_code) + " · local-ig never restarts it by itself"
+                            return page.inv + " · exited at " + Fmt.clock(page.s.since) + " with code " + ((page.s.failure || {}).exit_code) + " · golem-studio never restarts it by itself"
                         return [page.inv, page.gpu, "off" + (page.s.since ? " since " + Fmt.clock(page.s.since) : "")].join(" · ")
                     }
                 }
@@ -117,7 +117,7 @@ Item {
             Text {
                 width: parent.width; wrapMode: Text.Wrap
                 font.family: Theme.ui; font.pixelSize: 11; color: Theme.n600
-                text: "local-ig holds back above " + Fmt.gbWhole(page.g.max_vram_mb) + " GB VRAM or " + page.g.max_util + " % load (GPU_MAX_VRAM_MB, GPU_MAX_UTIL in local-ig.conf)"
+                text: "golem-studio holds back above " + Fmt.gbWhole(page.g.max_vram_mb) + " GB VRAM or " + page.g.max_util + " % load (GPU_MAX_VRAM_MB, GPU_MAX_UTIL in golem-studio.conf)"
             }
         }
 

@@ -1,6 +1,6 @@
-"""The update preview as JSON, for `local-ig update --check --json` (the app's Updates page).
+"""The update preview as JSON, for `golem-studio update --check --json` (the app's Updates page).
 
-bin/local-ig has already fetched GitHub's latest-release JSON, built the new lock, compared package
+bin/golem-studio has already fetched GitHub's latest-release JSON, built the new lock, compared package
 versions and done the driver check; this only parses what needs parsing (the release JSON and its
 Markdown notes) and prints one JSON object. Stdlib only; runs with the current release's Python.
 """

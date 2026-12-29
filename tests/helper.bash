@@ -6,23 +6,23 @@ common_setup() {
   export STUB_DIR=$BATS_TEST_TMPDIR/stub
   export XDG_RUNTIME_DIR=$BATS_TEST_TMPDIR/run
   export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share
-  export LOCAL_IG_CGROUP_ROOT=$BATS_TEST_TMPDIR/cg
-  export LOCAL_IG_STOP_VERIFY_SECS=2
-  mkdir -p "$HOME" "$STUB_DIR" "$XDG_RUNTIME_DIR" "$LOCAL_IG_CGROUP_ROOT/fake.slice/local-ig.service"
+  export GOLEM_STUDIO_CGROUP_ROOT=$BATS_TEST_TMPDIR/cg
+  export GOLEM_STUDIO_STOP_VERIFY_SECS=2
+  mkdir -p "$HOME" "$STUB_DIR" "$XDG_RUNTIME_DIR" "$GOLEM_STUDIO_CGROUP_ROOT/fake.slice/golem-studio.service"
   export PATH="$REPO/tests/stubs:$PATH"
   echo "1000 24564 3" > "$STUB_DIR/vram"
   : > "$STUB_DIR/calls.log"; : > "$STUB_DIR/notify.log"
 }
 
-unit_on()  { touch "$STUB_DIR/active.local-ig.service" "$STUB_DIR/http_up.8188"; }
-is_on()    { [[ -f $STUB_DIR/active.local-ig.service ]]; }
+unit_on()  { touch "$STUB_DIR/active.golem-studio.service" "$STUB_DIR/http_up.8188"; }
+is_on()    { [[ -f $STUB_DIR/active.golem-studio.service ]]; }
 gpu()      { echo "$1 24564 $2" > "$STUB_DIR/vram"; }            # gpu <used MB> <util %>
-cg_pids()  { printf '%s\n' "$@" > "$LOCAL_IG_CGROUP_ROOT/fake.slice/local-ig.service/cgroup.procs"; }
-# fake_app <shown|hidden> — a process that looks like the running Local IG app, with its pid file.
+cg_pids()  { printf '%s\n' "$@" > "$GOLEM_STUDIO_CGROUP_ROOT/fake.slice/golem-studio.service/cgroup.procs"; }
+# fake_app <shown|hidden> — a process that looks like the running Golem Studio app, with its pid file.
 fake_app() {
-  python3 -c 'import sys, time; time.sleep(120)' -m local_ig_admin &
+  python3 -c 'import sys, time; time.sleep(120)' -m golem_studio_admin &
   FAKE_APP_PID=$!
-  printf '%s\n%s\n' "$FAKE_APP_PID" "$1" > "$XDG_RUNTIME_DIR/local-ig-admin.pid"
+  printf '%s\n%s\n' "$FAKE_APP_PID" "$1" > "$XDG_RUNTIME_DIR/golem-studio-admin.pid"
 }
 notified() { grep -qE -- "$1" "$STUB_DIR/notify.log"; }
 called()   { grep -q -- "$1" "$STUB_DIR/calls.log"; }
@@ -56,7 +56,7 @@ latest_release() {
   printf '<a href="https://files/invokeai-%s-py3-none-any.whl#sha256=%064d">x</a>\n' "$v" 7 > "$dl/invokeai"
 }
 
-# make_release <dir> <invoke version> [local-ig version] — a release tree like the installer unpacks.
+# make_release <dir> <invoke version> [golem-studio version] — a release tree like the installer unpacks.
 make_release() {
   local rel=$1 inv=$2 ver=${3:-0.0.1} f
   mkdir -p "$rel/lock" "$STUB_DIR/downloads"
@@ -64,7 +64,7 @@ make_release() {
     cp -r "$REPO/$f" "$rel/"
   done
   mkdir -p "$rel/app" "$rel/docs"
-  cp -r "$REPO/app/local_ig_admin" "$REPO/app/qml" "$rel/app/"
+  cp -r "$REPO/app/golem_studio_admin" "$REPO/app/qml" "$rel/app/"
   cp "$REPO"/docs/{FIRST-IMAGE,MODELS,TROUBLESHOOTING,COMMANDS}.md "$rel/docs/"
   cp "$REPO/lock/admin.txt" "$rel/lock/"
   # The Phosphor icon font, as npm's tarball lays it out.
@@ -79,7 +79,7 @@ make_release() {
   printf 'torch==0.0+cu128 ; sys_platform == '"'"'linux'"'"' \\\n    --hash=sha256:aa\ninvokeai==%s \\\n    --hash=sha256:%s\n' \
     "$inv" "$(printf '%064d' 1)" > "$rel/lock/invokeai-$inv.txt"
   cat > "$rel/versions.env" <<EOF
-LOCAL_IG_VERSION=$ver
+GOLEM_STUDIO_VERSION=$ver
 ENGINE=invokeai
 INVOKE_VERSION=$inv
 TORCH_EXTRA=cuda
@@ -96,23 +96,6 @@ PHOSPHOR_SHA256=$(sha256sum "$STUB_DIR/downloads/web-9.9.9.tgz" | cut -d' ' -f1)
 EOF
 }
 
-# comfy_install — a local-ig 0.1.x (ComfyUI) install as v0.1.2 left it, with user data.
-comfy_install() {
-  local h=$HOME/local-ig
-  mkdir -p "$h"/{bin,config,input,temp,backups,cache,python/cpython-3.13.15-linux-x86_64-gnu} \
-    "$h/releases/v0.37.0-aaaa1111/.venv/bin" "$h/releases/v0.36.0-bbbb2222" \
-    "$HOME/local-ig-user/default/workflows" "$HOME/local-ig-models/checkpoints" "$HOME/Pictures/local-ig"
-  touch "$h/.local-ig-install" "$h/config/extra_model_paths.yaml" "$h/backups/comfyui.db.v0.36.0-bbbb2222"
-  echo 0.1.2 > "$h/VERSION"
-  printf 'COMFY_TAG=v0.37.0\nSOURCE=installer\n' > "$h/releases/v0.37.0-aaaa1111/.release"
-  ln -s releases/v0.37.0-aaaa1111 "$h/current"; ln -s releases/v0.36.0-bbbb2222 "$h/previous"
-  printf 'PORT=8188\nEXTRA_ARGS=\nGPU_MAX_VRAM_MB=8192\n' > "$h/config/local-ig.conf"
-  cp "$REPO/bin/local-ig" "$h/bin/local-ig"; mkdir -p "$h/lib"; cp "$REPO/lib/"*.sh "$h/lib/"
-  echo db > "$HOME/local-ig-user/comfyui.db"
-  echo '{}' > "$HOME/local-ig-user/default/workflows/wallpaper.json"
-  echo model > "$HOME/local-ig-models/checkpoints/noob.safetensors"
-  echo png > "$HOME/Pictures/local-ig/ComfyUI_00001_.png"
-}
 
 # fake_invoke_api — start a fake InvokeAI model-manager API on a free port; sets PORT in the config.
 fake_invoke_api() {
@@ -123,9 +106,9 @@ fake_invoke_api() {
   FAKE_API_PID=$!
   local i; for i in $(seq 50); do [[ -s $FAKE_API_STATE/port ]] && break; sleep 0.1; done
   API_PORT=$(cat "$FAKE_API_STATE/port")
-  mkdir -p "$HOME/local-ig/config"
-  echo "PORT=$API_PORT" >> "$HOME/local-ig/config/local-ig.conf"
-  touch "$STUB_DIR/active.local-ig.service" "$STUB_DIR/http_up.$API_PORT"
+  mkdir -p "$HOME/golem-studio/config"
+  echo "PORT=$API_PORT" >> "$HOME/golem-studio/config/golem-studio.conf"
+  touch "$STUB_DIR/active.golem-studio.service" "$STUB_DIR/http_up.$API_PORT"
 }
 
 # mkgguf <file> <architecture> — a minimal GGUF header whose first metadata key is

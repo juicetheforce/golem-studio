@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Local IG: the Phosphor sparkle (MIT) from the design's title bar, in the accent, on
+  <!-- Golem Studio: the Phosphor sparkle (MIT) from the design's title bar, in the accent, on
        Nocturne's window ground; the outline keeps the tile apart from dark panels. The tray
-       draws the same path (SPARKLE_PATH in app/local_ig_admin/tray.py; a test keeps them equal). -->
+       draws the same path (SPARKLE_PATH in app/golem_studio_admin/tray.py; a test keeps them equal). -->
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#d2cefd"/>

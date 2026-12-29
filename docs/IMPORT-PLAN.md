@@ -24,13 +24,13 @@ file to the right folder, sync":
 4. If InvokeAI is running, a model sync runs straight away, so the models appear in Invoke without
    a restart. If it's off, the next start registers them, as now.
 
-As everywhere, the app stays a front end: the work is a new engine command, `local-ig models
-import`, and its sibling `local-ig models scan`, with bats tests. The app runs them as jobs and
+As everywhere, the app stays a front end: the work is a new engine command, `golem-studio models
+import`, and its sibling `golem-studio models scan`, with bats tests. The app runs them as jobs and
 queries.
 
 ## 2. Engine
 
-### `local-ig inspect --json <file>`, extended
+### `golem-studio inspect --json <file>`, extended
 
 Today `inspect` recognises LoRAs, SDXL and SD 1.x checkpoints and VAEs from the safetensors header.
 It gains:
@@ -47,7 +47,7 @@ reading one safely means not unpickling it. By the owner's answer (§5), they're
 moved, only listed as skipped with the reason. `.gguf` gets its kind from its metadata keys if
 they're plain; otherwise it's unknown.
 
-### `local-ig models scan [--json] [<dir or file>…]`
+### `golem-studio models scan [--json] [<dir or file>…]`
 
 Lists the model files in `~/Downloads` (the top level only), or in the paths given.
 - **Model files:** `.safetensors`, `.ckpt`, `.pt`, `.pth`, `.bin`, `.gguf`.
@@ -59,21 +59,21 @@ Lists the model files in `~/Downloads` (the top level only), or in the paths giv
     scan.
 - **Duplicates:**
   - **By name:** a file with the same name already in the suggested folder, or anywhere under
-    `~/local-ig-models`.
-  - **By contents:** the same size as a file already under `~/local-ig-models` (including
+    `~/golem-studio-models`.
+  - **By contents:** the same size as a file already under `~/golem-studio-models` (including
     `invoke/`), confirmed by sha256. Only same-size files are hashed. Hashes are cached in
-    `~/local-ig/state/model-hashes` by path, size and mtime, so the owner's library isn't re-hashed
+    `~/golem-studio/state/model-hashes` by path, size and mtime, so the owner's library isn't re-hashed
     at every scan.
   - A duplicate is reported ("already in loras/ as detail.safetensors") and not imported.
 - **Output per file:** path, name, size, mtime, the `inspect --json` result, the duplicate if any,
   and `same_drive` (whether the move would be a rename). It also reports the free space on the
   destination's drive.
 
-### `local-ig models import [--copy] [--events] <file>=<folder>…`
+### `golem-studio models import [--copy] [--events] <file>=<folder>…`
 
 - **Refuses, per file:**
   - a partial download (the same rules as scan);
-  - a folder that isn't one of `LIG_MODEL_DIRS`;
+  - a folder that isn't one of `GS_MODEL_DIRS`;
   - Invoke's own `invoke/` folder, which Invoke deletes from;
   - a duplicate, by name or contents, checked again at import time.
 
@@ -105,7 +105,7 @@ Lists the model files in `~/Downloads` (the top level only), or in the paths giv
   is part of the job's output and of `models last`. If InvokeAI is off, it says the next start
   registers them.
 - **Exit status:** 0 if everything went in, 1 if any file failed, with the reasons in the events.
-- **Never deleted:** anything already in `~/local-ig-models`. The only file ever removed is the
+- **Never deleted:** anything already in `~/golem-studio-models`. The only file ever removed is the
   imported original, after a verified copy (or by the rename itself).
 
 ## 3. The app
@@ -129,7 +129,7 @@ Lists the model files in `~/Downloads` (the top level only), or in the paths giv
     - the kind icon (a question mark when unknown);
     - the name, and "→ loras/" under it;
     - a folder menu: Checkpoints, LoRAs, VAEs, Embeddings, Upscalers, then "Other folder…" for
-      the rest of `LIG_MODEL_DIRS`; an unknown file starts on "Choose a folder…" and blocks
+      the rest of `GS_MODEL_DIRS`; an unknown file starts on "Choose a folder…" and blocks
       Import until chosen;
     - a **v-pred** tag when the marker is there;
     - the size.
@@ -177,7 +177,7 @@ The questions as asked:
    Downloads. Should it also have **Not these**, remembering the dismissed files by name, size and
    date so they aren't offered again? (Recommended: yes.)
 2. **Pickle formats** (`.ckpt`, `.pt`, `.pth`, `.bin`): offer them with the folder left to the
-   owner, as planned, or leave them out? Invoke loads them, but local-ig can't inspect them
+   owner, as planned, or leave them out? Invoke loads them, but golem-studio can't inspect them
    safely. (Recommended: offer them, unknown kind.)
 3. **After a move:** nothing else is left in Downloads. Should a model's Civitai preview image
    downloaded beside it (`<name>.preview.png`, `.jpg`) move with it? Invoke doesn't use it.
@@ -190,9 +190,9 @@ app tests, and the end-to-end step (§4). Released in 0.4.0 (a pre-release), wit
 restructure and the app's icon.
 
 Where the build differs from the plan above, or fills in what it left open:
-- **Engine:** `lib/models.sh`, sourced by `bin/local-ig`: `inspect [--json]`, `models scan`,
+- **Engine:** `lib/models.sh`, sourced by `bin/golem-studio`: `inspect [--json]`, `models scan`,
   `models import`, and a fourth command, `models dismiss`, for Not these. Dismissals are kept in
-  `~/local-ig/state/models-dismissed` by name, size and mtime, so a new download with the same
+  `~/golem-studio/state/models-dismissed` by name, size and mtime, so a new download with the same
   name is offered again. They apply only to the Downloads scan: files the owner picks or drops are
   always listed.
 - **inspect** also recognises ControlNets, text encoders (CLIP, T5), SD3 checkpoints and LyCORIS
@@ -217,7 +217,7 @@ Where the build differs from the plan above, or fills in what it left open:
   holds for LoRAs with those names.
 - **Progress while verifying** reads how far `sha256sum` has got from `/proc/<pid>/fdinfo`, so
   the check has a real bar too.
-- **import doesn't take local-ig's start/stop lock:** it doesn't touch the service, and a long
+- **import doesn't take golem-studio's start/stop lock:** it doesn't touch the service, and a long
   copy mustn't block Stop. The app still runs one job at a time.
 - **Exit status** counts files only. If the sync afterwards can't register something, the import
   still exits 0 and the Models page shows why, as after any sync.
@@ -245,4 +245,4 @@ a clean verify.
 - also in 0.4.0, **the icon**: the launcher and the Stream Deck's key, the task switcher
   (Alt+Tab) and the taskbar show the new icon, and the tray shows the grey sparkle when Invoke is
   off and the accent one when it's on (a panel icon cache may need a log-out to refresh);
-- `local-ig verify`, pasted back.
+- `golem-studio verify`, pasted back.

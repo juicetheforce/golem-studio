@@ -102,7 +102,7 @@ Spacing scale (Nocturne, density 0.7x): 2.8, 5.6, 8.4, 11.2, 16.8 and 22.4px. Th
 
 ## Recurring patterns
 
-**Title bar.** 38px tall, padding 0 6px 0 14px, 13px weight 500. A Phosphor `sparkle` in the accent and "Local IG" on the left (the sparkle turns neutral-500 when stopped, 1l). Window controls `minus`, `square`, `x` on the right in neutral-400, 8px padding, 4px apart. It sits on the surface colour, except in 1b and 1c where it's the window ground. Where there are tabs (1a, 1e–1l) they sit 36px after the name, 22px apart, 13px weight 400; the active tab is accent with a 1px accent underline, the other neutral-500.
+**Title bar.** 38px tall, padding 0 6px 0 14px, 13px weight 500. A Phosphor `sparkle` in the accent and "Golem Studio" on the left (the sparkle turns neutral-500 when stopped, 1l). Window controls `minus`, `square`, `x` on the right in neutral-400, 8px padding, 4px apart. It sits on the surface colour, except in 1b and 1c where it's the window ground. Where there are tabs (1a, 1e–1l) they sit 36px after the name, 22px apart, 13px weight 400; the active tab is accent with a 1px accent underline, the other neutral-500.
 
 **Side rail (1b).** 168px wide, padding 10px, no border. Items are 13px, with Phosphor icons at the text size: `gauge` Overview, `scroll` Logs, `wrench` Maintenance. The footer is pinned to the bottom, 11px neutral-600, line-height 1.5: "RTX 4070 · 12 GB / Invoke 5.4.0".
 
@@ -134,7 +134,7 @@ Spacing scale (Nocturne, density 0.7x): 2.8, 5.6, 8.4, 11.2, 16.8 and 22.4px. Th
 
 **Buttons are accent outlines, not fills.** Primary: 1px accent border, accent text, transparent background; hover fills accent at 12%, pressed 22%. Secondary: 1px divider border, text colour. Ghost: no border, accent text; the mockups override it to neutral-400 for tertiary actions (Restart, See log, Show details). Default padding 5.6px 10.08px at 14px; the large status-card buttons are 10px 18px at 15px. Icon buttons are 36×36 (1d). Icons sit 6px before the label.
 
-**Disabled is 45% opacity** (`.btn:disabled`): "Open Invoke" while stopped (1l), "Remove Local IG" before the confirmation is typed (1j).
+**Disabled is 45% opacity** (`.btn:disabled`): "Open Invoke" while stopped (1l), "Remove Golem Studio" before the confirmation is typed (1j).
 
 **Cards.** Surface fill, radius md, padding 14px 16px, no border or shadow.
 

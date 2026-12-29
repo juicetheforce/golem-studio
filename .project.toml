@@ -1,12 +1,12 @@
-name = "Local IG"
-summary = "InvokeAI on the gaming rig as an on/off systemd user service, run from a desktop app (Local IG)."
+name = "Golem Studio"
+summary = "From concept art to finished game asset on the gaming rig: InvokeAI as an on/off systemd user service, run from a desktop app."
 stage = "live"
-next = "Start the next phase in the plan: ultrawide wallpapers as an InvokeAI Canvas procedure (PLAN.md §12)."
+next = "Check 0.6.0 on the rig, then build the page with three buttons: New concept, Show her back, Make her walk."
 category = "Homelab"
 paused = false
 focus = false
 notes = """
-v0.4.0 released and passed on the rig 2026-09-28 (model import from Downloads, app icon).
+Called local-ig up to 0.5.0. 0.6.0 (InvokeAI 7, new name) built 2026-12-29, rig check pending.
 Nothing starts at boot or login; everything lives under $HOME and nothing runs with sudo. The rig installs only from a release installer.
 Open idea: on import, rename a LoRA's <name>.preview.png to <name>.png so Invoke uses it as the thumbnail.
 """
