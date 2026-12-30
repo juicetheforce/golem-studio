@@ -148,6 +148,9 @@ export const NEW_REQUEST = "A bored war goddess, a tall adult woman in her thirt
 // 0.8.0's, which fixed the pose and the camera. Someone who never changed it gets the new one.
 export const OLD_REQUEST = NEW_REQUEST.replace("she carries an", "she leans on an").replace("feet, plain", "feet, low camera angle, plain");
 
+// Goes with a request when the area is not drawn completely new.
+const KEEP_SHAPE = " Keep its outline, pose and position exactly as they are.";
+
 // What the "Erase the painted area" button asks for.
 export const ERASE_REQUEST = "Remove what is in this area, as if it had never been there. Fill it by continuing what surrounds it: "
   + "the same surfaces, folds, background, colours, light and brushwork, with no visible seam. Add nothing new.";
@@ -238,6 +241,13 @@ class Graph {
 }
 
 /**
+ * A start as FLUX.3 wants it. It counts in noise and spends most of its steps near full noise, so 0.35 there is not
+ * the last 65% of the work but the last fifth: too little to change even a colour (seen on the rig with 0.8.3). This
+ * turns a share of the work into its number, with FLUX3_SCHEDULE_SHIFT from Invoke 7.0.1. Qwen counts in steps already.
+ */
+const fluxStart = (start) => (start ? 1 - (6.93 * (1 - start)) / (1 + 5.93 * (1 - start)) : 0);
+
+/**
  * The models, one family each. Every one adds the nodes that draw a w × h picture and end in "new".
  * d.prompt: the request. d.pictures: [node, output] of each reference picture, picture 1 first.
  * d.inside: { cut, soft }, the nodes with the enlarged close-up and its mask, when only an area is redrawn.
@@ -254,7 +264,7 @@ const ENGINES = {
       g.add("write", "flux3_prompt_upsampler", { prompt: words, upsampler_model: field(m.fluxHelper) });
       g.link("write", "value", "words", "prompt");
     }
-    g.add("draw", "flux3_denoise", { width: d.w, height: d.h, steps: 16, cfg_scale: 1, seed: 0, denoising_start: d.start || 0 });
+    g.add("draw", "flux3_denoise", { width: d.w, height: d.h, steps: 16, cfg_scale: 1, seed: 0, denoising_start: fluxStart(d.start || 0) });
     g.link("model", "transformer", "draw", "transformer");
     g.link("model", "vae", "draw", "vae");
     g.link("words", "conditioning", "draw", "positive_conditioning");
@@ -394,6 +404,7 @@ export const RECIPES = {
       }
       let prompt = s.prompt.trim();
       if (like.length && !/\bpicture\s+2\b/i.test(prompt)) prompt += " Go by picture 2 for how it should look.";
+      if (s.amount < 1) prompt += KEEP_SHAPE;
       draw(g, s.face ? "qwen" : "flux", m, {
         prompt, caption: s.caption, helper: s.helper, best: s.best, w, h, start: 1 - s.amount,
         pictures: [["close_up", "image"], ...like], inside: { cut: "close_up", soft: "soft" },

@@ -12,7 +12,7 @@ import QtQuick.Shapes
 Item {
     id: bar
     property bool menuOpen: false
-    property bool dim: false            // the sparkle goes neutral when Invoke isn't running
+    property bool dim: false            // the golem goes grey when Invoke isn't running
     property bool frameless: true
     readonly property var win: Window.window
     readonly property bool focused: win ? win.active : true
@@ -51,7 +51,7 @@ Item {
             id: brandRow
             anchors.centerIn: parent
             spacing: 8
-            Icon { name: "sparkle"; size: 15; color: bar.dim ? Theme.n500 : Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+            Head { size: 20; lit: !bar.dim; anchors.verticalCenter: parent.verticalCenter }
             Text { text: "Golem Studio"; font.family: Theme.ui; font.pixelSize: 13; font.weight: Font.Medium; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
             Icon { name: "caret-down"; size: 10; color: Theme.n500; anchors.verticalCenter: parent.verticalCenter }
         }

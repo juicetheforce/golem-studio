@@ -1,6 +1,7 @@
 module GolemStudio
 singleton Theme 1.0 Theme.qml
 Icon 1.0 Icon.qml
+Head 1.0 Head.qml
 NButton 1.0 NButton.qml
 RailItem 1.0 RailItem.qml
 ArcGauge 1.0 ArcGauge.qml

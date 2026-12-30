@@ -44,7 +44,7 @@ from golem_studio_admin import instance, main as appmain, paths  # noqa: E402
 from golem_studio_admin.cli import Cli  # noqa: E402
 from golem_studio_admin.jobs import Job  # noqa: E402
 from golem_studio_admin.state import AppState  # noqa: E402
-from golem_studio_admin.tray import Tray  # noqa: E402
+from golem_studio_admin.tray import HeadImages, Tray  # noqa: E402
 
 appmain.load_icon_fonts()
 
@@ -103,6 +103,7 @@ class Harness:
         if window:
             self.engine = QQmlApplicationEngine()
             self.engine.addImportPath(str(paths.APP_DIR / "qml"))
+            self.engine.addImageProvider("golem", HeadImages())
             ctx = self.engine.rootContext()
             ctx.setContextProperty("app", self.state)
             ctx.setContextProperty("ctl", self.ctl)
@@ -397,6 +398,12 @@ class Icon(unittest.TestCase):
                 img = tray._draw(kind, size).toImage()
                 lit = sum(img.pixelColor(x, y).alpha() > 0 for x in range(size) for y in range(size))
                 self.assertGreater(lit, size * size // 8, (kind, size))
+
+    def test_the_window_shows_the_head_too_and_no_sparkle(self):
+        qml = HERE.parent / "qml"
+        for f in qml.rglob("*.qml"):
+            self.assertNotIn('"sparkle"', f.read_text(), f.name)
+        self.assertIn("Head {", (qml / "GolemStudio" / "TitleBar.qml").read_text())
 
 
 class Screens(unittest.TestCase):

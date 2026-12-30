@@ -36,6 +36,9 @@ setup() {
   [ "$(readlink "$HOME/.local/bin/golem-studio")" = "$H/bin/golem-studio" ]
   grep -q "^Exec=$H/bin/golem-studio app$" "$HOME/.local/share/applications/golem-studio.desktop"
   grep -q "^Name=Golem Studio$" "$HOME/.local/share/applications/golem-studio.desktop"
+  icon=$(sed -n 's/^Icon=//p' "$HOME/.local/share/applications/golem-studio.desktop")
+  [[ $icon == "$H"/share/golem-studio-????????.svg ]]
+  cmp "$icon" "$H/share/golem-studio.svg"
 }
 
 @test "installs the Golem Studio app: its own venv from the hashed lock, its code, the icon font" {

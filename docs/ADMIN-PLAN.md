@@ -165,14 +165,14 @@ passes the driver check. An unknown CUDA major becomes "can't tell", and `update
 
 ## 7. Tray and notifications
 
-- **Tray icon** (s18), the design's sparkle, drawn from the app icon's own path (0.4: the owner
+- **Tray icon** (s18), the golem's head, drawn from the app icon's own shapes (up to 0.7: the owner
   chose variant A, the accent sparkle on Nocturne's dark tile, for the launcher; the tray uses
-  the sparkle alone, filled, since an outline muddles its small marks at 16 px):
+  the sparkle alone. The golem replaced both in 0.8.0, and the sparkle in the window's title bar and About in 0.8.4):
   - off: grey;
   - starting or stopping: dimmed accent with a spinner badge;
-  - on: the icon's accent gradient;
+  - on: the icon's colours;
   - crashed: grey with a warning badge.
-- **App icon:** `desktop/golem-studio.svg`, installed as `~/golem-studio/share/golem-studio.svg`; the launcher
+- **App icon:** `desktop/golem-studio.svg`, installed in `~/golem-studio/share/`; the launcher uses a copy with its checksum in the name, so a desktop never shows a kept older picture. The launcher
   entry and the window (so the task switcher) use it.
 - **Clicks:** left-click shows or hides the window; middle-click does nothing. The tooltip gives
   the state, the VRAM and the queue.

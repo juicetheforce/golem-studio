@@ -8,7 +8,7 @@ browser, on the rig or on the laptop.
 **The Golem Studio app is the one place to run it:** start and stop, adding models, updates, verify,
 rollback and uninstall. The `golem-studio` commands underneath are the engine the app drives.
 
-> **Status: v0.8.3, not yet checked on the rig** (0.8.0 was, on 2026-12-29). This tool was called local-ig up
+> **Status: v0.8.4, not yet checked on the rig** (0.8.3 was, on 2026-12-30). This tool was called local-ig up
 > to 0.5.0; nothing of the old name is used any more. The design is in [PLAN.md](PLAN.md); progress
 > is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
@@ -18,7 +18,7 @@ Download the one file on the latest GitHub release, `golem-studio-install-<versi
 then in a terminal on the rig:
 
 ```bash
-bash ~/Downloads/golem-studio-install-0.8.3.sh
+bash ~/Downloads/golem-studio-install-0.8.4.sh
 ```
 
 The same command upgrades an existing install in place. Everything else — what it downloads,
@@ -73,7 +73,7 @@ while it's on, including its model manager. It's off whenever you're not using i
 | golem-studio settings: port, GPU-busy limits | `~/golem-studio/config/golem-studio.conf` | Kept by update and re-install; removed by uninstall |
 | The Golem Studio app (its own Python, Qt and icon font) | `~/golem-studio/admin/` | No: rebuilt by install |
 | The app's window size and "tray notice shown" | `~/golem-studio/config/admin.ini` | Kept by update and re-install; removed by uninstall |
-| Service unit · app launcher and its icon | `~/.config/systemd/user/golem-studio.service` · `~/.local/share/applications/golem-studio.desktop`, icon `~/golem-studio/share/golem-studio.svg` | Removed by uninstall |
+| Service unit · app launcher and its icon | `~/.config/systemd/user/golem-studio.service` · `~/.local/share/applications/golem-studio.desktop`, icon `~/golem-studio/share/golem-studio-<checksum>.svg` | Removed by uninstall |
 
 The gallery lives in Invoke's database. The image files alone are all still there, but Invoke's
 gallery, boards and image details need the database in `~/golem-studio-user/invokeai/`, so keep the
