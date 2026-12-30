@@ -55,13 +55,24 @@ stops them; after the next start they carry on, or press **Download** again. The
 
 ## Change a part
 
-1. Paint over what should change.
+1. Paint over what should change, or let **Pick a piece** paint it for you (below).
 2. Say what you want there, in plain sentences.
 3. Press the button. You get four tries, each shown whole; **What changed** zooms in on the area. The **How many** slider under the
    button goes from 1 to 16 and says about how long that takes; new pictures and other angles have it
    too, and it stays where you leave it. The tries zoom and move together, and
    **100%** shows one pixel of the picture as one pixel of the screen.
 4. Open one. **Before and after** puts a slider on it; **Hold to see before** switches.
+
+**Pick a piece** paints along a thing's own edges, so you don't need a steady hand. Drag a loose box around
+it, or click on it; a click where the mouse slips a little is still a click. A box is usually more exact, and for
+a click it helps to zoom in on the thing first.
+- **Each pick adds to what's painted.** For something that disappears behind other things, such as long hair behind
+  an arm, pick the bits one after another. **Undo** takes off the last one.
+- **Fix up the rest by hand** with **Paint** and **Unpaint**. Very fine strands and see-through things are the likeliest
+  to be missed; one rough stroke over them is enough.
+- **The first time it asks to download a model** (Segment Anything 2.1, about 0.9 GB, free to use for anything). It
+  isn't in the Models window: InvokeAI keeps it with its own small helpers.
+- It waits its turn if a picture is being drawn.
 
 **To take something out**, paint over it, a little past its edges and with its shadow, and press **Erase
 the painted area**. It fills the area in to match what's around it, and ignores what's in the text box.

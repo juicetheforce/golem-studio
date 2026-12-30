@@ -25,11 +25,37 @@ export function picture(url, ready) {
   return null;
 }
 
-/** Draw painted strokes. Each is { r: half its width, p: points, e: true when it rubs out }. */
-export function strokes(g, list, paint = "source-over", rub = "destination-out") {
+/**
+ * A picked piece as a mark: { m: its shape, b: where it goes, [x, y, w, h] }. `img` is the engine's mask, white where the
+ * piece is, for the part `box` (in pixels) of a picture `width` wide. It gets a little wider all round, so no rim of what
+ * was there is left. Null if there's nothing in it.
+ */
+export function piece(img, box, width) {
+  const bw = box.x_max - box.x_min, bh = box.y_max - box.y_min, k = Math.min(1, 1600 / Math.max(bw, bh)), w = Math.max(1, Math.round(bw * k)), h = Math.max(1, Math.round(bh * k));
+  const blank = () => Object.assign(document.createElement("canvas"), { width: w, height: h });
+  const c = blank(), g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(img, 0, 0, w, h);
+  const all = g.getImageData(0, 0, w, h), d = all.data;
+  let count = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    d[i + 3] = d[i];
+    if (d[i] > 127) count += 1;
+    d[i] = d[i + 1] = d[i + 2] = 0;
+  }
+  if (count < 40) return null;
+  g.putImageData(all, 0, 0);
+  const wide = blank(), o = wide.getContext("2d"), room = Math.max(1.5, Math.sqrt(count) * 0.015);
+  o.drawImage(c, 0, 0);
+  for (let i = 0; i < 16; i++) o.drawImage(c, Math.cos((i * Math.PI) / 8) * room, Math.sin((i * Math.PI) / 8) * room);
+  return { m: wide, b: [box.x_min / width, box.y_min / width, bw / width, bh / width] };
+}
+
+/** Draw painted marks. Each is a stroke, { r: half its width, p: points, e: true when it takes paint off }, or a picked piece. */
+export function strokes(g, list, paint = "source-over", unpaint = "destination-out") {
   g.lineCap = g.lineJoin = "round";
   for (const s of list) {
-    g.globalCompositeOperation = s.e ? rub : paint;
+    g.globalCompositeOperation = s.e ? unpaint : paint;
+    if (s.m) { g.drawImage(s.m, ...s.b); continue; }
     g.lineWidth = s.r * 2;
     g.beginPath();
     s.p.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q)));
@@ -62,7 +88,7 @@ export function maskFile(list, box, width) {
   const c = Object.assign(document.createElement("canvas"), { width: w, height: h }), g = c.getContext("2d");
   g.fillStyle = "#fff";
   g.fillRect(0, 0, w, h);
-  // Rubbing out has to uncover the white again, so the strokes go on their own layer first.
+  // Taking paint off has to uncover the white again, so the strokes go on their own layer first.
   const over = Object.assign(document.createElement("canvas"), { width: w, height: h }), o = over.getContext("2d");
   o.setTransform(width, 0, 0, width, -box.x_min, -box.y_min);
   strokes(o, list);
@@ -104,8 +130,11 @@ export function draw(canvas, view, o) {
   if (o.marks?.length) {
     const t = Object.assign(document.createElement("canvas"), { width: W, height: H }), q = t.getContext("2d");
     q.setTransform(k, 0, 0, k, -x * k, -y * k);
-    q.strokeStyle = "#4fd3ea";
     strokes(q, o.marks);
+    q.setTransform(1, 0, 0, 1, 0, 0);
+    q.globalCompositeOperation = "source-in";
+    q.fillStyle = "#4fd3ea";
+    q.fillRect(0, 0, W, H);
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalAlpha = 0.42;

@@ -1,6 +1,6 @@
 # golem-studio progress (handoff)
 
-Last updated 2026-12-30 (0.8.3 is on the rig: faces and erasing passed; 0.8.4 built, not yet checked there). Up to 0.5.0 the project was
+Last updated 2026-12-30 (0.8.4 is on the rig and passed; 0.8.5 built, not yet checked there). Up to 0.5.0 the project was
 called local-ig; older entries below use the new name throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
@@ -125,7 +125,12 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   From the owner's 0.8.3 test: **Keep its shape** changed nothing, because FLUX.3 counts its start in noise and got a
   number meant as a share of the work (`fluxStart` in `web/recipes.js`); stacks spread out in their row instead of
   opening in the editor; the family row is right under the editor; and there is an Edit history on the right side.
-  To check on the rig: a colour change with Keep its shape, a small fix with Touch it up.
+  Passed on the rig 2026-12-30, except that the app launcher kept showing the old icon.
+- **0.8.5**, built 2026-12-30: **Pick a piece** in Change a part, because painting is tedious and the owner's hand
+  can twitch while dragging: a loose box or a click, and InvokeAI's own `segment_anything` step (SAM 2.1 large)
+  finds the edges. It replaces the click-to-zoom idea, which the wheel zoom made pointless. "Rub out" is now
+  "Unpaint". The installer puts the launcher entry in place with a move, so KDE notices a new icon.
+  To check on the rig: the model's download, how well it finds armour and interrupted hair, and the launcher icon.
 - Open idea for the owner: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the
   plan: ultrawide wallpapers (PLAN.md §12).

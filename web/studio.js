@@ -4,7 +4,7 @@
 // words typed) is in S, which is kept on that machine too, so it's the same from every computer.
 import {
   RECIPES, SETS, SHAPES, STYLES, ANGLES, NEW_REQUEST, MOVE_REQUEST, MAX_REFS, MAX_TRIES, MAX_SEED, BIG,
-  batchFor, seedsFrom, bigSize, cutFor, newEngine, OLD_REQUEST, ERASE_REQUEST,
+  batchFor, seedsFrom, bigSize, cutFor, newEngine, OLD_REQUEST, ERASE_REQUEST, PICKER, pickFor,
 } from "./recipes.js";
 import { $, api, el, fill, gb, words, upload, recall, remember } from "./base.js";
 import * as models from "./models.js";
@@ -47,7 +47,7 @@ const REDRAW = [
 ];
 const redrawn = () => REDRAW.reduce((a, b) => (Math.abs(b[0] - S.opt.amount) < Math.abs(a[0] - S.opt.amount) ? b : a));
 const V = { tool: "change", batch: null, one: null };
-let trail = [], view = null, brush = 16, mode = "paint", cut = 50, compare = false, full = false, showAll = false;
+let trail = [], view = null, brush = 16, mode = "paint", finding = 0, cut = 50, compare = false, full = false, showAll = false;
 let marks = [];                 // what's painted on S.current
 const painted = new Map();      // what was painted on the others, for when they come back
 let extra = { like: null, by: null, more: [], caption: "", captionOf: null };   // pictures added to a request, and the helper's words once edited, with the batch they were edited beside
@@ -556,8 +556,8 @@ function drawStage() {
     const both = compare && canCompare();
     fill(stage, el("canvas", { id: "cv", "aria-label": "The picture" }),
       both ? [el("canvas", { id: "cvb", class: "after" }), slider(), el("div", { class: "ba" }, "Before on the left, after on the right")] : null,
-      painting() ? el("div", { class: "ring", id: "ring" }) : null,
-      painting() && !marks.some((s) => !s.e) ? el("div", { class: "say" }, "Paint over what you want to change") : null,
+      painting() ? [el("div", { class: "ring", id: "ring" }), el("div", { class: "lasso", id: "lasso", hidden: true })] : null,
+      painting() && (finding || !marks.some((s) => !s.e)) ? el("div", { class: "say", role: "status" }, finding ? "Finding its edges…" : mode === "pick" ? "Drag a loose box around a piece, or click on it" : "Paint over what you want to change") : null,
       zoomer(), el("div", { class: "size" }, `${p.width} × ${p.height}`));
   }
   drawUnder();
@@ -600,8 +600,8 @@ function slider() {
 function drawUnder() {
   const under = $("under"), p = shown();
   if (painting()) {
-    const set = (m) => () => { mode = m; $("stage").className = m; drawUnder(); };
-    fill(under, [["paint", "Paint"], ["rub", "Rub out"], ["hand", "Move around"]].map(([m, name]) => button(name, set(m), { "aria-pressed": String(mode === m) })),
+    const set = (m) => () => { if (m === "pick" && !S.picker) { askForPicker(); return; } mode = m; drawStage(); };
+    fill(under, [["pick", "Pick a piece"], ["paint", "Paint"], ["unpaint", "Unpaint"], ["hand", "Move around"]].map(([m, name]) => button(name, set(m), { "aria-pressed": String(mode === m) })),
       el("label", { class: "row" }, "Size", el("input", { type: "range", min: 3, max: 90, value: brush, oninput: (e) => { brush = +e.target.value; } })),
       button("Clear", () => paint([]), { disabled: !marks.length }));
   } else if (V.one && isImage(p)) {
@@ -665,6 +665,72 @@ function paint(next) {
   const before = marks;
   const on = S.current;
   perform(async () => { setMarks(on, next); }, async () => { setMarks(on, before); });
+}
+
+// Picking a piece: the engine finds its edges from a loose box around it, or from a click on it.
+
+/** Run the step that finds a piece and give its mask as a picture. */
+async function findPiece(name, cut, where) {
+  const { item_ids: [id] } = await api("POST", "v1/queue/default/enqueue_batch", pickFor(name, cut, where));
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 350));
+    const [now] = await api("POST", "v1/queue/default/item_summaries_by_ids", { item_ids: [id] });
+    if (now && (now.status === "pending" || now.status === "in_progress")) continue;
+    const done = await api("GET", `v1/queue/default/i/${id}`), names = {};
+    for (const [node, out] of Object.entries(done.session.results || {})) if (out.image) names[done.session.prepared_source_mapping[node]] = out.image.image_name;
+    try {
+      if (done.status === "failed") throw new Error(whyItFailed(done));
+      if (!names.found) throw new Error("Looking for the piece was cancelled.");
+      const img = new Image();
+      img.src = `/api/v1/images/i/${encodeURIComponent(names.found)}/full`;
+      await img.decode();
+      return img;
+    } finally { for (const n of Object.values(names)) litter.add(n); }      // only now: tidy() may run while the mask is loading
+  }
+}
+
+/** Paint the piece in `area` ([left, top, right, bottom]), or the one at `area` ([x, y]) as far as it can be seen now. */
+async function pickPiece(area) {
+  const p = current(), on = S.current, W = p.width, H = p.height, cv = $("cv"), whole = area.length === 4;
+  const inside = (v, most) => Math.max(0, Math.min(most, Math.round(v)));
+  const [l, t, r, b] = whole ? area : [cv.at.x, cv.at.y, cv.at.x + cv.clientWidth / cv.at.k, cv.at.y + cv.clientHeight / cv.at.k];
+  // Some of what's around a box helps to tell the piece from it.
+  const room = whole ? Math.max(r - l, b - t) * 0.3 : 0;
+  const cut = { x_min: inside((l - room) * W, W), y_min: inside((t - room) * W, H), x_max: inside((r + room) * W, W), y_max: inside((b + room) * W, H) };
+  const x = (v) => inside(v * W, W) - cut.x_min, y = (v) => inside(v * W, H) - cut.y_min;
+  if (cut.x_max - cut.x_min < 8 || cut.y_max - cut.y_min < 8) return;
+  finding += 1;
+  drawStage();
+  try {
+    const img = await findPiece(on, cut, whole ? { box: { x_min: x(l), y_min: y(t), x_max: x(r), y_max: y(b) } } : { point: { x: x(area[0]), y: y(area[1]) } });
+    const found = eye.piece(img, cut, W);
+    if (found) { const before = strokesOn(on), after = [...before, found]; perform(async () => { setMarks(on, after); }, async () => { setMarks(on, before); }); }
+    else toast("Couldn't find a piece there. Try a box around it.");
+  } catch (e) { fail(e); }
+  finding -= 1;
+  drawStage();
+  look();
+}
+
+/** The first time: say what it downloads, and get it only after a yes. */
+function askForPicker() {
+  const p = current(), told = el("p", { role: "status" }, "");
+  const get = button(`Download it (${gb(PICKER.gb)})`, async () => {
+    get.disabled = true;
+    told.textContent = "Downloading. This can take a few minutes, and new pictures wait until it's done.";
+    try {
+      const side = Math.min(64, p.width, p.height);
+      await findPiece(p.name, { x_min: 0, y_min: 0, x_max: side, y_max: side }, { point: { x: side >> 1, y: side >> 1 } });
+      S.picker = true;
+      save();
+      mode = "pick";
+      if ($("dialog").open && told.isConnected) $("dialog").close();
+      toast("Pick a piece is ready");
+      render();
+    } catch (e) { told.textContent = e.message; get.disabled = false; }
+  }, { class: "main" });
+  dialog("Pick a piece", el("p", {}, "Drag a loose box around something, or click on it, and it gets painted along its own edges. No steady hand needed."),
+    el("p", { class: "dim" }, `It needs one more model, ${PICKER.name}. It's downloaded once and stays on the machine Golem Studio runs on.`), told, el("div", { class: "row" }, get));
 }
 
 // --- the panel on the right -----------------------------------------------------------------------------
@@ -1187,6 +1253,7 @@ function pickPicture(title, area = false) {
 
 // --- pointer and keys ---------------------------------------------------------------------------------
 
+const SHAKE = 12;      // a press that moves less than this many screen pixels is still a click, not a box
 let drag = null, moved = false, space = false;
 const stage = $("stage");
 stage.addEventListener("pointerdown", (e) => {
@@ -1196,7 +1263,11 @@ stage.addEventListener("pointerdown", (e) => {
   if (canvas.id === "cv" && painting() && mode !== "hand" && !space && e.button === 0) {
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
-    const s = { r: brush / canvas.at.k, p: [eye.place(canvas, e)], e: mode === "rub" };
+    if (mode === "pick") {
+      if (!finding) drag = { pick: [e.clientX, e.clientY], to: [e.clientX, e.clientY], canvas };
+      return;
+    }
+    const s = { r: brush / canvas.at.k, p: [eye.place(canvas, e)], e: mode === "unpaint" };
     drag = { s, before: marks };
     marks = [...marks, s];
     frames();
@@ -1208,11 +1279,16 @@ stage.addEventListener("pointerdown", (e) => {
 stage.addEventListener("pointermove", (e) => {
   const cv = $("cv"), ring = $("ring");
   if (ring && cv) {
-    const r = cv.getBoundingClientRect(), on = e.target === cv && mode !== "hand" && !space && !drag?.pan;
+    const r = cv.getBoundingClientRect(), on = e.target === cv && mode !== "hand" && mode !== "pick" && !space && !drag?.pan;
     Object.assign(ring.style, { left: e.clientX - r.left + "px", top: e.clientY - r.top + "px", width: 2 * brush + "px", height: 2 * brush + "px", display: on ? "block" : "none" });
   }
   if (!drag) return;
-  if (drag.s) {
+  if (drag.pick) {
+    const [x, y] = drag.pick, r = cv.getBoundingClientRect(), lasso = $("lasso");
+    drag.to = [e.clientX, e.clientY];
+    lasso.hidden = Math.hypot(e.clientX - x, e.clientY - y) < SHAKE;
+    Object.assign(lasso.style, { left: Math.min(x, e.clientX) - r.left + "px", top: Math.min(y, e.clientY) - r.top + "px", width: Math.abs(x - e.clientX) + "px", height: Math.abs(y - e.clientY) + "px" });
+  } else if (drag.s) {
     for (const x of e.getCoalescedEvents?.() || [e]) drag.s.p.push(eye.place(cv, x));
     frames();
   } else {
@@ -1225,6 +1301,16 @@ stage.addEventListener("pointermove", (e) => {
 });
 for (const n of ["pointerup", "pointercancel"]) {
   window.addEventListener(n, () => {
+    if (drag?.pick) {
+      const { pick: [x, y], to: [u, v], canvas } = drag, at = (a, b) => eye.place(canvas, { clientX: a, clientY: b });
+      drag = null;
+      if ($("lasso")) $("lasso").hidden = true;
+      if (n === "pointercancel" || !painting()) return;
+      const p = current(), [ax, ay] = at(x, y);
+      if (Math.hypot(u - x, v - y) >= SHAKE) pickPiece([...at(Math.min(x, u), Math.min(y, v)), ...at(Math.max(x, u), Math.max(y, v))]);
+      else if (ax >= 0 && ax < 1 && ay >= 0 && ay < ratioOf(p)) pickPiece([ax, ay]);
+      return;
+    }
     if (drag?.s) {
       const { before, s } = drag, after = marks;
       // Fewer points: enough for a smooth line, and small enough to keep with a named part.

@@ -127,7 +127,10 @@ fill() {  # <template> — replace @GS_*@ placeholders with this install's paths
 install_integration() {
   mkdir -p "$GS_UNIT_DIR" "$GS_APPS_DIR" "$(dirname "$GS_BIN_LINK")"
   fill "$src/systemd/golem-studio.service" > "$GS_UNIT_DIR/$GS_UNIT"
-  fill "$src/desktop/golem-studio.desktop.in" > "$GS_APPS_DIR/golem-studio.desktop"
+  # Written beside it and moved into place: KDE rereads its launcher only when the folder's own date
+  # changes (KSycoca), which writing over the old file doesn't do, and the launcher kept the old icon.
+  fill "$src/desktop/golem-studio.desktop.in" > "$GS_APPS_DIR/.golem-studio.desktop.new"
+  mv -f "$GS_APPS_DIR/.golem-studio.desktop.new" "$GS_APPS_DIR/golem-studio.desktop"
   if [[ -e $GS_BIN_LINK && ! -L $GS_BIN_LINK ]]; then
     warn "$GS_BIN_LINK exists and is not a symlink; left alone. Use $GS_HOME/bin/golem-studio"
   else

@@ -128,12 +128,15 @@ setup() {
   "$REL1/install.sh"
   echo "PORT=9999" >> "$H/config/golem-studio.conf"
   echo "# mine" >> "$HOME/golem-studio-user/invokeai/invokeai.yaml"
+  touch -d 2020-01-01 "$HOME/.local/share/applications"     # what KDE looks at to reread its launcher
   : > "$STUB_DIR/calls.log"
   run "$REL1/install.sh"
   [ "$status" -eq 0 ]
   [[ $output == *"already the current release"* ]]
   ! called "uv venv"
   ! called "systemd-run"
+  [ "$HOME/.local/share/applications" -nt "$H/config/golem-studio.conf" ]
+  [ "$(ls -A "$HOME/.local/share/applications")" = golem-studio.desktop ]
   grep -q "PORT=9999" "$H/config/golem-studio.conf"
   grep -q "# mine" "$HOME/golem-studio-user/invokeai/invokeai.yaml"
 }
