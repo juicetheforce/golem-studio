@@ -1,6 +1,6 @@
 # golem-studio progress (handoff)
 
-Last updated 2026-12-29 (0.7.0 built, not yet checked on the rig). Up to 0.5.0 the project was
+Last updated 2026-12-29 (0.8.0 built, not yet checked on the rig). Up to 0.5.0 the project was
 called local-ig; older entries below use the new name throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
@@ -102,6 +102,10 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   views are clearly better.
   - Not in it, on purpose: a Build room, 3D, sliders beyond these controls, dragging points, marking
     an area, style training.
+- **0.8.0: the one-picture screen** (PLAN.md §18), built 2026-12-29 after 0.7.0's rig test and a comparison
+  of ten models there. It replaces the three buttons. Its model settings drew well on the rig, but the new
+  graphs haven't drawn anything. Its rig check: change one part, fix one face, make a new picture and take it
+  to 4K, download it to another computer. Next, once that passes: one update button for everything (0.9.0).
 - Open idea for the owner: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the
   plan: ultrawide wallpapers (PLAN.md §12).

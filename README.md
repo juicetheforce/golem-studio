@@ -1,24 +1,24 @@
 # Golem Studio
 
-From concept art to finished game asset, on the gaming rig. A page with three buttons (**New concept**,
-**Show her back**, **Make her walk**) on top of InvokeAI, which runs as an on/off service: it runs when you
+From concept art to finished game asset, on the gaming rig. A page where you make a picture, change any
+part of it and make it move, on top of InvokeAI, which runs as an on/off service: it runs when you
 turn it on, and when you turn it off it leaves no VRAM, RAM or processes behind. You use it in a
 browser, on the rig or on the laptop.
 
 **The Golem Studio app is the one place to run it:** start and stop, adding models, updates, verify,
 rollback and uninstall. The `golem-studio` commands underneath are the engine the app drives.
 
-> **Status: v0.7.0, not yet checked on the rig** (0.6.0 was, on 2026-12-29). This tool was called local-ig up
+> **Status: v0.8.0, not yet checked on the rig** (0.7.0 was, on 2026-12-29). This tool was called local-ig up
 > to 0.5.0; nothing of the old name is used any more. The design is in [PLAN.md](PLAN.md); progress
 > is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Install
 
-Download the one file on the latest GitHub release, `golem-studio-install-<version>.sh` (be logged
-in to GitHub; the repo is private), then in a terminal on the rig:
+Download the one file on the latest GitHub release, `golem-studio-install-<version>.sh`,
+then in a terminal on the rig:
 
 ```bash
-bash ~/Downloads/golem-studio-install-0.7.0.sh
+bash ~/Downloads/golem-studio-install-0.8.0.sh
 ```
 
 The same command upgrades an existing install in place. Everything else — what it downloads,
@@ -33,8 +33,8 @@ other app). Launching it again while it's open brings the open window forward.
 1. **Start** on the Overview. It won't start while a game is using the GPU; it says so and offers
    **Start anyway**.
 2. The studio page opens in the browser. The first time, press **Models** there and download what the
-   buttons need (about 72 GB). **Open the studio page** in the app opens it again.
-3. Press a button, set its controls and make something: [docs/STUDIO.md](docs/STUDIO.md). For
+   page needs (about 111 GB). **Open the studio page** in the app opens it again.
+3. Make a picture, or add one and change it: [docs/STUDIO.md](docs/STUDIO.md). For
    everything else, **Open the engine** is Invoke itself: [docs/FIRST-IMAGE.md](docs/FIRST-IMAGE.md).
 4. **Stop** when you're done. If Invoke is generating, it asks: **wait for the queue, then stop**,
    or **cancel the queue and stop** (the image in progress and the queued ones, so nothing runs by
@@ -81,7 +81,7 @@ two together when you back up.
 
 ## Guides
 
-- [docs/STUDIO.md](docs/STUDIO.md): the studio page: its models, the three buttons, seeds, licences.
+- [docs/STUDIO.md](docs/STUDIO.md): the studio page: its models, changing a part, new pictures, 4K, licences.
 - [docs/FIRST-IMAGE.md](docs/FIRST-IMAGE.md): your first image in Invoke — the Civitai page's
   settings, prompting in Danbooru tags, a standard negative, sizes, reference images, widening a
   picture on the Canvas.

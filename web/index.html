@@ -10,18 +10,31 @@
 </head>
 <body>
 <header>
-  <h1>Golem Studio</h1>
+  <span id="mark"></span>
+  <button class="quiet" id="back" type="button">← Back</button>
+  <button class="quiet" id="undo" type="button">Undo</button>
+  <button class="quiet" id="redo" type="button">Redo</button>
+  <span class="sp"></span>
   <span id="status" role="status"></span>
-  <button id="models-open" class="ghost" type="button">Models</button>
-  <a class="ghost" href="/" target="_blank" rel="noopener">Open the engine</a>
+  <button class="quiet" id="models-open" type="button">Models</button>
+  <button class="quiet" id="settings" type="button">Settings</button>
 </header>
-<nav id="tabs" role="tablist" aria-label="What to make"></nav>
 <main>
-  <form id="controls" autocomplete="off"></form>
-  <section id="results" aria-label="Results"></section>
+  <section id="map" aria-label="Find your way"></section>
+  <div id="col">
+    <div id="head"></div>
+    <div id="tools"></div>
+    <div id="work">
+      <section id="stage" aria-label="Picture"></section>
+      <div id="under"></div>
+    </div>
+    <section id="side" aria-label="What to do"></section>
+    <footer><div id="bar"></div><div id="strip"></div></footer>
+  </div>
 </main>
+<div id="toast" role="status" hidden></div>
 <dialog id="models" aria-labelledby="models-title"></dialog>
-<dialog id="viewer" aria-label="Result"></dialog>
+<dialog id="dialog"></dialog>
 <noscript>This page needs JavaScript.</noscript>
 </body>
 </html>

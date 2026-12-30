@@ -7,7 +7,7 @@ Status: **v0.2.0 (InvokeAI) released and proven on the rig and from the laptop (
 Admin app (§16) released as 0.3.0 and passed on the rig (2026-09-28). Model import
 (docs/IMPORT-PLAN.md), the docs restructure and the app icon released as 0.4.0 and passed on the
 rig (2026-09-28). 0.6.0 moved to InvokeAI 7 and the new name and passed on the rig (2026-12-29).
-0.7.0 adds the studio page (§17); not yet checked on the rig.**
+0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18), not yet checked on the rig.**
 Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; the versions in §3 were checked again on 2026-12-29.
 
@@ -428,7 +428,8 @@ when the phase starts.
 | **Admin app (0.3.0)** | The Golem Studio app: the one interface for golem-studio (§16) | **Done.** Released 2026-09-28; passed on the rig |
 | **Model import (0.4.0)** | Add models from Downloads in the app (docs/IMPORT-PLAN.md), the docs restructure, the app icon | **Done.** Released 2026-09-28; passed on the rig |
 | **InvokeAI 7 and the new name (0.6.0)** | The engine works again on InvokeAI 7 and local-ig becomes Golem Studio; first release of the Golem Studio plan (0.5.0 didn't install) | **Done.** Released 2026-12-29; passed on the rig |
-| **The studio page (0.7.0)** | Three buttons: New concept, Show her back, Make her walk (§17) | Built 2026-12-29; rig check pending |
+| **The studio page (0.7.0)** | Three buttons: New concept, Show her back, Make her walk (§17) | **Done.** Released 2026-12-29; worked on the rig, and its pictures decided 0.8.0 |
+| **The one-picture screen (0.8.0)** | Change a part, another angle, clips, 4K, six styles, undo and a bin (§18) | Built 2026-12-29; rig check pending |
 | Later | Ultrawide wallpapers (§12), reworked as a Canvas procedure | Not started |
 
 ## 15. How the InvokeAI switch was decided (2026-09-28)
@@ -489,7 +490,7 @@ in [design/admin/MOCKUPS.md](design/admin/MOCKUPS.md). In short:
 - **Install, upgrade, uninstall** with everything else through the same installer; an upgrade
   closes a running app and reopens it as it was.
 
-## 17. The studio page (0.7.0)
+## 17. The studio page (0.7.0; its buttons were replaced in 0.8.0, §18)
 
 Agreed with the owner on 2026-12-29. Three buttons over InvokeAI: New concept (Krea 2 Turbo, 8-bit),
 Show her back (FLUX.3 Klein, 8-bit) and Make her walk (Wan 2.2 14B with its 4-step add-on). How to use
@@ -511,3 +512,24 @@ it is in [docs/STUDIO.md](docs/STUDIO.md).
   area, training a style.
 - **Tested without a graphics card:** a real InvokeAI 7.0.1 accepts every graph, and the page works in
   a real browser against it. That the models load, fit in 24 GB and draw what's wanted is for the rig.
+
+## 18. The one-picture screen (0.8.0)
+
+Agreed with the owner on 2026-12-29, after a side-by-side test of ten models on the rig. One picture in the
+middle, its parts on the left, the controls of one action on the right, every result below. How to
+use it is in [docs/STUDIO.md](docs/STUDIO.md). §17's first four points still hold: one process, InvokeAI's
+API, everything about models in `web/recipes.js`, the same checks before a new InvokeAI.
+
+- **Which model does what**, by the owner's picks: FLUX.3 with its request helper for changes, angles and
+  quick drafts; Qwen Image Edit for faces; MOSS-Image for new pictures; Wan for clips; 4xNomos2 for 4K;
+  Krea only as an option.
+- **A change** cuts out three times the painted area, redraws it at about a megapixel, scales it back and
+  pastes it through a soft edge of the paint. Everything outside the paint keeps its pixels, at the picture's own size.
+- **State.** Pictures and clips are InvokeAI's own, on the boards "Golem Studio" and "Golem Studio bin"; a
+  star marks a used one. Parts, texts, colours and running batches are one JSON value in InvokeAI's
+  client state (`golem-studio`), so every computer shows the same.
+- **Files:** `web/studio.js` (the page), `view.js` (drawing, zoom, painting), `models.js` (the Models window),
+  `base.js`, `recipes.js`, `logo.js`, and the Outfit typeface with its licence. No build step, no outside requests.
+- **Waits, on purpose:** finding parts by itself, "Follow the steps", a painted finish for faces, anything 3D.
+- **Tested without a graphics card:** `tests/check-graphs.mjs` (a real InvokeAI 7.0.1 accepts every graph)
+  and `tests/check-page.mjs` (every action in a real browser, with the big models swapped for a flat colour).

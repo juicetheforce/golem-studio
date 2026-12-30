@@ -386,11 +386,12 @@ class Import(unittest.TestCase):
 
 
 class Icon(unittest.TestCase):
-    def test_the_tray_draws_the_app_icons_sparkle_in_every_state(self):
+    def test_the_tray_draws_the_app_icons_head_in_every_state(self):
         import re
         from golem_studio_admin import tray
         svg = (HERE.parent.parent / "desktop" / "golem-studio.svg").read_text()
-        self.assertEqual(re.search(r'<path [^>]*d="([^"]+)"', svg).group(1), tray.SPARKLE_PATH)
+        shapes = re.findall(r'<path d="([^"]+)" fill="#\w+" stroke', svg)
+        self.assertEqual(tuple(shapes[:4]), tray.HEAD)
         for kind in ("on", "off", "busy", "error"):
             for size in (16, 22):
                 img = tray._draw(kind, size).toImage()
