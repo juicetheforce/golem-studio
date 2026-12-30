@@ -583,17 +583,17 @@ cmd_update() {
   fi
 
   # The installer is small, so the preview reads the real one. It has to match the checksum GitHub
-  # lists for it, and to be the version the release says.
+  # lists for it, and to be the version the release says. Each run has a folder of its own: the app can
+  # look for updates while another update is downloading.
   local name=golem-studio-install-$latest.sh file sha
-  file=$GS_HOME/cache/downloads/$name
+  local work=$GS_HOME/work/studio-$latest.$$ tree
+  file=$work/$name
   sha=$(grep -oE '"digest": *"sha256:[0-9a-f]{64}"' <<<"$api" | grep -oE '[0-9a-f]{64}' || true)
   [[ $sha =~ ^[0-9a-f]{64}$ ]] || die "GitHub lists no single checksum for Golem Studio $latest; not downloaded"
-  rm -f "$GS_HOME"/cache/downloads/golem-studio-install-*.part
-  download "https://github.com/$GS_REPO/releases/download/v$latest/$name" "$sha" "$file"
-
-  local work=$GS_HOME/work/studio-$latest.$$ tree
   mkdir -p "$work"
   at_exit "rm -rf '$work'"
+  download "https://github.com/$GS_REPO/releases/download/v$latest/$name" "$sha" "$file"
+
   tree=$work/golem-studio-$latest
   sed '1,/^__GOLEM_STUDIO_PAYLOAD_BELOW__$/d' "$file" | tar -xz -C "$work" 2>/dev/null \
     || die "the downloaded Golem Studio $latest can't be read; nothing was changed"
@@ -637,7 +637,6 @@ cmd_update() {
   local rc=0
   run_installer "$file" "${stop_opts[*]}" || rc=$?
   if (( rc == 0 )); then
-    rm -f "$file"          # the installer kept its own copy, for Rollback
     notify normal "Golem Studio updated" "Now on $latest. Maintenance → Rollback goes back to $cur."
   elif (( rc != 3 )); then
     notify critical "Golem Studio update failed" "Still on $(cat "$GS_HOME/VERSION"). The Updates page says why."

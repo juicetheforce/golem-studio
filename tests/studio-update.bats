@@ -149,6 +149,17 @@ setup() {
   [ "$(cat "$H/VERSION")" = 0.9.1 ]
 }
 
+@test "two looks for an update at once don't spoil each other's download" {
+  installer 0.9.1 1.0.0; publish 0.9.1; touch "$STUB_DIR/slow"
+  "$GS" update --json > "$BATS_TEST_TMPDIR/one" 2>&1 & local first=$!
+  sleep 0.6
+  run --separate-stderr "$GS" update --json
+  [ "$status" -eq 0 ]
+  [ "$(jget 'd["latest"]' <<<"$output")" = 0.9.1 ]
+  wait "$first"
+  ! ls "$H"/work/studio-* 2>/dev/null
+}
+
 @test "a damaged download is refused: nothing changes and nothing is stopped" {
   installer 0.9.1 1.0.0; publish 0.9.1 "$(printf '%064d' 5)"
   unit_on
