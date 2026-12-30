@@ -3,7 +3,7 @@
 // InvokeAI validates a graph when it's queued: every node, input, link and value. The models aren't
 // needed for that; the queued items are cancelled straight away. It leaves one small test picture and
 // a board behind, so use a throwaway InvokeAI root.
-import { RECIPES, MODELS, SHAPES, batchFor, seedsFrom } from "../web/recipes.js";
+import { RECIPES, MODELS, SETS, SHAPES, STYLES, ANGLES, batchFor, seedsFrom, cutFor, bigSize } from "../web/recipes.js";
 
 const base = process.argv[2];
 if (!base) { console.error("usage: node tests/check-graphs.mjs <InvokeAI address>"); process.exit(64); }
@@ -21,10 +21,15 @@ async function api(method, path, body) {
 }
 
 // The page's model list against InvokeAI's own starter models: same names, sources, bases and types.
+// Except a gated model: InvokeAI sends the Hugging Face sign-in only for repo::file, never for a web link.
+const repoFile = (url) => url.replace(/^https:\/\/huggingface\.co\/([^/]+\/[^/]+)\/resolve\/[^/]+\//, "$1::");
 const starters = (await api("GET", "v2/models/starter_models")).starter_models;
 const known = [...starters, ...starters.flatMap((m) => m.dependencies || [])];
-for (const m of Object.values(MODELS)) {
-  const s = known.find((x) => x.name === m.name);
+const listed = new Set(Object.values(SETS).flatMap((set) => set.models));
+say(Object.keys(MODELS).every((k) => listed.has(k)) && [...listed].every((k) => MODELS[k]), "every model is in a set");
+for (const m of Object.values(MODELS).filter((x) => !x.ours)) {
+  const found = known.find((x) => x.name === m.name);
+  const s = found && m.gated ? { ...found, source: repoFile(found.source) } : found;
   say(s && s.source === m.source && s.base === m.base && s.type === m.type,
     `model: ${m.name}${s ? "" : " (not in InvokeAI's list)"}${s && s.source !== m.source ? ` source is ${s.source}` : ""}${s && (s.base !== m.base || s.type !== m.type) ? ` is ${s.base}/${s.type}` : ""}`);
 }
@@ -37,25 +42,39 @@ const picture = { name: up.image_name, width: 2960, height: 1648 };
 const board = (await api("POST", "v1/boards/?board_name=check-graphs")).board_id;
 const models = Object.fromEntries(Object.entries(MODELS).map(([k, m]) => [k, { ...m, key: k, hash: "blake3:0" }]));
 
+const small = { ...picture, width: 896, height: 1152 };
+const box = cutFor([1200, 600, 1500, 900], 2960, 1648), size = { w: 2960, h: 1648 };
+const change = { picture, mask: up.image_name, box, size, prompt: "x", amount: 1, helper: true, face: false, best: false, bigger: false };
+const fresh = { words: STYLES.anime.words, prompt: "x", shape: "portrait", engine: "moss", helper: true, strength: 1 };
 const cases = [
-  ...Object.keys(SHAPES).map((shape) => ["concept", { prompt: "x", shape, strength: 1, style: picture }]),
-  ["concept", { prompt: "x", shape: "wide", strength: 1, style: null }],
-  ["concept", { prompt: "x", shape: "wide", strength: 2, style: picture }],
-  ["back", { prompt: "picture 1", shape: "same", pictures: [picture] }],
-  ["back", { prompt: "picture 1 and picture 2", shape: "tall", pictures: [picture, picture, picture] }],
-  ["walk", { prompt: "x", size: "480", start: picture }],
-  ["walk", { prompt: "x", size: "720", start: { ...picture, width: 1648, height: 2960 } }],
+  ["change", change],
+  ["change", { ...change, helper: false, amount: 0.4 }],
+  ["change", { ...change, caption: "written by hand", like: { ...picture, box: { x_min: 800, y_min: 60, x_max: 1100, y_max: 330 } } }],
+  ["change", { ...change, face: true, like: { ...picture, box: { x_min: 800, y_min: 60, x_max: 1100, y_max: 330 } } }],
+  ["change", { ...change, face: true, best: true }],
+  ["change", { ...change, picture: small, size: bigSize(896, 1152), box: cutFor([100, 100, 2900, 3700], 2987, 3840), bigger: true }],
+  ...Object.keys(SHAPES).map((shape) => ["new", { ...fresh, shape }]),
+  ["new", { ...fresh, engine: "flux" }],
+  ["new", { ...fresh, engine: "flux", caption: "written by hand" }],
+  ["new", { ...fresh, engine: "krea" }],
+  ["new", { ...fresh, picture, take: "design" }],
+  ["new", { ...fresh, picture, take: "style", strength: 1.4 }],
+  ...Object.values(ANGLES).map((a) => ["angle", { prompt: a.request, shape: "same", pictures: [picture], helper: false }]),
+  ["angle", { prompt: "picture 1 and picture 2", shape: "tall", pictures: [picture, picture, picture], helper: true }],
+  ["big", { picture: small }],
+  ["move", { prompt: "x", size: "480", picture }],
+  ["move", { prompt: "x", size: "720", picture: { ...picture, width: 1648, height: 2960 } }],
 ];
 await api("PUT", "v1/queue/default/processor/pause");
 for (const [recipe, settings] of cases) {
   const label = `graph: ${recipe} ${JSON.stringify(settings).slice(0, 90)}`;
   try {
     const seeds = seedsFrom(2147483646, RECIPES[recipe].count);
-    const r = await api("POST", "v1/queue/default/enqueue_batch", batchFor(recipe, settings, models, board, seeds));
+    const r = await api("POST", "v1/queue/default/enqueue_batch", batchFor(recipe, settings, Object.fromEntries(RECIPES[recipe].needs(settings).map((k) => [k, models[k]])), board, seeds));
     say(r.enqueued === seeds.length && r.item_ids.length === seeds.length, `${label} → ${r.enqueued} queued`);
     const item = await api("GET", `v1/queue/default/i/${r.item_ids[0]}`);
     const nodes = item.session.graph.nodes;
-    say(nodes.draw.seed === seeds[0] && nodes.settings.seed === seeds[0] && nodes.settings.studio.recipe === recipe,
+    say((!nodes.draw || nodes.draw.seed === seeds[0]) && nodes.settings.seed === seeds[0] && nodes.settings.studio.recipe === recipe,
       "  its seed and settings are recorded");
     await api("PUT", "v1/queue/default/cancel_by_batch_ids", { batch_ids: [r.batch.batch_id] });
   } catch (e) {

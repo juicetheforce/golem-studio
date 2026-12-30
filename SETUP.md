@@ -4,7 +4,7 @@ For future me, after a reformat of the rig or the laptop, and for installing, up
 removing golem-studio. Keep this in step with README.md and the guides in docs/. Using it is in the
 [README](README.md); models in [docs/MODELS.md](docs/MODELS.md).
 
-> **Status: v0.7.0 (InvokeAI 7), not yet checked on the rig** (0.6.0 was). Up to 0.5.0 this tool was called
+> **Status: v0.8.0 (InvokeAI 7), not yet checked on the rig** (0.7.0 was). Up to 0.5.0 this tool was called
 > local-ig. The installer doesn't upgrade local-ig: uninstall that first.
 
 ## Rig (Nobara)
@@ -17,10 +17,10 @@ its text it uses Google Sans Flex and Google Sans Code if they're installed (the
 and Noto Sans otherwise.
 
 1. **Download** the one file on the latest GitHub release, `golem-studio-install-<version>.sh`,
-   from the repo's Releases page. The repo is private, so be logged in to GitHub in the browser.
+   from the repo's Releases page.
 2. **Run it.** The release notes show the exact command next to the download:
    ```bash
-   bash ~/Downloads/golem-studio-install-0.7.0.sh
+   bash ~/Downloads/golem-studio-install-0.8.0.sh
    ```
    That's all there is to it: nothing to extract.
    - It verifies its own contents by checksum first, and refuses if the file is damaged.
@@ -75,17 +75,17 @@ and Noto Sans otherwise.
 
 Each GitHub release has exactly one file, **`golem-studio-install-<version>.sh`**: a small
 self-extracting installer containing this repo's files. Download it from the release page in the
-browser on the rig (the repo is private, so be logged in to GitHub). The same commands are in
+browser on the rig. The same commands are in
 the release notes, next to the download.
 
 | To… | Do |
 |---|---|
-| **Install**, or **upgrade** an existing install | In a terminal: `bash ~/Downloads/golem-studio-install-0.7.0.sh` |
+| **Install**, or **upgrade** an existing install | In a terminal: `bash ~/Downloads/golem-studio-install-0.8.0.sh` |
 | **Update InvokeAI** to its newest release (no new installer needed) | **Maintenance → Updates** |
 | Undo the last InvokeAI update or upgrade | **Maintenance → Rollback** |
-| **Uninstall** (keeps models, images, and Invoke's settings and database) | **Maintenance → Uninstall**, or `bash ~/Downloads/golem-studio-install-0.7.0.sh --uninstall` |
+| **Uninstall** (keeps models, images, and Invoke's settings and database) | **Maintenance → Uninstall**, or `bash ~/Downloads/golem-studio-install-0.8.0.sh --uninstall` |
 | Also delete models / images / settings | In the Uninstall dialog, untick what to delete and type the phrase it asks for |
-| Check a downloaded installer isn't damaged | `bash ~/Downloads/golem-studio-install-0.7.0.sh --check` |
+| Check a downloaded installer isn't damaged | `bash ~/Downloads/golem-studio-install-0.8.0.sh --check` |
 
 **Installing** sets up the InvokeAI version this release was tested with (7.0.1), and the Golem
 Studio app. It downloads:

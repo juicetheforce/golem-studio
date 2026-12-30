@@ -1,19 +1,27 @@
 # The studio page
 
-Three buttons: **New concept**, **Show her back** and **Make her walk**. Press **Start** in the
-Golem Studio app and the page opens in the browser; **Open the studio page** opens it again. On the
-laptop it's `http://10.10.51.45:8188/studio/`. Back to the [README](../README.md).
+One picture, and the things you can do to it: change a part, see it from another angle, make it
+move, take it to 4K, or make a new one. Press **Start** in the Golem Studio app and the page opens in
+the browser; **Open the studio page** opens it again. On another computer at home it's
+`http://10.10.51.45:8188/studio/`. Back to the [README](../README.md).
 
 ## Once: get the models
 
-Press **Models** at the top right. It lists what each button needs, about 72 GB in all, and
-downloads it with progress. You can download one button's models or everything.
+Press **Models** at the top right. **Download** gets one set, with progress. The sets share some
+models, so together they're about 111 GB, plus 14 GB for the optional one. Models already installed
+count, so coming from 0.7.0 you download less.
 
-| Button | Model | Download |
+| Set | Model | Needed for |
 |---|---|---|
-| New concept | Krea 2 Turbo, 8-bit | about 23 GB |
-| Show her back | FLUX.3 Klein, 8-bit (shares its text model with New concept) | about 6 GB more, or 15 GB on its own |
-| Make her walk | Wan 2.2 14B with its 4-step add-on | about 44 GB |
+| Change a part, other angles, quick drafts | FLUX.3 Klein and its request helper | Everything except best-quality new pictures and clips |
+| New pictures | MOSS-Image | New picture at **Best quality** |
+| Faces | Qwen Image Edit 2511 | A face in **Change a part** |
+| 4K | 4xNomos2 | **Make it 4K**, and large painted areas |
+| Make it move | Wan 2.2 14B with its 4-step add-on | Clips |
+| Krea look (optional) | Krea 2 Turbo | The other 3D animated look, and taking the style of a picture |
+
+**Remove** frees a set's space. It keeps what another set still uses, your pictures, and any file
+you added yourself.
 
 **FLUX.3 needs two steps in your browser first**, because its makers only give it to people who
 accept their licence:
@@ -25,46 +33,92 @@ Downloads go on in the background, and you can close the window or the browser. 
 stops them; after the next start they carry on, or press **Download** again. The files go into
 `~/golem-studio-models/invoke/`.
 
-## The three buttons
+## Getting around
 
-Each one shows only its own controls and keeps its own results.
+- **Left:** the current picture and its parts. Click a part to zoom in on it.
+- **Middle:** the picture, or the four tries. **Below:** every picture you've made, newest first.
+- **Right:** the controls of what you're doing.
+- **Back** leaves where you are. **Undo** and **Redo** cover using, deleting and naming.
+- **Use this one** makes a result the current picture. **Leave these** goes back without using any.
 
-| Button | Makes | Controls |
-|---|---|---|
-| **New concept** | Four pictures in the style of one you choose | Style picture, style strength (0 ignores it, 1 is normal, 2 is the most), prompt, shape, seed |
-| **Show her back** | Four views from behind, from a picture of the front | Pictures of her (the front first, up to 10), prompt, shape, seed |
-| **Make her walk** | A clip of about five seconds that starts on your picture | Starting picture, prompt, size (480p or 720p), seed |
+| Keys and mouse | |
+|---|---|
+| Wheel, `+`, `-` | Zoom |
+| Right-drag, or hold Space and drag | Move around |
+| `0`, `F` | Whole picture, full screen |
+| Arrow left and right | The previous and next try |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
+| Ctrl+Enter in a text box | Make it |
+| Delete, Escape | Delete the open or selected pictures, go back |
 
-- **Write prompts in plain sentences**, not the tags older models want. For characters, say how old
-  she is, and check the result: these must be clearly adults.
-- **Pictures:** choose a file or drop one on its box. In **Show her back**, call them "picture 1",
-  "picture 2" and so on in the prompt.
-- **Seed:** the number a result starts from. **New each time** gives something different at each
-  press. **Keep this one** changes only what you change, which is how to compare two settings. Four
-  pictures use four seeds in a row.
-- **The first one takes longest**, because the model has to load. Switching between buttons loads
-  again.
+## Change a part
 
-Click a result to see it large, with its prompt and seed. From there you can save a copy, use it as
-the start of another button, or put its settings back.
+1. Paint over what should change. **Fill the whole part** does it for a part you've named.
+2. Say what you want there, in plain sentences.
+3. Press the button. You get four tries, zoomed in on the area. They zoom and move together, and
+   **100%** shows one pixel of the picture as one pixel of the screen.
+4. Open one. **Before and after** puts a slider on it; **Hold to see before** switches.
 
-## Where results go
+Only the painted area changes. The rest stays exactly as it was, at the same size.
 
-In `~/Pictures/golem-studio/` with everything else InvokeAI makes, and in its gallery: one board for
-each button, with the button's name. Delete them there (**Open the engine**). If you rename a board,
-the page starts a new one.
+- **Parts:** paint an area and name it, and it becomes a part you can click on this picture and on
+  the ones made from it.
+- **The request helper** is a small model that writes out your request in the detail FLUX.3 wants. It
+  adds about 40 seconds. You can read and edit what it wrote (**Its request**), or turn it off.
+- **A face:** choose that it's a face, and Qwen draws it instead: **Quick**, or **Best quality** at
+  about 2½ minutes a try. **Choose an area to copy from** takes a face, or a material, from any picture.
+- **How much to change:** 100% draws the area new. Lower keeps more of what's there.
+
+## New picture
+
+Choose a style, say what you want to see, and press **Make four pictures**. For characters, say how
+old they are, and check the result: these must be clearly adults.
+
+- **Style:** Semi-realistic, Realistic, Anime, 3D animated, Cartoon or Comic book. Each has starting
+  words that go in front of your request. You can edit them, and put the original words back.
+- **Best quality** is MOSS-Image, about 50 seconds a picture. **Quick draft** is FLUX.3, about 7.
+- **Go by a picture** takes the colours and finish of a picture you choose. It needs the Krea set.
+
+## Another angle, Make it move, 4K
+
+- **Another angle:** four tries of the same character from behind, from either side or from the front.
+  The request for each angle can be edited; **Put the original words back** restores it.
+- **Make it move:** a clip of about five seconds that starts on this picture, at 480p (about 100
+  seconds) or 720p (longer).
+- **Make it 4K:** the same picture with its long side at 3840 pixels, in about 15 seconds.
+
+**Seed** is the number a result starts from. A new one each time gives something different; keeping
+one changes only what you change, which is how to compare two settings.
+
+## Your pictures
+
+- **Download** saves to the computer you're sitting at, full size. **Add a picture from this
+  computer** brings one in; dropping a file on the page does the same.
+- **Delete:** tick pictures in the strip, or press **Select the … I didn't use**. They go to the bin.
+  **Put them all back** returns them; **Empty the bin** deletes them for good.
+- The files are in `~/Pictures/golem-studio/` with everything else InvokeAI makes, and in its
+  gallery on the boards **Golem Studio** and **Golem Studio bin**. Don't rename those boards: the page
+  would start new ones.
+- **Pictures from 0.7.0:** **Settings** offers to bring them in.
+- Every computer shows the same pictures, parts and colours. **Settings** has three colour sets.
 
 ## Licences
 
+Read the current terms before you sell something made with a model.
+
+- **FLUX.3 Klein:** the terms are on the page where you accept them.
 - **Krea 2:** free for a company earning less than US$1 million a year.
-- **FLUX.3 Klein:** the terms are on the page where you accept them. Read them before you sell
-  something made with it.
-- **Wan 2.2:** Apache 2.0.
+- **MOSS-Image, Qwen Image Edit, Wan 2.2:** Apache 2.0.
+- **4xNomos2** by Philip Hofmann: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so credit
+  him. From [his GitHub page](https://github.com/Phhofm/models).
+- **Outfit**, the page's typeface: SIL Open Font License, included next to it.
 
 ## When something goes wrong
 
-- **A tile says "This one failed":** the reason is on it, and the app's **Logs** has the rest. If the
-  graphics card ran out of memory, close other programs that use it, or pick 480p.
+- **A try says it failed:** the reason is on it, and the app's **Logs** has the rest. If the graphics
+  card ran out of memory, close other programs that use it, or pick 480p for a clip.
+- **The first one takes longest**, because the model has to load. Changing between kinds of work
+  loads again.
 - **A download says Hugging Face refused it:** accept the licence with the same account the token
   belongs to, then press **Download** again.
 - **The page doesn't open:** **Maintenance → Verify** has a line for it.

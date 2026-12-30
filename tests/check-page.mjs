@@ -1,10 +1,12 @@
 // Cloud sessions only (needs node and Playwright): use the page in a real browser against a real,
 // running InvokeAI. The models are too big for that machine, so their records and downloads are stood
-// in for; uploads, boards, the queue and the results are InvokeAI's own. Use a throwaway root.
+// in for, and the nodes that need one are swapped for plain ones as the page queues them. Everything
+// else is InvokeAI's own: uploads, boards, the queue, cutting out, masking, pasting back, results.
+// Use a throwaway root: it empties the page's two boards first.
 //   node tests/check-page.mjs http://127.0.0.1:9190 <folder for screenshots>
 import { createRequire } from "node:module";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { MODELS } from "../web/recipes.js";
+import { MODELS, SETS } from "../web/recipes.js";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const [base, out] = process.argv.slice(2);
@@ -12,162 +14,361 @@ if (!out) { console.error("usage: node tests/check-page.mjs <InvokeAI address> <
 mkdirSync(out, { recursive: true });
 let failed = 0;
 const say = (ok, what) => { console.log(`${ok ? "ok" : "NOT OK"}  ${what}`); if (!ok) failed += 1; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function api(method, path, body) {
+  const r = await fetch(base + "/api/" + path, { method, body: body && JSON.stringify(body), headers: body ? { "Content-Type": "application/json" } : {} });
+  const text = await r.text();
+  if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${text.slice(0, 400)}`);
+  return text ? JSON.parse(text) : null;
+}
+
+// Start clean.
+for (const b of await api("GET", "v1/boards/?all=true")) if (/^Golem Studio|^New concept$/.test(b.board_name)) await api("DELETE", `v1/boards/${b.board_id}?include_images=true`);
+await api("POST", "v1/client_state/default/delete_by_key?key=golem-studio");
+const onBoard = async (name) => {
+  const b = (await api("GET", "v1/boards/?all=true")).find((x) => x.board_name === name);
+  return b ? (await api("GET", `v1/images/?board_id=${b.board_id}&is_intermediate=false&limit=200`)).items : [];
+};
+
+/** Swap every node that needs a model for one that doesn't, keeping the rest of the graph. */
+let colour = 0;
+function standIn(body) {
+  const { nodes: n } = body.batch.graph, { width, height } = n.draw || {};
+  for (const [id, node] of Object.entries(n)) {
+    const same = { id, is_intermediate: node.is_intermediate, use_cache: node.use_cache };
+    if (/^(img_|crop_|canvas_|paste_|core_metadata)/.test(node.type)) continue;
+    if (id === "write") n[id] = { ...same, type: "string", value: "A full description from the helper. " + node.prompt };
+    else if (id === "new") n[id] = { ...same, type: "blank_image", width, height, color: { r: 190, g: 60 + ((colour += 50) % 190), b: 120, a: 255 }, mode: "RGB", board: node.board };
+    else if (node.type === "spandrel_image_to_image") n[id] = { ...same, type: "img_scale", scale_factor: 4 };
+    else delete n[id];
+  }
+  body.batch.graph.edges = body.batch.graph.edges.filter(({ source: a, destination: b }) => n[a.node_id] && n[b.node_id] && b.node_id !== "write" && (b.node_id !== "new" || b.field === "metadata"));
+  body.batch.data[0] = body.batch.data[0].filter((d) => n[d.node_path]);
+  return body;
+}
 
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+const context = await browser.newContext({ viewport: { width: 1500, height: 1050 }, deviceScaleFactor: 1 });
+const page = await context.newPage();
 const errors = [];
-page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => { if (m.type() === "error" && !/404/.test(m.text())) errors.push(m.text()); });
-
-let installed = [], installs = [], token = "invalid";
-const asked = [];
+let installed = [], installs = [], token = "invalid", queued = [], clip = null;
+const asked = [], deleted = [];
 const json = (route, body) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
-await page.route(/\/api\/v2\/models\/$/, (r) => json(r, { models: installed }));
-await page.route(/\/api\/v2\/models\/hf_login$/, (r) => { if (r.request().method() === "POST") token = "valid"; return json(r, token); });
-await page.route(/\/api\/v2\/models\/install(\?.*)?$/, (r) => {
-  if (r.request().method() === "GET") return json(r, installs);
-  asked.push(new URL(r.request().url()).searchParams.get("source"));
-  return json(r, {});
-});
-const shot = async (name) => {
-  const text = await page.evaluate(() => document.body.innerText);
+
+async function prepare(p) {
+  p.on("pageerror", (e) => errors.push(String(e)));
+  p.on("console", (m) => { if (m.type() === "error" && !/404/.test(m.text())) errors.push(m.text()); });
+  await p.route(/\/api\/v2\/models\/$/, (r) => json(r, { models: installed }));
+  await p.route(/\/api\/v2\/models\/i\//, (r) => { const k = decodeURIComponent(r.request().url().split("/").pop()); deleted.push(k); installed = installed.filter((m) => m.key !== k); return json(r, null); });
+  await p.route(/\/api\/v2\/models\/hf_login$/, (r) => { if (r.request().method() === "POST") token = "valid"; return json(r, token); });
+  await p.route(/\/api\/v2\/models\/install(\?.*)?$/, (r) => {
+    if (r.request().method() === "GET") return json(r, installs);
+    asked.push(new URL(r.request().url()).searchParams.get("source"));
+    return json(r, {});
+  });
+  await p.route(/\/enqueue_batch$/, async (r) => {
+    const body = JSON.parse(r.request().postData());
+    queued.push(structuredClone(body.batch));
+    const { nodes } = body.batch.graph;
+    if (nodes.draw?.type === "wan_video_denoise") { clip = body.batch; return r.continue(); }
+    return r.continue({ postData: JSON.stringify(standIn(body)) });
+  });
+}
+await prepare(page);
+const shot = async (name, p = page) => {
+  const text = await p.evaluate(() => document.body.innerText);
   const stray = text.match(/\b(null|undefined|NaN|\[object)\b/);
   if (stray) say(false, `${name} shows a stray "${stray[0]}"`);
-  await page.screenshot({ path: `${out}/${name}.png` });
+  await p.waitForTimeout(250);
+  await p.screenshot({ path: `${out}/${name}.png` });
 };
 const button = (name) => page.getByRole("button", { name, exact: true });
+const text = (t) => page.getByText(t).first();
+const pixel = (x, y, id = "cv") => page.evaluate(([x, y, id]) => { const c = document.getElementById(id), v = c.at, k = c.width / c.clientWidth; return [...c.getContext("2d").getImageData((x - v.x) * v.k * k, (y - v.y) * v.k * k, 1, 1).data]; }, [x, y, id]);
 
-// A picture to work with: drawn by the browser, so it has a real size.
-const png = await page.evaluate(() => {
-  const c = document.createElement("canvas"); c.width = 1480; c.height = 824;
-  const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 824);
-  g.addColorStop(0, "#6b84a3"); g.addColorStop(1, "#b9a684"); x.fillStyle = g; x.fillRect(0, 0, 1480, 824);
-  x.fillStyle = "#e8dfc8"; x.beginPath(); x.ellipse(700, 420, 70, 300, 0, 0, 7); x.fill();
+const draw = (w, h) => page.evaluate(([w, h]) => {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, "#6b84a3"); g.addColorStop(1, "#b9a684"); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.fillStyle = "#e8dfc8"; x.beginPath(); x.ellipse(w * .47, h * .5, h * .08, h * .36, 0, 0, 7); x.fill();
   return c.toDataURL("image/png").split(",")[1];
-});
-const file = `${out}/picture.png`;
-writeFileSync(file, Buffer.from(png, "base64"));
+}, [w, h]);
 
-// 1. No models yet.
+// 1. Nothing here yet, and no models.
 await page.goto(base + "/studio/");
-await page.getByText("This needs models").waitFor();
+await text("Start with a picture").waitFor();
+say(await page.locator("#side").isHidden(), "with no pictures it says how to start");
+await shot("01-empty");
+await button("Draw a new one").click();
+await text("This needs models").waitFor();
 say(await button("Make four pictures").isDisabled(), "without models the button is off and says what's needed");
-await shot("1-no-models");
 await button("Get the models").click();
-await page.getByText("Before Show her back can download").waitFor();
-say(await page.locator("#models").getByText("72 GB still to download").isVisible(), "the model window gives the size");
+await text("Before FLUX.3 can download").waitFor();
+const inSets = new Set(Object.values(SETS).filter((s) => !s.optional).flatMap((s) => s.models));
+const size = Math.round([...inSets].reduce((n, id) => n + MODELS[id].gb, 0));
+say(await page.locator("#models").getByText(`${size} GB still to download`).isVisible(), `the model window gives the size (${size} GB)`);
 await page.getByLabel("Hugging Face access token").fill("hf_test");
 await button("Sign in").click();
-await page.getByText("This machine is signed in").waitFor();
-say(true, "signing in to Hugging Face replaces the token box");
+await text("This machine is signed in").waitFor();
 await page.getByRole("button", { name: /^Download everything missing/ }).click();
 await page.waitForTimeout(500);
-say(asked.length === Object.keys(MODELS).length && new Set(asked).size === asked.length, `it asks for each model once (${asked.length})`);
+say(asked.length === inSets.size && new Set(asked).size === asked.length && !asked.includes(MODELS.krea.source), `it asks for each model once, and not the optional one (${asked.length})`);
 
 // 2. Downloads in every state.
-const src = (m) => (m.source.startsWith("http") ? { type: "url", url: m.source }
-  : { type: "hf", repo_id: m.source.split("::")[0], subfolder: m.source.split("::")[1] || null, variant: null });
-const states = { krea: ["downloading", 5.2e9], qwenVae: ["running", 2.5e8], qwenText: ["waiting", 0], flux: ["error", 0], wanHigh: ["paused", 3e9] };
+const src = (m) => (m.source.startsWith("http") ? { type: "url", url: m.source } : { type: "hf", repo_id: m.source.split("::")[0], subfolder: m.source.split("::")[1] || null, variant: null });
+const states = { moss: ["downloading", 2.2e9], qwenVae: ["running", 2.5e8], qwenText: ["waiting", 0], flux: ["error", 0], wanHigh: ["paused", 3e9] };
 installs = Object.entries(states).map(([k, [status, bytes]], i) => ({
   id: i, status, bytes, total_bytes: MODELS[k].gb * 1e9, source: src(MODELS[k]), error_reason: status === "error" ? "HTTPError" : null,
   error: null, error_traceback: status === "error" ? "Traceback\nrequests.exceptions.HTTPError: 403 Client Error: Forbidden for url" : null,
 }));
-await page.getByText("5.2 GB of 14 GB").waitFor();
-say(await page.getByText("Hugging Face refused the download").first().isVisible(), "a refused download says what to do");
-await shot("2-downloads");
-await button("Close").click();
+await page.getByText("2.2 GB of 5.4 GB").waitFor();
+say(await text("Hugging Face refused the download").isVisible(), "a refused download says what to do");
+await shot("02-downloads");
 
-// 3. Everything installed: each button, for real against InvokeAI's queue.
+// 3. Removing a set keeps what the others need.
 installs = [];
 installed = Object.entries(MODELS).map(([k, m]) => ({ key: k, hash: "blake3:0", name: m.name, base: m.base, type: m.type, source: m.source }));
-await page.reload();
-await page.locator("#need button[type=submit]:enabled").waitFor();
-await page.getByLabel("Style picture", { exact: true }).setInputFiles(file);
-await page.locator("#controls .slot img").waitFor();
-await page.getByLabel(/Style strength/).fill("1.4");
-await shot("3-concept");
-const queued = [];
-page.on("request", (r) => { if (r.url().endsWith("/enqueue_batch")) queued.push(JSON.parse(r.postData()).batch); });
+await page.waitForTimeout(1500);
+const kreaSet = page.locator("#models .set", { hasText: "Krea look" });
+await kreaSet.getByRole("button", { name: "Remove" }).click();
+say(/Remove Krea-2 Turbo \(int8\)\?/.test(await kreaSet.innerText()), "removing Krea names only Krea: the rest is shared");
+await shot("03-remove");
+await kreaSet.getByRole("button", { name: "Remove" }).last().click();
+await page.waitForTimeout(600);
+say(deleted.join() === "krea", `only it was deleted (${deleted.join()})`);
+await page.locator("#models").getByRole("button", { name: "Close" }).click();
+installed.push({ key: "krea", hash: "blake3:0", name: MODELS.krea.name, base: "krea-2", type: "main", source: MODELS.krea.source });
+
+// 4. A new picture.
+await page.waitForTimeout(300);
+await shot("04-new");
+await button("Change").click();
+await shot("05-styles");
+await page.getByRole("button", { name: /^Comic book/ }).click();
+await page.getByLabel("What do you want to see?").fill("A tall adult knight.");
 await button("Make four pictures").click();
-await page.getByText("This one failed").first().waitFor({ timeout: 60000 });
-say(queued.length === 1 && queued[0].graph.nodes.style.style_strength === 1.4, "New concept queues four pictures with the style strength set");
-say(await page.locator("#results .tile.waiting").count() >= 4 && !await page.getByText("The engine gave no reason").count(),
-  "a job InvokeAI can't do shows as failed, with its reason");
-await shot("4-failed");
-while (await button("Dismiss").count()) await button("Dismiss").first().click();
+await page.getByRole("button", { name: "Open try 4" }).waitFor({ timeout: 60000 });
+const g1 = queued[0].graph.nodes;
+say(g1.draw.type === "moss_image_denoise" && g1.words.prompt.startsWith("Comic book panel") && g1.words.prompt.endsWith("A tall adult knight."), "New picture draws with MOSS: the style's words, then the request");
+await shot("06-tries");
+await page.getByRole("button", { name: "Open try 2" }).click();
+await button("Use this one").waitFor();
+await shot("07-one");
+await button("Use this one").first().click();
+await text("Now your current picture").waitFor();
+say((await onBoard("Golem Studio")).length === 4, "all four are on the engine's board");
+say(await page.locator(".th span", { hasText: "Current" }).count() === 1, "the one that's used is the current picture");
+await button("Make it 4K").click();
+await page.locator("#cut, .cut").waitFor({ timeout: 60000 });
+const big = (await onBoard("Golem Studio")).find((i) => Math.max(i.width, i.height) === 3840);
+say(big && big.width === Math.round(896 * 3840 / 1152), `Make it 4K gives ${big?.width} × ${big?.height}, opened beside the one before`);
+await shot("08-4k");
+await button("Use this one").first().click();
+await page.waitForTimeout(500);
+say(await button("Make it 4K").count() === 0, "a 4K picture isn't offered 4K again");
 
-await page.getByRole("tab", { name: /Show her back/ }).click();
-await button("Make four back views").click();
-say(await page.getByText("Add a picture of the front first.").isVisible(), "Show her back asks for the front picture");
-await page.getByLabel("Picture 1, the front").setInputFiles(file);
-await page.getByLabel("Picture 2 (optional)").setInputFiles(file);
-await page.getByLabel("Picture 3 (optional)").waitFor({ state: "attached" });
-await page.getByText("Keep this one").click();
-await page.getByLabel("Seed number").fill("1234");
-await shot("5-back");
-await button("Make four back views").click();
+// 5. Add a picture and change a part of it.
+const file = `${out}/picture.png`;
+writeFileSync(file, Buffer.from(await draw(2960, 1648), "base64"));
+await page.locator("#bar input[type=file]").setInputFiles(file);
+await page.waitForFunction(() => document.querySelectorAll(".th").length === 6);
+await page.locator(".th button").first().click();
+await button("Use this one").first().click();
+await page.waitForTimeout(800);
+await button("Make four tries").click();
+say(await text("Paint over what you want to change first.").isVisible(), "it asks for a painted area first");
+const working = async () => (await api("GET", "v1/images/?is_intermediate=true&limit=1")).total;
+const box = await page.locator("#cv").boundingBox();
+const at = (fx, fy) => [box.x + box.width * fx, box.y + box.height * fy];
+const stroke = async (...points) => { await page.mouse.move(...points[0]); await page.mouse.down(); for (const p of points.slice(1)) await page.mouse.move(...p, { steps: 6 }); await page.mouse.up(); };
+await stroke(at(.45, .45), at(.5, .47), at(.46, .5));
+await page.waitForTimeout(200);
+await page.locator("#undo").click();
+await page.waitForTimeout(200);
+say(await button("Clear").isDisabled(), "a stroke can be undone");
+await button("Redo").click();
+await button("Rub out").click();
+await stroke(at(.5, .47), at(.505, .475));
+await button("Paint", { exact: true }).click();
+await page.getByLabel("What should change?").fill("Give her solid armoured briefs");
+await shot("09-paint");
+await page.getByLabel("Name this area").fill("Hips");
+await button("Save").click();
+await page.getByText("“Hips” is now a part").waitFor();
+const before = await pixel(.2, .1);
+queued = [];
+await button("Make four tries").click();
+await page.getByRole("button", { name: "Open try 4" }).waitFor({ timeout: 90000 });
+const g2 = queued[0].graph.nodes, cutBox = g2.cut.bounding_box;
+say(g2.draw.type === "flux3_denoise" && g2.write && g2.bigger && cutBox.x_max <= 3840 && (cutBox.x_max - cutBox.x_min) < 2000, `Change a part cuts out ${cutBox.x_max - cutBox.x_min} × ${cutBox.y_max - cutBox.y_min} at 4K, with the helper`);
+await shot("10-change");
+await page.getByText("What the helper wrote").click();
+say((await page.getByLabel("What the helper wrote").inputValue()).startsWith("A full description from the helper"), "what the helper wrote is shown and can be edited");
+await page.getByLabel("What the helper wrote").fill("My own full description");
+queued = [];
+await button("Make four more").click();
+await wait(1200);
+say(!queued[0].graph.nodes.write && queued[0].graph.nodes.words.prompt === "My own full description", "edited words are used exactly, without the helper");
+await page.getByRole("button", { name: "Open try 4" }).waitFor({ timeout: 90000 });
+await page.getByRole("button", { name: "Open try 1" }).click();
+await button("Before and after").click();
 await page.waitForTimeout(1500);
-say(queued.length === 2 && queued[1].data[0][0].items.join() === "1234,1235,1236,1237" && queued[1].graph.nodes.prompt.prompt.includes("<ref_image_0>"),
-  "Show her back uses the kept seed and names the pictures for the model");
+await shot("11-before-after");
+const after = await pixel(.2, .1);
+say(before.join() === after.join(), "outside the painted area nothing changed on the screen");
+await button("Whole picture").click();
+await button("100%").click();
+await page.waitForTimeout(300);
+say(await page.locator("#zoom").textContent() === "100%", "100% is one pixel for one");
+await button("Full screen").click();
+await shot("12-full");
+await page.keyboard.press("Escape");
 
-await page.getByRole("tab", { name: /Make her walk/ }).click();
-await page.getByLabel("Starting picture", { exact: true }).setInputFiles(file);
-await page.locator("#controls .slot img").waitFor();
-await page.getByText("720p, sharper and slower").click();
-await shot("6-walk");
+// The pixels themselves, in the stored files.
+const images = await onBoard("Golem Studio"), changed = images.find((i) => i.width === 3840 && i.height < i.width);
+const compare = await page.evaluate(async ([a, w]) => {
+  const load = async (u) => createImageBitmap(await (await fetch(u)).blob());
+  const one = await load(`/api/v1/images/i/${a}/full`), c = new OffscreenCanvas(one.width, one.height), g = c.getContext("2d");
+  g.drawImage(one, 0, 0);
+  const d = g.getImageData(0, 0, one.width, one.height).data;
+  let l = 1e9, t = 1e9, r = 0, b = 0, solid = true;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] !== 255) solid = false;
+    if (d[i] > 180 && d[i + 2] < 140 && Math.abs(d[i + 2] - 120) < 12 && Math.abs(d[i] - 190) < 6) { const x = (i / 4) % one.width, y = (i / 4 - x) / one.width; l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
+  }
+  return { l: l / w, t: t / w, r: r / w, b: b / w, solid };
+}, [changed.image_name, 3840]);
+say(compare.solid && compare.l > .4 && compare.r < .56 && compare.t > .2 && compare.b < .34, `the new colour is only where it was painted (${JSON.stringify(compare)})`);
+
+// 6. Faces, a picture to copy from, and going back to a named part.
+await button("Use this one").first().click();
+await page.waitForTimeout(600);
+await page.getByRole("button", { name: "Hips", exact: true }).click();
+say(await button("Clear").isDisabled(), "going to a part paints nothing by itself");
+await button("Fill the whole part").click();
+await page.getByText("A face", { exact: true }).click();
+await page.getByText("Best quality, about 2½ min each").click();
+await page.getByText("Copy from another picture").click();
+await button("Choose an area to copy from").click();
+await page.locator(".thumbs button").last().click();
+await page.locator(".area canvas").waitFor();
+await page.waitForTimeout(700);
+const area = await page.locator(".area canvas").boundingBox();
+await stroke([area.x + area.width * .45, area.y + area.height * .3], [area.x + area.width * .55, area.y + area.height * .5]);
+await shot("13-area");
+await button("Use this area").click();
+await shot("14-face");
+queued = [];
+const was = await working();
+await button("Make four tries").click();
+await page.getByRole("button", { name: "Open try 4" }).waitFor({ timeout: 90000 });
+await wait(2500);
+const g3 = queued[0].graph.nodes;
+say(g3.draw.type === "qwen_image_denoise" && g3.draw.steps === 40 && !g3.fast && g3.like_cut && /picture 2/.test(g3.words.prompt) && !g3.write, "a face uses Qwen at best quality, with the other picture's area");
+say(await working() <= was, `the working pictures are cleared away (${was} before, ${await working()} after)`);
+
+// 7. Another angle, and the clip.
+await button("✕ Leave these").click();
+await page.getByRole("button", { name: /^Another angle/ }).click();
+await page.getByText("Her left", { exact: true }).click();
+await shot("15-angle");
+queued = [];
+await button("Make four views").click();
+await page.getByRole("button", { name: "Open try 4" }).waitFor({ timeout: 90000 });
+say(queued[0].graph.nodes.draw.type === "flux3_denoise" && /<ref_image_0>, seen from her left side/.test(queued[0].graph.nodes.words.prompt) && !queued[0].graph.nodes.write, "Another angle asks for the chosen side of the current picture");
+// Words edited beside one set of tries stay with that request.
+await button("✕ Leave these").click();
+await page.getByRole("button", { name: /^Another angle/ }).click();
+await page.getByText("Shape and helper").click();
+await page.getByText("Let the helper fill in the detail").click();
+await button("Make four views").click();
+await page.getByRole("button", { name: "Open try 4" }).waitFor({ timeout: 90000 });
+await page.getByText("What the helper wrote").click();
+await page.getByLabel("What the helper wrote").fill("My own words for the angle");
+queued = [];
+await button("Make four more").click();
+await wait(1200);
+say(!queued[0].graph.nodes.write && queued[0].graph.nodes.words.prompt === "My own words for the angle", "edited words are used for another angle too");
+await page.getByRole("button", { name: "Open try 4" }).waitFor({ timeout: 90000 });
+queued = [];
+await button("Make four more").click();
+await wait(1200);
+say(queued[0].graph.nodes.words.prompt === "My own words for the angle", "and stay in use for the four after that");
+await page.getByRole("button", { name: "Open try 4" }).waitFor({ timeout: 90000 });
+await button("✕ Leave these").click();
+await page.getByRole("button", { name: /^New picture/ }).click();
+await page.getByText(/^Quick draft/).click();
+queued = [];
+await button("Make four pictures").click();
+await wait(1200);
+say(queued[0].graph.nodes.write?.prompt.includes("A tall adult knight.") && !JSON.stringify(queued[0].graph).includes("My own words"), "a new picture uses its own request, not words edited elsewhere");
+await page.getByRole("button", { name: "Open try 4" }).waitFor({ timeout: 90000 });
+await button("✕ Leave these").click();
+await page.getByRole("button", { name: /^Make it move/ }).click();
+await shot("16-move");
 await button("Make the clip").click();
-await page.waitForTimeout(1500);
-say(queued.length === 3 && queued[2].graph.nodes.draw.height === 720 && queued[2].graph.nodes.draw.num_frames === 81, "Make her walk queues one 720p clip");
+await text("This one failed").waitFor({ timeout: 60000 });
+say(clip.graph.nodes.draw.num_frames === 81 && clip.graph.nodes.draw.height === 480, "Make it move queues one 480p clip");
+say(!await page.getByText("The engine gave no reason").count(), "a job the engine can't do shows as failed, with its reason");
+await shot("17-failed");
+await button("✕ Leave these").click();
 
-// 4. A finished result: a picture put on the board as InvokeAI would.
-const boards = await (await fetch(base + "/api/v1/boards/?all=true")).json();
-const board = boards.find((b) => b.board_name === "New concept");
-say(boards.filter((b) => b.board_name === "New concept").length === 1, "one board per button in the engine's gallery");
-const form = new FormData();
-form.append("file", new Blob([Buffer.from(png, "base64")], { type: "image/png" }), "r.png");
-form.append("metadata", JSON.stringify({ seed: 77, studio: { recipe: "concept", prompt: "a made-up result", shape: "square", strength: 0.5, style: null } }));
-await fetch(`${base}/api/v1/images/upload?image_category=general&is_intermediate=false&board_id=${board.board_id}`, { method: "POST", body: form });
-await page.getByRole("tab", { name: /New concept/ }).click();
-await page.getByRole("button", { name: /^Open a result/ }).first().click();
-await page.getByText("a made-up result").waitFor();
-await shot("7-viewer");
-await button("Use its settings and seed").click();
-say(await page.getByLabel("Prompt").inputValue() === "a made-up result" && await page.getByLabel("Seed number").inputValue() === "77",
-  "a result's settings and seed can be used again");
-await page.getByRole("button", { name: /^Open a result/ }).first().click();
-await button("Make her walk from this").click();
-say(await page.getByRole("tab", { name: /Make her walk/ }).getAttribute("aria-selected") === "true", "a result can go on to another button");
-await page.reload();
-await page.locator("#controls .slot img").waitFor();
-say(true, "the controls are remembered after a reload");
-await page.setViewportSize({ width: 420, height: 900 });
-say(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "it fits a narrow window");
-await shot("8-narrow");
+// 8. Deleting, the bin, undo, and downloads.
+const count = async () => page.locator(".th").count();
+const had = await count();
+await page.getByRole("button", { name: /^Select the \d+ I didn't use/ }).click();
+const some = +(await page.locator("#bar strong").textContent()).split(" ")[0];
+await shot("18-select");
+await button("Delete").click();
+await page.getByText(`${some} moved to the bin`).waitFor();
+say(await count() === had - some && (await onBoard("Golem Studio bin")).length === some, `${some} pictures go to the bin together`);
+await page.locator("#toast button").click();
+await page.waitForFunction((n) => document.querySelectorAll(".th").length === n, had);
+say(true, "undo brings them back");
+await button("Redo").click();
+await page.waitForFunction((n) => document.querySelectorAll(".th").length === n, had - some);
+await page.getByRole("button", { name: /^Bin/ }).click();
+await shot("19-bin");
+await page.locator(".thumbs button").first().click();
+await page.waitForFunction((n) => document.querySelectorAll(".th").length === n, had - some + 1);
+await button("Empty the bin").click();
+await button("Delete for good").click();
+await page.getByText("Bin emptied").waitFor();
+say((await onBoard("Golem Studio bin")).length === 0 && await page.locator("#undo").isDisabled(), "emptying the bin deletes them and clears the undo that would need them");
+const [file1] = await Promise.all([page.waitForEvent("download"), (async () => { await page.locator(".th button").first().click(); await button("Download").first().click(); })()]);
+say(/^golem-studio-\d{4}-\d\d-\d\d-\w+\.png$/.test(file1.suggestedFilename()), `a download comes through the browser (${file1.suggestedFilename()})`);
 
-// 5. Switching buttons while something slow is under way, in a browser that hasn't been here before.
-const other = await (await browser.newContext()).newPage();
-other.on("pageerror", (e) => errors.push(String(e)));
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-let made = 0;
-await other.route(/\/api\/v1\/boards\/\?/, async (r) => {
-  await wait(700);
-  if (r.request().method() === "GET") return json(r, []);
-  made += 1;
-  return json(r, { board_id: `made-up-${made}`, board_name: "x" });
-});
-await other.route(/\/api\/v1\/images\/upload/, async (r) => { await wait(1500); await r.continue(); });
+// 9. Settings, and the same from another computer.
+await button("Settings").click();
+await page.getByRole("button", { name: /^Reef/ }).click();
+await shot("20-settings");
+await page.locator("#dialog").getByRole("button", { name: "Close" }).click();
+await wait(900);
+const other = await (await browser.newContext({ viewport: { width: 1500, height: 1050 } })).newPage();
+await prepare(other);
 await other.goto(base + "/studio/");
-const go = (name) => other.getByRole("tab", { name }).click();
-await go(/Show her back/); await go(/New concept/); await go(/Show her back/); await go(/New concept/);
-await wait(2500);
-say(made === 2, `switching quickly makes one board per button, not more (${made} for 2 buttons)`);
-await other.getByLabel("Style picture", { exact: true }).setInputFiles(file);
-await go(/Make her walk/);
-await wait(2500);
-say(await other.locator("#controls .slot img").count() === 0, "a picture that finishes uploading later doesn't land on another button");
-await go(/New concept/);
-say(await other.locator("#controls .slot img").count() === 1, "it lands on the button it was chosen for");
+await other.locator(".th").first().waitFor();
+await other.getByRole("button", { name: "Hips", exact: true }).waitFor();
+say(await other.evaluate(() => document.documentElement.dataset.look) === "reef" && await other.locator(".th span", { hasText: "Current" }).count() === 1, "another computer shows the same colours, picture and parts");
+await shot("21-reef", other);
+await other.setViewportSize({ width: 420, height: 900 });
+say(await other.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "it fits a narrow window");
+await shot("22-narrow", other);
 
-say(!errors.length, `no errors in the browser${errors.length ? ": " + errors.join(" | ") : ""}`);
+// 10. Pictures from 0.7.0's boards.
+const old = await api("POST", "v1/boards/?board_name=New%20concept");
+const { current } = JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio"));   // always shown, whatever its board
+const moving = (await onBoard("Golem Studio")).filter((i) => i.image_name !== current).slice(0, 1).map((i) => i.image_name);
+await api("POST", "v1/board_images/batch", { board_id: old.board_id, image_names: moving });
+await page.reload();
+await page.locator(".th").first().waitFor();
+const now = await count();
+await button("Settings").click();
+await page.getByText("The three buttons made 1 result").waitFor();
+await button("Bring them in here").click();
+await page.waitForFunction((n) => document.querySelectorAll(".th").length === n, now + 1);
+say(true, "results of 0.7.0's buttons can be brought in");
+
+say(!errors.length, `no errors in the browser${errors.length ? ": " + [...new Set(errors)].join(" | ") : ""}`);
 await browser.close();
 process.exit(failed ? 1 : 0);
