@@ -8,7 +8,7 @@ browser, on the rig or on the laptop.
 **The Golem Studio app is the one place to run it:** start and stop, adding models, updates, verify,
 rollback and uninstall. The `golem-studio` commands underneath are the engine the app drives.
 
-> **Status: v0.8.4, not yet checked on the rig** (0.8.2 was, on 2026-12-29). This tool was called local-ig up
+> **Status: v0.8.4, not yet checked on the rig** (0.8.3 was, on 2026-12-30). This tool was called local-ig up
 > to 0.5.0; nothing of the old name is used any more. The design is in [PLAN.md](PLAN.md); progress
 > is in [docs/PROGRESS.md](docs/PROGRESS.md).
 

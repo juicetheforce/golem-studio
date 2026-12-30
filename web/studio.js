@@ -11,7 +11,7 @@ import * as models from "./models.js";
 import * as eye from "./view.js";
 import { VARIETY, THIS_ONE, varies } from "./variety.js";
 import { mark } from "./logo.js";
-import { topRow, madeFrom, family, shortName } from "./stacks.js";
+import { topRow, madeFrom, family, history, shortName } from "./stacks.js";
 
 const BOARD = "Golem Studio", BIN = "Golem Studio bin", OLD_BOARDS = ["New concept", "Show her back", "Make her walk"];
 const PAGE = 300, FAST = 1200, SLOW = 6000;     // pictures at a time; ms between looks while busy, and otherwise
@@ -42,7 +42,7 @@ let S = fresh();
 /** How much of the old area shows through a change: the part of the drawing that is done new, in per cent. */
 const REDRAW = [
   [100, "Draw it new", "It can look completely different."],
-  [65, "Keep its shape", "Same outline and pose. Colours, material and detail can change."],
+  [70, "Keep its shape", "Same outline and pose. Colours, material and detail can change."],
   [40, "Touch it up", "Small fixes only. It stays nearly the same."],
 ];
 const redrawn = () => REDRAW.reduce((a, b) => (Math.abs(b[0] - S.opt.amount) < Math.abs(a[0] - S.opt.amount) ? b : a));
@@ -710,8 +710,14 @@ function triesChoice(tool, label) {
     } }));
 }
 
-/** How far the slider goes. A face copied from another picture has to stay that face, so its last step is out. */
-const mostVariety = (kind) => VARIETY[kind].length - (kind === "face" && extra.like ? 1 : 0);
+/** How far the slider goes. A face copied from another picture has to stay that face, so its last step is out. When the
+ * shape stays, only another finish makes sense, and a touch-up or a face that stays put gets no directions at all. */
+function mostVariety(kind) {
+  if (kind === "new") return VARIETY.new.length;
+  const amount = redrawn()[0];
+  if (amount < 100) return kind === "part" && amount === 70 ? 1 : 0;
+  return VARIETY[kind].length - (kind === "face" && extra.like ? 1 : 0);
+}
 
 const varietySays = (kind, vary, caption) => (caption ? "Off: your own words" : varies(kind, vary));
 
@@ -932,9 +938,24 @@ function drawSide() {
   const act = () => [keepRow(p), { change: sideChange, angle: sideAngle, move: sideMove }[V.tool](), more("about", "About this picture", sizeOf(p), setOf(p), itsRequest(p, true), button("Delete it", () => remove([p.name])))];
   const inside = V.one && p ? sideOne(p) : b ? sideTries(b) : V.tool === "new" ? sideNew() : p ? act() : null;
   side.hidden = !inside;
-  fill(side, inside || []);
+  fill(side, inside || [], inside ? historyOf(onScreen() || b?.source) : null);
   for (const d of side.querySelectorAll("details")) d.open = open.includes(d.dataset.id);
   if (typing && $("want")) { $("want").focus(); $("want").setSelectionRange(...typing); }
+}
+
+/** At the bottom of the side, closed: a short list of what was done, each edit under the picture it was made from. */
+function historyOf(name) {
+  const tree = name && history(name, pics, madeAs);
+  if (!tree) return null;
+  const line = (t) => {
+    const kept = t.pics.filter((p) => p.used).length, many = t.pics.length > 1;
+    return el("li", {}, el("button", { type: "button", class: "quiet", "aria-current": String(t.pics.some((p) => p.name === name)), title: madeAs(t.pics[0].name)?.ask || "",
+      onclick: () => (many ? openSet(t.batch) : openOne(t.pics[0].name)) },
+    el("span", {}, nameOf(t.pics[0]) || (t.pics[0].mine ? "Added picture" : "First picture")), many || kept ? el("small", {}, [many ? words(t.pics.length, "try", "tries") : "", kept ? (many ? `${kept} kept` : "Kept") : ""].filter(Boolean).join(", ")) : null),
+    t.then?.length ? el("ul", { class: "tree" }, t.then.map(line)) : null);
+  };
+  const { first } = tree;
+  return more("history", "Edit history", el("ul", { class: "tree" }, line({ pics: [first], then: tree.then })));
 }
 
 // --- the strip of pictures ----------------------------------------------------------------------------
@@ -975,16 +996,40 @@ function nameOf(p) {
   return shortName(made?.ask);
 }
 
+// The stack that is spread out in each row, by its set. A click on a stack does that; the stage stays as it was.
+const spread = { strip: null, family: null };
+
+/** The tiles of a row, with the pictures of the spread-out stack as tiles of their own. */
+const laidOut = (where, tiles) => tiles.map((t) => (t.pics.length > 1 && t.batch === spread[where] ? { ...t, singles: [...t.pics].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).map((p) => ({ pics: [p], batch: null })) } : t));
+const flat = (tiles) => tiles.flatMap((t) => t.singles || [t]);
+
+function spreadOut(where, batch) {
+  spread[where] = batch;
+  drawStrip();
+  const group = $(where).querySelector(".group");
+  if (group) group.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+/** A stack in `where`: closed, or spread out in a frame with exactly the pictures it counts. */
+function pile(where, tile, row, more = {}) {
+  if (!tile.singles) return thumb(tile, row, { ...more, spread: () => spreadOut(where, tile.batch) });
+  const all = pics.filter((p) => madeAs(p.name)?.batch === tile.batch).length;
+  return el("div", { class: "group", role: "group", "aria-label": more.label || "Pictures made together" },
+    el("div", { class: "tiles" }, tile.singles.map((t) => thumb(t, row, { edits: more.editsOf?.get(t.pics[0].name) }))),
+    el("div", { class: "row" }, el("span", { class: "cap" }, more.label), button(`Compare all ${all}`, () => openSet(tile.batch), { class: "quiet" }),
+      button("Close", () => spreadOut(where, null), { class: "quiet" })));
+}
+
 /** One picture, or a stack of a set. `more.label` goes under it, `more.edits` says how many were made from it. */
 function thumb(tile, row, more = {}) {
   const [p] = tile.pics, many = tile.pics.length > 1, names = inTile(tile), on = names.length > 0 && names.every((n) => selected.includes(n));
   const kept = tile.pics.filter((x) => x.used).length;
   const tag = many ? `${tile.pics.length}${kept ? `, ${kept} kept` : ""}` : p.video ? (p.used ? "▶ Kept" : "▶ Clip") : p.used ? "Kept" : p.mine ? "Added" : "";
-  const what = many ? `set of ${tile.pics.length}` : p.video ? "clip" : "picture", here = many ? V.batch === tile.batch && !V.one : p.name === onScreen();
+  const what = many ? `set of ${tile.pics.length}` : p.video ? "clip" : "picture", here = many ? more.here || (V.batch === tile.batch && !V.one) : p.name === onScreen();
   return el("div", { class: "tile" },
     el("div", { class: "th" + (on ? " on" : "") + (many ? " many" : "") },
-      el("button", { type: "button", "aria-current": String(here), "aria-label": `Open ${what} from ${when(p.at)}`, title: [madeAs(p.name)?.ask, when(p.at)].filter(Boolean).join("\n"),
-        onclick: (e) => (e.shiftKey || e.ctrlKey || e.metaKey || selected.length ? pick(tile, row, e.shiftKey) : many ? openSet(tile.batch) : openOne(p.name)) }, el("img", { src: p.thumb, loading: "lazy", alt: "" })),
+      el("button", { type: "button", "aria-current": String(here), "aria-label": `${many ? "Spread out" : "Open"} ${what} from ${when(p.at)}`, ...(many ? { "aria-expanded": "false" } : {}), title: [madeAs(p.name)?.ask, when(p.at)].filter(Boolean).join("\n"),
+        onclick: (e) => (e.shiftKey || e.ctrlKey || e.metaKey || selected.length ? pick(tile, row, e.shiftKey) : many ? more.spread() : openOne(p.name)) }, el("img", { src: p.thumb, loading: "lazy", alt: "" })),
       names.length ? el("label", {}, el("input", { type: "checkbox", checked: on, "aria-label": "Select", onclick: (e) => { e.preventDefault(); const run = e.shiftKey; setTimeout(() => pick(tile, row, run)); } })) : null,
       more.edits ? el("span", { class: "edits" }, words(more.edits, "edit")) : null,
       tag ? el("span", { class: !many && p.used ? "kept" : "" }, tag) : null),
@@ -992,26 +1037,32 @@ function thumb(tile, row, more = {}) {
 }
 
 function drawStrip() {
-  const strip = $("strip"), left = strip.scrollLeft, top = strip.scrollTop, { own, sets } = topRow(pics, madeAs), edits = madeFrom(pics, madeAs), row = [...own, ...sets];
+  const strip = $("strip"), left = strip.scrollLeft, top = strip.scrollTop, { own, sets: piles } = topRow(pics, madeAs), edits = madeFrom(pics, madeAs), sets = laidOut("strip", piles), row = [...own, ...flat(sets)];
   strip.className = [showAll ? "all" : "", selected.length ? "picking" : ""].join(" ").trim();
   fill(strip, own.map((t) => thumb(t, row, { edits: edits.get(t.pics[0].name) })), own.length && sets.length ? el("div", { class: "line" }) : null,
-    sets.map((t) => thumb(t, row, { label: nameOf(t.pics[0]) })),
+    sets.map((t) => pile("strip", t, row, { label: nameOf(t.pics[0]), editsOf: edits })),
     total > pics.length ? button("Older ones", () => { limit += PAGE; loadPictures().then(render).catch(fail); }) : null);
   strip.scrollLeft = left;
   strip.scrollTop = top;
   drawFamily();
 }
 
-/** Under the strip: what the picture on screen was made from, and what was made from it. */
+/** Under the stage: what the picture on screen was made from, and what was made from it. */
 function drawFamily() {
   const name = onScreen() || (V.batch ? batchNow()?.source : null), kin = name && family(name, pics, madeAs), box = $("family");
   box.hidden = !kin;
   if (!kin) { fill(box); return; }
   const then = () => el("span", { class: "then", "aria-hidden": "true" }, "→"), one = (p, label) => { const t = { pics: [p], batch: null }; return thumb(t, [t], { label }); };
+  // The ones made together with it are a click away: the picture on screen lies on top of their stack.
+  const left = box.querySelector(".line-up")?.scrollLeft || 0, made = laidOut("family", kin.made), row = flat(made);
+  const [own] = laidOut("family", [{ pics: kin.beside, batch: madeAs(name)?.batch }]);
+  const self = kin.beside.length < 2 ? one(kin.self, "This one")
+    : pile("family", own, flat([own]), { here: true, label: own.singles ? nameOf(kin.self) : `This one, of ${kin.beside.length}` });
   box.className = selected.length ? "picking" : "";
   fill(box, el("div", { class: "row" }, el("h3", {}, "This picture's family"), el("span", { class: "dim sm" }, "What it was made from, and everything made from it")),
-    el("div", { class: "line-up" }, kin.parent ? [one(kin.parent, "Made from"), then()] : null, one(kin.self, "This one"),
-      kin.made.length ? [then(), kin.made.map((t) => thumb(t, kin.made, { label: nameOf(t.pics[0]) }))] : null));
+    el("div", { class: "line-up" }, kin.parent ? [one(kin.parent, "Made from"), then()] : null, self,
+      made.length ? [then(), made.map((t) => pile("family", t, row, { label: nameOf(t.pics[0]) }))] : null));
+  box.lastChild.scrollLeft = left;
 }
 
 const when = (at) => new Date(at.replace(" ", "T") + (/Z|[+-]\d\d:\d\d$/.test(at) ? "" : "Z")).toLocaleString();

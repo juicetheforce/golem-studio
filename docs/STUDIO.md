@@ -77,6 +77,7 @@ Only the painted area changes. The rest stays exactly as it was, at the same siz
   about 2½ minutes a try. **Choose an area to copy from** takes a face, or a material, from any picture.
 - **How to redraw it:** **Draw it new** can look completely different. **Keep its shape** holds the outline and
   pose, for another colour, material or detail. **Touch it up** makes small fixes only.
+  With the last two, Variety goes less far, so it can't ask for another shape.
 
 ## Variety
 
@@ -125,9 +126,12 @@ one changes only what you change, which is how to compare two settings.
 ## Your pictures
 
 - **The top row** has the pictures you kept or added, each with how many edits were made from it. After the
-  line comes a stack for each set of new pictures, named after the start of its prompt. Click a stack to see all of its tries.
-- **This picture's family**, under it, is about the picture on screen: what it was made from, and a stack for
+  line comes a stack for each set of new pictures, named after the start of its prompt. Click a stack to spread it out in the row: exactly the pictures
+  it counts, without the ones you kept. Click one to open it, or **Compare all** for the whole set side by side.
+- **This picture's family**, right under the editor, is about the picture on screen: what it was made from, and a stack for
   every time you made something from it. Edits are only here, so they don't fill the top row.
+- **Edit history**, closed at the bottom of the right side, lists every edit under the picture it was made from,
+  back to the first one. Click a line to open it.
 - **Keep** one from a stack and it gets its own place in the top row, with its own family.
 - Ticking a stack selects all of it except the ones you kept.
 - **Download** saves to the computer you're sitting at, full size. It's at the top of

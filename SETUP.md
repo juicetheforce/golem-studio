@@ -4,7 +4,7 @@ For future me, after a reformat of the rig or the laptop, and for installing, up
 removing golem-studio. Keep this in step with README.md and the guides in docs/. Using it is in the
 [README](README.md); models in [docs/MODELS.md](docs/MODELS.md).
 
-> **Status: v0.8.4 (InvokeAI 7), not yet checked on the rig** (0.8.2 was). Up to 0.5.0 this tool was called
+> **Status: v0.8.4 (InvokeAI 7), not yet checked on the rig** (0.8.3 was). Up to 0.5.0 this tool was called
 > local-ig. The installer doesn't upgrade local-ig: uninstall that first.
 
 ## Rig (Nobara)

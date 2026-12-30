@@ -40,11 +40,38 @@ export function madeFrom(pics, from) {
   return count;
 }
 
-/** The family of one picture: what it was made from, and a stack for each time something was made from it. Null if there's neither. */
+/**
+ * The family of one picture: what it was made from, the others made with the same press of a button (`beside`, itself
+ * first), and a stack for each time something was made from it. Null if it wasn't made from one and nothing was made from it.
+ */
 export function family(name, pics, from) {
   const self = pics.find((p) => p.name === name), parent = pics.find((p) => p.name === from(name)?.source);
   const made = bySet(pics.filter((p) => from(p.name)?.source === name).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)), from);
-  return self && (parent || made.length) ? { parent, self, made } : null;
+  const batch = parent && from(name)?.batch, beside = self ? [self, ...pics.filter((p) => batch && p !== self && from(p.name)?.batch === batch)] : [];
+  return self && (parent || made.length) ? { parent, self, beside, made } : null;
+}
+
+/**
+ * Everything that was made on the way to a picture and next to it, as a tree: the first picture, then for each press of
+ * a button { pics, batch, then }, oldest first, where `then` is what was made from its pictures. Null if there's nothing.
+ */
+export function history(name, pics, from) {
+  const all = new Map(pics.map((p) => [p.name, p])), up = new Set([name]);
+  let first = all.get(name);
+  for (let next = all.get(from(name)?.source); next && !up.has(next.name); next = all.get(from(next.name)?.source)) { up.add(next.name); first = next; }
+  if (!first) return null;
+  const children = new Map(), seen = new Set();
+  for (const p of [...pics].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))) {
+    const source = from(p.name)?.source;
+    if (source) children.set(source, [...(children.get(source) || []), p]);
+  }
+  const after = (p) => {
+    if (seen.has(p.name)) return [];
+    seen.add(p.name);
+    return bySet(children.get(p.name) || [], from).map((t) => ({ ...t, then: t.pics.flatMap(after) }));
+  };
+  const then = after(first);
+  return then.length ? { first, then } : null;
 }
 
 /** A few words that tell one set from another: the start of its request. */

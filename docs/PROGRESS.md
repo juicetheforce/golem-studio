@@ -1,6 +1,6 @@
 # golem-studio progress (handoff)
 
-Last updated 2026-12-29 (0.8.0 passed on the rig; 0.8.2 passed too; 0.8.3 built, not yet checked there). Up to 0.5.0 the project was
+Last updated 2026-12-30 (0.8.3 is on the rig: faces and erasing passed; 0.8.4 built, not yet checked there). Up to 0.5.0 the project was
 called local-ig; older entries below use the new name throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
@@ -120,8 +120,12 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   clicking the picture to zoom to a part (PLAN.md §18), then one update button for everything (0.9.0).
   This version also replaces the redraw slider with three choices, and asks for a face to keep its sex and age at the
   highest Variety (0.8.2 mostly drew men there); that needs checking on the rig.
-- **0.8.4**, built 2026-12-29: the golem in the app's title bar and About, in place of the sparkle. The launcher's
+- **0.8.4**, built 2026-12-30: the golem in the app's title bar and About, in place of the sparkle. The launcher's
   icon file has its checksum in its name, so the taskbar and the app launcher pick up a changed icon.
+  From the owner's 0.8.3 test: **Keep its shape** changed nothing, because FLUX.3 counts its start in noise and got a
+  number meant as a share of the work (`fluxStart` in `web/recipes.js`); stacks spread out in their row instead of
+  opening in the editor; the family row is right under the editor; and there is an Edit history on the right side.
+  To check on the rig: a colour change with Keep its shape, a small fix with Touch it up.
 - Open idea for the owner: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the
   plan: ultrawide wallpapers (PLAN.md §12).
