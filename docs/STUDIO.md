@@ -118,6 +118,12 @@ one changes only what you change, which is how to compare two settings.
 
 ## Your pictures
 
+- **The top row** has the pictures you kept or added, each with how many edits were made from it. After the
+  line comes a stack for each set of new pictures, named after the start of its prompt. Click a stack to see all of its tries.
+- **This picture's family**, under it, is about the picture on screen: what it was made from, and a stack for
+  every time you made something from it. Edits are only here, so they don't fill the top row.
+- **Keep** one from a stack and it gets its own place in the top row, with its own family.
+- Ticking a stack selects all of it except the ones you kept.
 - **Download** saves to the computer you're sitting at, full size. It's at the top of
   the right side, next to **Make it 4K** and **Keep**.
   Several at once: **Download all of them** beside a set of tries, or tick pictures in the strip.

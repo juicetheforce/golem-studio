@@ -1,6 +1,6 @@
 # golem-studio progress (handoff)
 
-Last updated 2026-12-29 (0.8.0 passed on the rig; 0.8.2 built, not yet checked there). Up to 0.5.0 the project was
+Last updated 2026-12-29 (0.8.0 passed on the rig; 0.8.2 and 0.8.3 built, not yet checked there). Up to 0.5.0 the project was
 called local-ig; older entries below use the new name throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
@@ -114,7 +114,9 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   whatever the seed. So each try now gets a pose, camera, head turn and so on of its
   own from the lists in `web/variety.js`, chosen by its seed. The starting request no longer fixes the
   pose and camera. Not checked on a graphics card: how far each model follows those directions. Its rig
-  check: a set of new pictures and a set of faces, at the default Variety and at the most. Next: a test of
+  check: a set of new pictures and a set of faces, at the default Variety and at the most.
+- **0.8.3**, built 2026-12-29: picture stacks and the family row (`web/stacks.js`), because edits were hard to
+  find in one long row. It reads what was saved with each picture, so older ones are grouped too. Next: a test of
   clicking the picture to zoom to a part (PLAN.md §18), then one update button for everything (0.9.0).
 - Open idea for the owner: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the

@@ -15,6 +15,7 @@ mkdirSync(out, { recursive: true });
 let failed = 0;
 const say = (ok, what) => { console.log(`${ok ? "ok" : "NOT OK"}  ${what}`); if (!ok) failed += 1; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const isTotal = (n) => page.waitForFunction((n) => document.querySelector("#bar h3 + .dim")?.textContent === String(n), n);
 async function api(method, path, body) {
   const r = await fetch(base + "/api/" + path, { method, body: body && JSON.stringify(body), headers: body ? { "Content-Type": "application/json" } : {} });
   const text = await r.text();
@@ -163,12 +164,14 @@ await shot("07-one");
 await button("Keep").click();
 await page.locator(".th span", { hasText: "Kept" }).waitFor();
 say((await onBoard("Golem Studio")).length === 4, "all four are on the engine's board");
-say(await page.locator(".th button[aria-current=true]").count() === 1 && !await button("Keep").count(), "the strip marks the one on screen");
+say(await page.locator("#strip .th button[aria-current=true]").count() === 1 && !await button("Keep").count(), "the strip marks the one on screen");
 say(await page.locator(".th").first().locator("span", { hasText: "Kept" }).count() === 1, "and the kept one goes to the front");
 say(/^New picture/.test(await page.locator("#tools button, .tool").first().innerText()), "New picture is the first option");
 await page.getByRole("button", { name: /^Change a part/ }).click();
 await shot("07b-change");
-await page.locator(".th button").last().click();
+say(await page.locator("#strip .many").count() === 1 && await page.locator("#strip .many span").textContent() === "3", "the other three are one stack");
+await page.locator("#strip .many button").click();
+await page.getByRole("button", { name: "Open try 1" }).click();
 say(await page.locator("#side").getByRole("button", { name: "Download", exact: true }).isVisible() && await page.locator("#side").getByRole("button", { name: "Make it 4K" }).isVisible() && await button("Download").count() === 1, "an open picture has them in the side panel, once");
 await shot("07c-open");
 await button("Make it 4K").click();
@@ -183,7 +186,7 @@ say(await button("Make it 4K").count() === 0, "a 4K picture isn't offered 4K aga
 const file = `${out}/picture.png`;
 writeFileSync(file, Buffer.from(await draw(2960, 1648), "base64"));
 await page.locator("#bar input[type=file]").setInputFiles(file);
-await page.waitForFunction(() => document.querySelectorAll(".th").length === 6);
+await isTotal(6);
 await page.waitForTimeout(800);
 await button("Make 4 tries").click();
 say(await text("Paint over what you want to change first.").isVisible(), "it asks for a painted area first");
@@ -258,11 +261,23 @@ const compare = await page.evaluate(async ([a, w]) => {
 }, [changed.image_name, 3840]);
 say(compare.solid && compare.l > .4 && compare.r < .56 && compare.t > .2 && compare.b < .34, `the new colour is only where it was painted (${JSON.stringify(compare)})`);
 
+// The family: both sets of changes are with the picture they were made from, and not in the strip.
+const tile = (where, text) => page.locator(`${where} .tile`, { hasText: text });
+say(await tile("#family", "Made from").count() === 1 && await tile("#strip", "Solid armoured briefs").count() === 0, "a change is in the family of its picture, not in the strip");
+await shot("12b-family");
+await tile("#family", "Made from").locator("button").click();
+say(await tile("#family", "Solid armoured briefs").count() === 2 && await page.locator("#strip .edits", { hasText: "8 edits" }).count() === 1, "its picture shows both sets, and says it has 8 edits");
+await shot("12c-family");
+await tile("#family", "Solid armoured briefs").last().locator("button").click();
+say(await button("Use this prompt again").isVisible() && !await button("Make 4 more").count(), "an older set opens with its own prompt");
+await page.locator("#back").click();
+await page.locator("#back").click();
+
 // 6. Faces, a picture to copy from, and keeping the painted area.
 await button("Keep changing the same area").click();
 await page.waitForTimeout(600);
 say(await button("Clear").isEnabled(), "the painted area can come along to the result");
-await page.locator(".th button").last().click();
+await page.locator("#strip .tile:not(:has(.many)) .th button").last().click();
 await page.waitForTimeout(300);
 say(await button("Clear").isDisabled() && await page.locator("#go").isVisible(), "clicking another picture carries on with that one, with nothing painted");
 await page.locator("#back").click();
@@ -367,7 +382,7 @@ await shot("17-failed");
 await button("✕ Leave these").click();
 
 // 8. Deleting, the bin, undo, and downloads.
-const count = async () => page.locator(".th").count();
+const count = async () => +(await page.locator("#bar h3 + .dim").textContent());
 const had = await count();
 await page.getByRole("button", { name: /^Select the \d+ I didn't keep/ }).click();
 const some = +(await page.locator("#bar strong").textContent()).split(" ")[0];
@@ -376,14 +391,14 @@ await button("Delete").click();
 await page.getByText(`${some} moved to the bin`).waitFor();
 say(await count() === had - some && (await onBoard("Golem Studio bin")).length === some, `${some} pictures go to the bin together`);
 await page.locator("#toast button").click();
-await page.waitForFunction((n) => document.querySelectorAll(".th").length === n, had);
+await isTotal(had);
 say(true, "undo brings them back");
 await button("Redo").click();
-await page.waitForFunction((n) => document.querySelectorAll(".th").length === n, had - some);
+await isTotal(had - some);
 await page.getByRole("button", { name: /^Bin/ }).click();
 await shot("19-bin");
 await page.locator(".thumbs button").first().click();
-await page.waitForFunction((n) => document.querySelectorAll(".th").length === n, had - some + 1);
+await isTotal(had - some + 1);
 await button("Empty the bin").click();
 await button("Delete for good").click();
 await page.getByText("Bin emptied").waitFor();
@@ -401,17 +416,17 @@ const other = await (await browser.newContext({ viewport: { width: 1500, height:
 await prepare(other);
 await other.goto(base + "/studio/");
 await other.locator(".th").first().waitFor();
-say(await other.evaluate(() => document.documentElement.dataset.look) === "reef" && await other.locator(".th button[aria-current=true]").count() === 1, "another computer shows the same colours and picture");
+say(await other.evaluate(() => document.documentElement.dataset.look) === "reef" && await other.locator("#strip .th button[aria-current=true]").count() === 1, "another computer shows the same colours and picture");
 await shot("21-reef", other);
 await other.setViewportSize({ width: 420, height: 900 });
 say(await other.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "it fits a narrow window");
 await shot("22-narrow", other);
 
 // More kept pictures than fit in one page of them.
-await other.route(/\/api\/v1\/(images|videos)\/\?.*limit=120/, (r) => r.continue({ url: r.request().url().replace("limit=120", "limit=3") }));
+await other.route(/\/api\/v1\/(images|videos)\/\?.*limit=300/, (r) => r.continue({ url: r.request().url().replace("limit=300", "limit=3") }));
 await other.reload();
 await other.locator(".th").first().waitFor();
-say(await other.locator(".th .kept").count() >= 3 && await other.locator(".th.rest").count() === 1 && await other.getByRole("button", { name: "Older ones" }).isVisible(), "with more kept than one page holds, the newest is still there");
+say(await other.locator(".th .kept").count() >= 3 && await other.locator("#strip .line").count() === 1 && await other.getByRole("button", { name: "Older ones" }).isVisible(), "with more kept than one page holds, the newest is still there");
 
 // 10. Pictures from 0.7.0's boards.
 const old = await api("POST", "v1/boards/?board_name=New%20concept");
@@ -420,11 +435,12 @@ const moving = (await onBoard("Golem Studio")).filter((i) => i.image_name !== cu
 await api("POST", "v1/board_images/batch", { board_id: old.board_id, image_names: moving });
 await page.reload();
 await page.locator(".th").first().waitFor();
+await wait(300);
 const now = await count();
 await button("Settings").click();
 await page.getByText("The three buttons made 1 result").waitFor();
 await button("Bring them in here").click();
-await page.waitForFunction((n) => document.querySelectorAll(".th").length === n, now + 1);
+await isTotal(now + 1);
 say(true, "results of 0.7.0's buttons can be brought in");
 
 say(!errors.length, `no errors in the browser${errors.length ? ": " + [...new Set(errors)].join(" | ") : ""}`);
