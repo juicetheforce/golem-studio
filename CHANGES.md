@@ -1,0 +1,20 @@
+# What's new
+
+One section per version, newest first, in plain words. The app's Updates page shows the sections
+newer than what's installed.
+
+## 0.9.0
+- One Update button: Maintenance → Updates now brings Golem Studio itself, InvokeAI and everything
+  under them to the newest set that was tested together. No more installer by hand.
+- Rollback goes back to the whole previous version, not only InvokeAI.
+- InvokeAI keeps running while an update downloads and is tested. If that fails, nothing has changed.
+
+## 0.8.7
+- A Home page, with your last picture, your projects and a tip.
+- Separate projects, each with its own pictures. Everything from before is in the first one.
+- A reference picture can come from another project.
+
+## 0.8.6
+- Pick a piece takes what you meant, with Smaller and Bigger buttons.
+- Reference picture is the first choice in New picture.
+- Explanations sit behind a question mark.

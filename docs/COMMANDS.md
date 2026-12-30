@@ -11,8 +11,9 @@ to the [README](../README.md).
 | `golem-studio start [--open] [--force]` | Start, and wait until Invoke answers; `--open` opens the studio page then. Refuses while a game uses the GPU, unless `--force` |
 | `golem-studio stop [--when-idle \| --cancel-queue]` | Stop, and check the VRAM was freed; optionally wait for Invoke's queue, or cancel it first |
 | `golem-studio queue [--json]` | Invoke's queue |
-| `golem-studio update [--check]` | The update preview, and applying it (asks first in a terminal) |
-| `golem-studio rollback` · `golem-studio releases --json` | Switch back to the previous InvokeAI · what's kept |
+| `golem-studio update [--check]` | To the newest Golem Studio release, with the InvokeAI it was tested with: the preview, and applying it (asks first in a terminal) |
+| `golem-studio update --invoke [--check]` | InvokeAI alone, to its newest release, tested with Golem Studio or not |
+| `golem-studio rollback` · `golem-studio releases --json` | Back to the version before the last update · what's kept |
 | `golem-studio models sync` · `golem-studio models last --json` | Register model files in place (exit 1 if any failed, including files Invoke can't identify) · the last sync's result |
 | `golem-studio models scan [--json] [<dir or file>…]` | What's waiting in `~/Downloads` (or the paths given): each file's type, suggested folder, duplicates, and what isn't offered and why |
 | `golem-studio models import [--copy] <file>=<folder>…` | Move (or copy) files into `~/golem-studio-models/<folder>` with their previews, checking any copy before the original goes; then sync if Invoke is on |

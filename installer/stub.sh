@@ -48,7 +48,8 @@ main() {
   if [[ $mode == uninstall ]]; then
     "$tmp/golem-studio-$VERSION/uninstall.sh" "$@"
   else
-    "$tmp/golem-studio-$VERSION/install.sh"
+    # install.sh keeps a copy of this file, so a later version can go back to it.
+    GOLEM_STUDIO_INSTALLER=$self "$tmp/golem-studio-$VERSION/install.sh"
   fi
 }
 

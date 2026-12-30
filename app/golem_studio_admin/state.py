@@ -15,7 +15,7 @@ POLL_HIDDEN_MS = 10000
 LOG_KEEP = 600
 
 JOB_TITLES = {
-    "start": "Starting InvokeAI", "stop": "Stopping InvokeAI", "update": "Updating InvokeAI",
+    "start": "Starting InvokeAI", "stop": "Stopping InvokeAI", "update": "Updating",
     "rollback": "Rolling back", "models": "Syncing models", "import": "Adding models",
     "uninstall": "Removing golem-studio",
 }
@@ -41,7 +41,8 @@ class AppState(QObject):
     statusChanged, status = _prop("status")
     jobChanged, job = _prop("job")
     updateInfoChanged, updateInfo = _prop("updateInfo")
-    previewChanged, preview = _prop("preview")
+    previewChanged, preview = _prop("preview")          # what the Update button would bring
+    invokePreviewChanged, invokePreview = _prop("invokePreview")   # InvokeAI alone, ahead of the tested set
     releasesChanged, releases = _prop("releases")
     verifyChanged, verify = _prop("verify")
     verifyTextChanged, verifyText = _prop("verifyText")
@@ -68,6 +69,7 @@ class AppState(QObject):
         self._job = {"active": False}
         self._updateInfo = None
         self._preview = None
+        self._invokePreview = None
         self._releases = None
         self._verify = None
         self._verifyText = ""
@@ -165,7 +167,7 @@ class AppState(QObject):
                           "title": JOB_TITLES.get(kind, job.command), "steps": [], "step": 0, "of": 0,
                           "line": "", "lines": [], "waitLeft": -1, "seconds": 0, "done": False,
                           "exit": None, "message": "", "started": time.time(),
-                          "progress": None, "results": []})
+                          "progress": None, "results": [], "alone": "--invoke" in job.command.split()})
         job.event.connect(self._job_event)
         job.finished.connect(lambda code, msg: self._job_finished(job, code, msg))
         if self._after_stop and kind == "stop":
@@ -178,8 +180,8 @@ class AppState(QObject):
         kind = ev.get("event")
         if kind == "step":
             steps = [s for s in j["steps"] if s["n"] != ev.get("n") or s["id"] == ev.get("id")]
-            # A start inside an update restarts numbering at 1: keep the outer steps, show the inner line.
-            if j["kind"] == "update" and ev.get("id") in ("gpu", "start", "wait"):
+            # A start inside an update or rollback restarts numbering at 1: keep the outer steps, show the inner line.
+            if j["kind"] in ("update", "rollback") and ev.get("id") in ("gpu", "start", "wait"):
                 j["line"] = ev.get("text", "")
             else:
                 steps = [s for s in steps if s["n"] < ev["n"]] + [{"id": ev["id"], "n": ev["n"], "text": ev.get("text", "")}]
@@ -219,6 +221,7 @@ class AppState(QObject):
         if kind in ("update", "rollback"):
             self.loadReleases()
             self._set("preview", None)
+            self._set("invokePreview", None)
             self.checkUpdates()
         if kind in ("models", "import"):
             self.loadModelsLast()
@@ -308,6 +311,15 @@ class AppState(QObject):
     def applyUpdate(self):
         # --when-idle: the switch waits for Invoke's queue; the Overview then offers to cancel it.
         self._start_job(["update", "--yes", "--when-idle"])
+
+    @Slot()
+    def loadInvokePreview(self):
+        self._query("preview", ["update", "--invoke", "--check", "--json"], lambda ok, data, err: self._set(
+            "invokePreview", data if ok and data else {"error": err or "The update check failed."}))
+
+    @Slot()
+    def applyInvokeUpdate(self):
+        self._start_job(["update", "--invoke", "--yes", "--when-idle"])
 
     # --- rollback, verify, models, uninstall ------------------------------------------------------
 

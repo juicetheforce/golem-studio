@@ -26,7 +26,7 @@ echo "python $*" >> "$STUB_DIR/calls.log"
 # The Golem Studio app's venv: its --self-check (verify), or the app itself (relaunched after an upgrade).
 case "$*" in
   *--self-check*) echo '{"qml": true, "errors": [], "ui_font": "Google Sans Flex", "mono_font": "Google Sans Code", "preferred_fonts": true, "phosphor": true}'; exit 0 ;;
-  *golem_studio_admin*) exit 0 ;;
+  *golem_studio_admin*) if [[ -f $STUB_DIR/app_stays ]]; then sleep 8; fi; exit 0 ;;
 esac
 [[ -f $STUB_DIR/torch_fails ]] && { echo "CUDA not available" >&2; exit 1; }
 echo "torch 0.0 fake"

@@ -30,7 +30,7 @@ anything.
   Plain InvokeAI in a uv-managed venv; the systemd service is the launcher.
 - **Upgrades are in place.** A newer installer stops the service if it's running, upgrades, and
   starts it again. It never needs an uninstall, including for the future admin app, and it never
-  downgrades an InvokeAI that `golem-studio update` installed.
+  downgrades an InvokeAI that `golem-studio update --invoke` installed.
 - **Never delete models, generated images or user data** (`~/golem-studio-user`: Invoke's settings and
   database) in install, update or uninstall. They go only on an explicit
   `--purge-*` flag with a typed confirmation.
@@ -47,8 +47,9 @@ is shut down nightly. It has no dev tools, no git clones and no GitHub token. Sc
 only on bash, coreutils, curl, tar, gzip, systemd, notify-send, xdg-open and nvidia-smi. Anything
 needing JSON or HTTP beyond curl runs with the current release's own Python (e.g.
 `lib/models_sync.py`), never the system Python.
-- **Nothing on the rig may fetch from this private repo**; everything it needs from the repo is
-  inside the installer.
+- **The rig fetches one thing from this repo: its newest release's installer**, through
+  `golem-studio update`, checked against the checksum GitHub lists. Everything else it needs from the
+  repo is inside that installer. The repo is public (the owner's choice, 2026-12-29), so the rig has no key.
 - Public downloads are fine: uv from its GitHub release, Python via uv, Invoke's lock files from
   raw.githubusercontent.com, and wheels from PyPI and download.pytorch.org.
 - Verify checksums wherever the source publishes them.
@@ -111,6 +112,8 @@ this tool is used. Don't pick versions from memory. Check upstream first:
   tray exists only while it's open.
 - Anything that can only be verified on the rig goes into `golem-studio verify`, so the owner can
   run it and paste the output back.
+- **CHANGES.md gets a section per version**, in plain words for the owner: the app's Updates page shows
+  every section newer than what's installed.
 - **Keep `.project.toml` current** (the owner's rule): in every pull request, `next` and `notes` say what is on the rig,
   what is built, and what comes next.
 - Releases: cut them only with `scripts/release.sh`. Tags are `vMAJOR.MINOR.PATCH`.

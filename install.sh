@@ -51,7 +51,7 @@ install_files() {
   install -m 755 "$src/bin/golem-studio" "$GS_HOME/bin/golem-studio"
   install -m 755 "$src/uninstall.sh" "$GS_HOME/uninstall.sh"
   install -m 644 "$src/lib/common.sh" "$src/lib/release.sh" "$src/lib/models.sh" "$src/lib/models_sync.py" \
-    "$src/lib/update_preview.py" "$src/lib/studio_server.py" "$src/lib/studio_pick.py" "$GS_HOME/lib/"
+    "$src/lib/update_preview.py" "$src/lib/studio_update.py" "$src/lib/studio_server.py" "$src/lib/studio_pick.py" "$GS_HOME/lib/"
   rm -rf "${GS_HOME:?}/web"                 # our own page; only this repo's files
   cp -R "$src/web" "$GS_HOME/web"
   install -m 755 "$src/lib/invoke-lock.sh" "$GS_HOME/lib/"
@@ -63,7 +63,7 @@ install_files() {
   rm -f "$GS_HOME"/share/golem-studio-*.svg
   app_icon=$GS_HOME/share/golem-studio-$sum.svg
   install -m 644 "$src/desktop/golem-studio.svg" "$app_icon"
-  install -m 644 "$src/versions.env" "$src/README.md" "$src/SETUP.md" "$GS_HOME/"
+  install -m 644 "$src/versions.env" "$src/README.md" "$src/SETUP.md" "$src/CHANGES.md" "$GS_HOME/"
   # The owner's guides, linked from the README, readable on the rig without the repo.
   mkdir -p "$GS_HOME/docs"
   install -m 644 "$src"/docs/{STUDIO,FIRST-IMAGE,MODELS,TROUBLESHOOTING,COMMANDS}.md "$GS_HOME/docs/"
@@ -81,29 +81,26 @@ install_files() {
   mkdir -p "$GS_INVOKE_MODELS" "$GS_OUTPUT"
 }
 
-
 # The Golem Studio app: its own venv (PySide6 from lock/admin.txt, hashes checked), rebuilt only when
 # that lock changes; its code; and the Phosphor icon font. Engine updates and rollbacks never
-# touch it.
-install_app() {
-  local admin=$GS_HOME/admin lock=$src/lock/admin.txt sha
+# touch it. prepare_app does the downloading, beside the app that's still running; install_app swaps
+# it in once that app is closed.
+prepare_app() {
+  local admin=$GS_HOME/admin lock=$src/lock/admin.txt sha new=$GS_HOME/admin/.venv.new
   uv_env
   "$GS_HOME/bin/uv" python install --no-bin "$ADMIN_PYTHON_VERSION"
   sha=$(sha256sum "$lock" | cut -c1-64)
   if [[ -x $admin/.venv/bin/python && $(cat "$admin/.lock-sha" 2>/dev/null) == "$sha" ]]; then
     log "the app's packages are up to date"
+    rm -rf "$new"
   else
-    rm -rf "$admin/.venv"
+    rm -rf "$new"
     mkdir -p "$admin"
-    "$GS_HOME/bin/uv" venv --quiet --python "$ADMIN_PYTHON_VERSION" "$admin/.venv"
-    "$GS_HOME/bin/uv" pip sync --require-hashes --python "$admin/.venv/bin/python" "$lock"
-    echo "$sha" > "$admin/.lock-sha"
-    log "installed the app's packages (PySide6, with its own Qt)"
+    "$GS_HOME/bin/uv" venv --quiet --python "$ADMIN_PYTHON_VERSION" "$new"
+    "$GS_HOME/bin/uv" pip sync --require-hashes --python "$new/bin/python" "$lock"
+    echo "$sha" > "$new/.lock-sha"
+    log "downloaded the app's packages (PySide6, with its own Qt)"
   fi
-  rm -rf "$admin/app"
-  mkdir -p "$admin/app"
-  cp -R "$src/app/golem_studio_admin" "$src/app/qml" "$admin/app/"
-  find "$admin/app" -name __pycache__ -prune -exec rm -rf {} +
 
   if [[ ! -f $admin/fonts/.phosphor-$PHOSPHOR_VERSION ]]; then
     local tgz=$GS_HOME/cache/downloads/phosphor-$PHOSPHOR_VERSION.tgz tmp
@@ -117,6 +114,20 @@ install_app() {
     rm -f "$admin"/fonts/.phosphor-*; touch "$admin/fonts/.phosphor-$PHOSPHOR_VERSION"
     log "installed the Phosphor icon font $PHOSPHOR_VERSION"
   fi
+}
+
+install_app() {
+  local admin=$GS_HOME/admin
+  if [[ -f $admin/.venv.new/.lock-sha ]]; then
+    # Moving it is fine: the app only ever runs its python directly, never its scripts.
+    rm -rf "$admin/.venv"
+    mv "$admin/.venv.new" "$admin/.venv"
+    mv "$admin/.venv/.lock-sha" "$admin/.lock-sha"
+  fi
+  rm -rf "$admin/app"
+  mkdir -p "$admin/app"
+  cp -R "$src/app/golem_studio_admin" "$src/app/qml" "$admin/app/"
+  find "$admin/app" -name __pycache__ -prune -exec rm -rf {} +
 }
 
 fill() {  # <template> — replace @GS_*@ placeholders with this install's paths
@@ -142,62 +153,122 @@ install_integration() {
     || warn "$GS_UNIT is enabled; it should not be. Run: systemctl --user disable $GS_UNIT"
 }
 
+# The installed golem-studio, for the stop and the start. When `golem-studio update` runs this
+# installer with --events, its lines are passed on, except its "done": the update isn't over yet.
+studio() {
+  if (( EVENTS )); then
+    env -u GOLEM_STUDIO_JOB_EXIT "$GS_HOME/bin/golem-studio" "$@" | sed '/^{"event":"done"/d'
+  else
+    "$GS_HOME/bin/golem-studio" "$@"
+  fi
+}
+
+# Keep this installer, and the one of the version it replaces, for Rollback. Nothing else is kept.
+keep_installers() {  # <version replaced, or empty> <InvokeAI release that version ran, releases/id>
+  local was=$1 engine=$2 dir=$GS_HOME/installers f keep
+  local self=$dir/golem-studio-install-$GOLEM_STUDIO_VERSION.sh
+  mkdir -p "$dir" "$GS_HOME/state"
+  if [[ -f ${GOLEM_STUDIO_INSTALLER:-} && ! $GOLEM_STUDIO_INSTALLER -ef $self ]]; then
+    cp "$GOLEM_STUDIO_INSTALLER" "$self.part" && mv "$self.part" "$self"
+  fi
+  if [[ -n $was && $was != "$GOLEM_STUDIO_VERSION" ]]; then
+    rm -f "$GS_BEFORE"
+    if [[ -f $dir/golem-studio-install-$was.sh ]]; then
+      printf 'VERSION=%s\nRELEASE=%s\n' "$was" "$engine" > "$GS_BEFORE"
+    fi
+  fi
+  keep=$(before VERSION)
+  for f in "$dir"/*; do
+    [[ $f == "$self" || $f == "$dir/golem-studio-install-$keep.sh" ]] || rm -f "$f"
+  done
+}
+
 main() {
   step "Checking the system"
   preflight
 
-  local was_on=0 upgrading=0 app_was=""
+  local was="" was_on=0 upgrading=0 app_was=""
   if [[ -f $GS_HOME/$GS_MARKER ]]; then
     upgrading=1
-    # The app quits on SIGTERM without touching the service; it's started again at the end.
-    app_was=$(stop_app)
-    [[ -n $app_was ]] && log "closed the Golem Studio app for the upgrade"
-    if unit_active; then
-      was_on=1
-      step "Stopping the running service for the upgrade"
-      "$GS_HOME/bin/golem-studio" stop
-    fi
-    step "Upgrading golem-studio $(cat "$GS_HOME/VERSION" 2>/dev/null || echo '?') → $GOLEM_STUDIO_VERSION in $GS_HOME"
+    was=$(cat "$GS_HOME/VERSION" 2>/dev/null || true)
+    step "Upgrading golem-studio ${was:-?} → $GOLEM_STUDIO_VERSION in $GS_HOME"
   else
     step "Installing golem-studio $GOLEM_STUDIO_VERSION into $GS_HOME"
   fi
-  mkdir -p "$GS_HOME"
-  install_files
+
+  # First everything that can fail or takes long, beside what's installed: InvokeAI and the app keep
+  # running, and if a download or a test fails, nothing has changed.
+  mkdir -p "$GS_HOME"/{bin,cache,releases}
+  touch "$GS_HOME/$GS_MARKER"
   load_config
   ensure_uv
 
-  local lock=$src/lock/invokeai-$INVOKE_VERSION.txt id cur cur_version
+  local lock=$src/lock/invokeai-$INVOKE_VERSION.txt id cur cur_version engine=keep
+  local back=${GOLEM_STUDIO_BACK_TO:-}      # set by `golem-studio rollback`: the InvokeAI to go back to
   id=$(release_id_for "$INVOKE_VERSION" "$lock")
   cur=$(release_target current)
   cur_version=$(release_version "$cur")
-  if [[ $cur == "releases/$id" ]]; then
+  if [[ -n $back ]]; then
+    if [[ $back != "$cur" && $back == "$(release_target previous)" && -d $GS_HOME/$back ]]; then engine=back; fi
+  elif [[ $cur == "releases/$id" ]]; then
     step "InvokeAI $INVOKE_VERSION is already the current release"
   elif [[ -n $cur ]] && { version_lt "$INVOKE_VERSION" "$cur_version" ||
        { [[ $INVOKE_VERSION == "$cur_version" ]] && [[ $(release_info "$cur" SOURCE) == update ]]; }; }; then
-    # Never downgrade what `golem-studio update` installed.
+    # Never downgrade what `golem-studio update --invoke` installed.
     step "Keeping InvokeAI $cur_version (from golem-studio update; this installer's tested version is $INVOKE_VERSION)"
   else
     step "Building InvokeAI $INVOKE_VERSION ($id)${cur:+ next to the current InvokeAI $cur_version}"
+    # Tested with the page and server this installer brings, not the ones already installed.
+    # shellcheck disable=SC2034  # read by smoke_test
+    STUDIO_SERVER=$src/lib/studio_server.py
     build_and_test "$id" "$lock" installer "$INVOKE_VERSION" "$PYTHON_VERSION" \
       || die "InvokeAI $INVOKE_VERSION $BUILD_FAILURE; nothing was switched (current: ${cur_version:-none})"
-    switch_release "$id"
-    log "current release: $id"
+    engine=new
   fi
 
-  step "Installing the Golem Studio app"
+  step "Getting the Golem Studio app ready"
+  prepare_app
+
+  # Then the switch. Stopping can wait for Invoke's queue, so the app stays open until that's done.
+  if (( upgrading )); then
+    if unit_active; then
+      was_on=1
+      step "Stopping the running service for the upgrade"
+      ev_step stop 4 5 "Waiting for InvokeAI to finish, then stopping it"
+      local rc=0 stop_opts=()
+      read -ra stop_opts <<<"${GOLEM_STUDIO_STOP_OPTS:-}"
+      studio stop "${stop_opts[@]}" || rc=$?
+      if (( rc == 3 )); then log "The stop was withdrawn; golem-studio stays on ${was:-this version}."; exit 3; fi
+      (( rc == 0 )) || die "InvokeAI could not be stopped; nothing was switched"
+    fi
+    # The app quits on SIGTERM without touching the service; it's started again at the end.
+    app_was=$(stop_app)
+    [[ -n $app_was ]] && log "closed the Golem Studio app for the upgrade"
+  fi
+  ev_step switch 5 5 "Switching to Golem Studio $GOLEM_STUDIO_VERSION"
+
+  step "Installing the files, the app, the service, launcher and command"
+  install_files
   install_app
-
-  step "Installing the service, launcher and command"
+  case $engine in
+    new) switch_release "$id"; log "current release: $id" ;;
+    back) rollback_release ;;
+  esac
   install_integration
+  keep_installers "$was" "$cur"
 
-  if (( was_on )); then
-    step "Starting InvokeAI again"
-    "$GS_HOME/bin/golem-studio" start --force || true
-  fi
+  # The app first, so it can show the rest; then InvokeAI, which takes a moment to answer.
   if [[ -n $app_was ]]; then
     local hidden=(); [[ $app_was == hidden ]] && hidden=(--hidden)
-    setsid -f "$GS_HOME/bin/golem-studio" app "${hidden[@]}" </dev/null >/dev/null 2>&1 || true
+    # Without this update's lock (fd 9) and settings: the app outlives it.
+    env -u GOLEM_STUDIO_LOCK_HELD -u GOLEM_STUDIO_JOB_EXIT -u GOLEM_STUDIO_INSTALLER -u GOLEM_STUDIO_STOP_OPTS \
+      -u GOLEM_STUDIO_BACK_TO -u EVENTS \
+      setsid -f "$GS_HOME/bin/golem-studio" app "${hidden[@]}" </dev/null 9>&- >/dev/null 2>&1 || true
     log "opened the Golem Studio app again"
+  fi
+  if (( was_on )); then
+    step "Starting InvokeAI again"
+    studio start --force || true
   fi
 
   cat <<EOF

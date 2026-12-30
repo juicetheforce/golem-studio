@@ -25,6 +25,8 @@ When something doesn't work. Back to the [README](../README.md).
   InvokeAI, delete its entry in Invoke's **Models** tab (your file stays), then **Sync now**.
 - **The studio page doesn't open, a button fails or a download is refused:** see
   [STUDIO.md](STUDIO.md#when-something-goes-wrong).
+- **Updates says it "could not ask GitHub":** the machine is offline, or GitHub is down. Nothing has changed; press
+  **Check again** later. **"checksum mismatch"** means the download was damaged: check again, and it downloads anew.
 - **An update or install says the new InvokeAI "couldn't be installed":** a package couldn't be
   downloaded, or no longer exists. **"failed its test"** means it installed but didn't start or
   couldn't use the graphics card. Either way nothing was switched, and the version you had still

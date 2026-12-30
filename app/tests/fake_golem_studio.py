@@ -28,7 +28,7 @@ LOGS = [
     (260, "InvokeAI", "INFO", "Queue item 41 finished · 1024×1344 · 28 steps · 6.1 s"),
     (250, "ModelManagerService", "INFO", "Loaded model 'waiIllustriousSDXL_v150' (SDXL) onto cuda in 2.3s"),
 ]
-PREVIEW = {
+INVOKE_PREVIEW = {
     "update": True, "current": "6.14.2", "latest": "6.14.3", "published": "2026-10-12T10:00:00Z",
     "url": "https://github.com/invoke-ai/InvokeAI/releases/tag/v6.14.3",
     "python": {"old": "3.12.14", "new": "3.12"},
@@ -44,7 +44,21 @@ PREVIEW = {
             "Make room in VRAM for the quantized Qwen2.5-VL encoder", "Make I hotkey work in Canvas, Gallery and Viewer",
             "Reject path traversal in object-serializer names", "Accept epoch-changing token refreshes"]}]},
 }
+AHEAD = {"current": "6.14.2", "latest": "6.14.3", "tested": "6.14.2", "published": "2026-10-12T10:00:00Z",
+         "url": INVOKE_PREVIEW["url"]}
+PREVIEW = {      # what the Update button would bring: a newer Golem Studio
+    "update": True, "current": "0.9.0", "latest": "0.9.2", "published": "2026-10-14T10:00:00Z",
+    "url": "https://github.com/juicetheforce/golem-studio/releases/tag/v0.9.2",
+    "changes": [{"version": "0.9.2", "items": ["Turn a picture of a prop into a 3D model",
+                                               "Send it to your computer as a GLB file, ready for Godot"]},
+                {"version": "0.9.1", "items": ["Six example pictures, one for each style"]}],
+    "invoke": {"current": "6.14.2", "new": "6.14.3", "changes": True},
+    "python": {"old": "3.12.14", "new": "3.12.16"},
+    "driver": {"installed": "595.99", "needs": 580, "ok": True, "text": "595.99 installed; this version needs 580 or newer. OK"},
+    "packages": INVOKE_PREVIEW["packages"], "invoke_ahead": None,
+}
 RELEASES = {
+    "studio": "0.9.2", "previous_studio": "0.9.0", "restores_db": True,
     "current": {"id": "invokeai-6.14.3-bbbb", "version": "6.14.3", "source": "update", "python": "3.12.14",
                 "built": "2026-10-12T14:02:00+02:00", "size_mb": 7900, "db_copy_at": None},
     "previous": {"id": "invokeai-6.14.2-aaaa", "version": "6.14.2", "source": "installer", "python": "3.12.14",
@@ -140,7 +154,7 @@ def scenarios():
         "failed": {"status": status(state="failed", uptime_s=None, queue=None, gpu=off_gpu,
                                     failure={"exit_code": 1, "at": int(time.time()) - 600,
                                              "last_error": "torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 3.50 GiB. GPU 0 has a total capacity of 23.52 GiB of which 1.21 GiB is free"})},
-        "driver-old": {"status": status(), "preview": dict(PREVIEW, latest="6.15.0",
+        "driver-old": {"status": status(), "preview": dict(PREVIEW,
                        python={"old": "3.12.14", "new": "3.13"},
                        driver={"installed": "575.64", "cuda": "cu130", "needs": 580, "ok": False,
                                "text": "575.64 installed, but PyTorch cu130 needs >= 580. Update the NVIDIA driver first."},
@@ -148,8 +162,9 @@ def scenarios():
                                          {"name": "torch", "old": "2.7.1+cu128", "new": "2.9.1+cu130"}],
                                  "other": [{"name": "x%d" % i, "old": "1", "new": "2"} for i in range(31)],
                                  "unchanged_key": {}})},
-        "up-to-date": {"status": status(), "preview": {"update": False, "current": "6.14.2", "latest": "6.14.2"}},
-        "no-notes": {"status": status(), "preview": dict(PREVIEW, notes=None)},
+        "up-to-date": {"status": status(), "preview": {"update": False, "current": "0.9.0", "latest": "0.9.0", "invoke_ahead": None}},
+        "ahead": {"status": status(), "preview": {"update": False, "current": "0.9.0", "latest": "0.9.0", "invoke_ahead": AHEAD}},
+        "no-notes": {"status": status(), "invoke_preview": dict(INVOKE_PREVIEW, notes=None)},
         "downloads": {"status": status(), "scan": SCAN, "jobs": {"models": IMPORT_JOB}},
         "downloads-off": {"status": status(state="off", uptime_s=None, queue=None, gpu=off_gpu),
                           "scan": dict(SCAN, files=[dict(f, same_drive=False) for f in SCAN["files"]])},
@@ -199,6 +214,8 @@ def main(argv):
     elif argv[:1] == ["update"] and "--quick" in argv:
         p = sc.get("preview", PREVIEW)
         print(json.dumps({k: p.get(k) for k in ("update", "current", "latest", "published", "url")}))
+    elif argv[:1] == ["update"] and "--invoke" in argv:
+        print(json.dumps(sc.get("invoke_preview", INVOKE_PREVIEW)))
     elif argv[:1] == ["update"]:
         print(json.dumps(sc.get("preview", PREVIEW)))
     elif argv[:2] == ["releases", "--json"]:

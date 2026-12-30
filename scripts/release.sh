@@ -23,7 +23,7 @@ scripts/audit.py        # known vulnerabilities in them: read the report
 
 tree=$(mktemp -d); trap 'rm -rf "$tree"' EXIT
 git archive HEAD install.sh uninstall.sh bin lib web systemd desktop config lock versions.env \
-  app/golem_studio_admin app/qml README.md SETUP.md PLAN.md \
+  app/golem_studio_admin app/qml README.md SETUP.md CHANGES.md PLAN.md \
   docs/STUDIO.md docs/FIRST-IMAGE.md docs/MODELS.md docs/TROUBLESHOOTING.md docs/COMMANDS.md | tar -x -C "$tree"
 file=golem-studio-install-$GOLEM_STUDIO_VERSION.sh
 scripts/build-installer.sh "$tree" "dist/$file"
@@ -46,7 +46,7 @@ bash ~/Downloads/$file
 After that, everything is in the **Golem Studio** app (app launcher or Stream Deck): start and stop,
 updates, verify, models, rollback and uninstall. The same as commands, for troubleshooting:
 
-**Move to the newest InvokeAI release** (app: Maintenance → Updates; no new installer needed; shows the changes, including a driver check, and asks first):
+**Update to the newest version** (app: Maintenance → Updates; shows what changes and asks first; no download by hand):
 \`\`\`
 golem-studio update
 \`\`\`
@@ -59,7 +59,7 @@ golem-studio uninstall
 or \`bash ~/Downloads/$file --uninstall\`
 
 The installer checks its own contents before touching anything and is safe to re-run. An upgrade
-stops InvokeAI (and closes the app) first if they're running, starts them again afterwards, and
+builds and tests what's new first, then stops InvokeAI and closes the app if they're running, starts them again, and
 never touches your config, models, images, workflows or settings. It doesn't upgrade local-ig, this tool's name up to 0.5.0: uninstall that
 first. Details: README.md, SETUP.md and the guides in docs/.
 

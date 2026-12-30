@@ -8,7 +8,7 @@ browser, on the rig or on the laptop.
 **The Golem Studio app is the one place to run it:** start and stop, adding models, updates, verify,
 rollback and uninstall. The `golem-studio` commands underneath are the engine the app drives.
 
-> **Status: v0.8.7, not yet checked on the rig** (0.8.6 is there now). This tool was called local-ig up
+> **Status: v0.9.0, not yet checked on the rig**. This tool was called local-ig up
 > to 0.5.0; nothing of the old name is used any more. The design is in [PLAN.md](PLAN.md); progress
 > is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
@@ -18,11 +18,11 @@ Download the one file on the latest GitHub release, `golem-studio-install-<versi
 then in a terminal on the rig:
 
 ```bash
-bash ~/Downloads/golem-studio-install-0.8.7.sh
+bash ~/Downloads/golem-studio-install-0.9.0.sh
 ```
 
 The same command upgrades an existing install in place. Everything else — what it downloads,
-upgrading, updating InvokeAI, rollback, uninstalling, and rebuilding after a reformat — is in
+updating, rollback, uninstalling, and rebuilding after a reformat — is in
 [SETUP.md](SETUP.md).
 
 ## Open the app and make something
@@ -44,7 +44,7 @@ other app). Launching it again while it's open brings the open window forward.
 |---|---|
 | See what it's doing | The Overview: VRAM (Invoke's own and everything else's), GPU load, uptime, the queue, the latest log lines. **Logs** has the full log. |
 | Add models you downloaded | The Overview offers files waiting in `~/Downloads`; or **Maintenance → Models → Add models**, or drop files on the Models page. See [docs/MODELS.md](docs/MODELS.md). |
-| Update InvokeAI, check the install, sync models, roll back, uninstall | **Maintenance** in the side rail: Updates, Verify, Models, Rollback, Uninstall |
+| Update, check the install, sync models, roll back, uninstall | **Maintenance** in the side rail: Updates, Verify, Models, Rollback, Uninstall |
 
 - **Closing the window (X) doesn't quit.** The app stays in the tray (a notification says so the
   first time); left-click the tray icon to show it. **Quit** is in the tray menu and the app menu

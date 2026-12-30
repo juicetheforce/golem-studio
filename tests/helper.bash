@@ -60,7 +60,7 @@ latest_release() {
 make_release() {
   local rel=$1 inv=$2 ver=${3:-0.0.1} f
   mkdir -p "$rel/lock" "$STUB_DIR/downloads"
-  for f in bin lib web systemd desktop config install.sh uninstall.sh README.md SETUP.md; do
+  for f in bin lib web systemd desktop config install.sh uninstall.sh README.md SETUP.md CHANGES.md; do
     cp -r "$REPO/$f" "$rel/"
   done
   mkdir -p "$rel/app" "$rel/docs"

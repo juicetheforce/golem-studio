@@ -4,10 +4,12 @@ job's event file, so closing or crashing the app can't interrupt an update or a 
 restarted app picks the job up again (`job list --json`).
 """
 import json
+import time
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
 POLL_MS = 250
+JUST_ENDED_S = 60
 
 
 class Job(QObject):
@@ -95,12 +97,18 @@ class Jobs(QObject):
         self.cli.query(["job", "run", *args], done)
 
     def reattach(self):
-        """After a restart: follow a job that's still running, if there is one."""
+        """After a restart: follow a job that's still running, if there is one. An update or rollback
+        closes the app and opens it again, so one that ended just now counts too: its page says how it went."""
+
+        def current(j):
+            just_ended = time.time() - (j.get("ended") or 0) < JUST_ENDED_S
+            return j.get("state") == "running" or (
+                j.get("state") == "done" and just_ended and j.get("command", "").split()[:1] in (["update"], ["rollback"]))
 
         def done(ok, data, err):
             if not ok or not data:
                 return
-            running = [j for j in data if j.get("state") == "running"]
+            running = [j for j in data if current(j)]
             if running:
                 j = max(running, key=lambda j: j.get("started") or 0)
                 self._adopt(j["id"], j["command"], j["events"])
