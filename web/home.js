@@ -35,7 +35,7 @@ function card(p, look, act) {
   const cover = el("span", { class: "cover", "aria-hidden": "true" }), golem = () => cover.replaceChildren(mark(look));
   // A cover that was chosen can be gone since; then it's the newest one, as without a choice.
   const show = (src, next) => cover.replaceChildren(el("img", { src, alt: "", onerror: next }));
-  const newest = () => (p.newest ? show(p.newest.thumb, golem) : golem());
+  const newest = () => (p.face ? show(p.face.thumb, golem) : golem());
   if (p.cover) show(`/api/v1/images/i/${encodeURIComponent(p.cover)}/thumbnail`, newest); else newest();
   const inside = [p.pictures ? words(p.pictures, "picture") : "", p.clips ? words(p.clips, "clip") : ""].filter(Boolean).join(", ") || "Nothing in it yet";
   return el("div", { class: "project" },

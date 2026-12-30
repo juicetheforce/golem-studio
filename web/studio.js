@@ -232,7 +232,9 @@ async function loadHome() {
     S.home.picture ? find(S.home.picture) : null]);
   // One that went to the bin isn't shown.
   const shows = chosen && projects.some((p) => p.id === chosen.board) ? chosen : null;
-  home = { cards, bytes, picture: shows || cards.find((p) => p.newest)?.newest || null };
+  // The cards are in the order they were opened, so the newest picture can be in any of them.
+  const newest = cards.map((p) => p.newest).filter(Boolean).reduce((a, b) => (a && a.at >= b.at ? a : b), null);
+  home = { cards, bytes, picture: shows || newest };
 }
 
 // Where you are is in the address, so the browser's own Back, a reload and a bookmark work: #project-<id>, or nothing for Home.
@@ -382,7 +384,8 @@ function keep(p, on) {
 }
 /** What you build on or download is kept without asking. */
 function keepUsed(list) {
-  for (const p of list.map((x) => byName(x?.name))) if (p && !p.used) star(p, true).then(render).catch(fail);
+  // One from another project isn't among `pics`, but is kept all the same.
+  for (const p of list.map((x) => byName(x?.name) || x)) if (p && !p.used) star(p, true).then(render).catch(fail);
 }
 
 function remove(names) {

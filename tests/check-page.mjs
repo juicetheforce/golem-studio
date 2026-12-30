@@ -681,15 +681,29 @@ if (await page.locator("#ref").getByRole("button", { name: "Remove" }).count()) 
 await button("Choose a picture").click();
 await page.locator("#dialog select").selectOption({ label: "Style tests" });
 await page.waitForFunction(() => document.querySelectorAll("#dialog .thumbs button").length === 6);
-await page.locator("#dialog .thumbs button").first().click();
+await page.locator("#dialog .thumbs button").last().click();
 await page.locator("#ref img").waitFor();
 await wait(700);
 await page.reload();
 await isTotal(inFirst - 2);
 await page.getByRole("button", { name: /^New picture/ }).click();
 say(await page.locator("#ref img").count() === 1 && await page.locator("#stage .whole").isVisible(), "a picture from another project can be the reference, also after a reload");
+const refName = Object.values(JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio")).projects).find((p) => p.ref).ref;
+const kept = async () => (await onBoard("Golem Studio: Style tests")).find((i) => i.image_name === refName)?.starred;
+const keptBefore = await kept();
+const make = page.getByRole("button", { name: /^Make (\d+ pictures|1 picture|it)$/ }), many = parseInt((await make.textContent()).match(/\d+/)?.[0] || 1);
+await make.click();
+for (let i = 0; i < 40 && !await kept(); i++) await wait(250);
+say(keptBefore === false && await kept(), "using a picture from another project keeps it there");
+await isTotal(inFirst - 2 + many);
 
+// The newest picture isn't in the project opened last, nor a kept one.
+await page.locator("#which").selectOption({ label: "Style tests" });
+await isTotal(6);
 await page.locator("#home-open").click();
+await page.locator(".hero img").waitFor();
+const newestOf = [...await onBoard("Golem Studio"), ...await onBoard("Golem Studio: Style tests")].reduce((a, b) => (a.created_at >= b.created_at ? a : b));
+say(!newestOf.starred && (await page.locator(".hero img").getAttribute("src")).includes(newestOf.image_name), "Home shows the newest picture of all the projects");
 await card("Style tests").getByRole("button", { name: /^Options/ }).click();
 await button("Rename").click();
 await page.locator("#name").fill("Archers");

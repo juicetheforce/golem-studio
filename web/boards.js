@@ -93,8 +93,9 @@ export async function deleteProject(id) {
   await api("DELETE", `v1/boards/${encodeURIComponent(id)}?include_images=false`);
 }
 
-/** What a project's card shows: how much is in it, and its newest picture, a kept one if there is one. */
+/** What Home shows of a project: how much is in it, a picture for its card (the newest kept one, if there is one) and its newest picture. */
 export async function peek(id) {
-  const [images, videos] = await some(id, 1, true);
-  return { pictures: images.total, clips: videos.total, newest: images.items[0] ? known(images.items[0]) : null };
+  const [[images, videos], [latest]] = await Promise.all([some(id, 1, true), some(id, 1, false)]);
+  const first = (r) => (r.items[0] ? known(r.items[0]) : null);
+  return { pictures: images.total, clips: videos.total, face: first(images), newest: first(latest) };
 }
