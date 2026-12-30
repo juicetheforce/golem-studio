@@ -91,6 +91,7 @@ const FORM = [
 /** For each kind of work: what each step of the slider adds to the one before. Step 0 is the seed alone. */
 export const VARIETY = {
   new: [["Pose", POSE], ["camera", CAMERA], ["expression", MOOD], ["light", LIGHT]],
+  close: [["Light", LIGHT], ["expression", MOOD], ["pose", POSE]],
   face: [["Where the head and eyes point", HEAD], ["expression", MOOD], ["the face itself", FEATURES]],
   part: [["Finish", DETAIL], ["shape", FORM]],
 };

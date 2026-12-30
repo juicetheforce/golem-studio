@@ -1,6 +1,6 @@
 # golem-studio progress (handoff)
 
-Last updated 2026-12-30 (0.8.5 is on the rig, being checked; 0.8.6 in progress). Up to 0.5.0 the project was
+Last updated 2026-12-30 (0.8.5 is on the rig; 0.8.6 is built, not yet on the rig). Up to 0.5.0 the project was
 called local-ig; older entries below use the new name throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
@@ -130,9 +130,16 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   can twitch while dragging: a loose box or a click, and InvokeAI's own `segment_anything` step (SAM 2.1 large)
   finds the edges. It replaces the click-to-zoom idea, which the wheel zoom made pointless. "Rub out" is now
   "Unpaint". The installer puts the launcher entry in place with a move, so KDE notices a new icon.
-  To check on the rig: the model's download, how well it finds armour and interrupted hair, and the launcher icon.
-- **0.8.6**, in progress: a progress bar for that download (the owner missed one). InvokeAI reports it only as
-  socket.io events, so `downloads()` in `web/base.js` listens to those while it runs.
+  On the rig 2026-12-30: useful, but it grabbed far too much; boxes around hair went better. The launcher icon is
+  still to be confirmed.
+- **0.8.6**, built 2026-12-30, from that test: a progress bar for the download (InvokeAI reports it only as
+  socket.io events, so `downloads()` in `web/base.js` listens to those while it runs); our own picking step
+  (`lib/studio_pick.py`), because InvokeAI's merges the model's three guesses into the biggest; **Smaller**, **Bigger**
+  and a click to leave a spot out; **Reference picture** as the top choice under Style in New picture; and explanations
+  behind a "?" instead of lines of text. The picking model was tried for real, on a CPU, on the hero picture.
+  To check on the rig: picks on armour, and how near **Copy closely** stays to its reference.
+- **Next, agreed 2026-12-30:** a home page and separate projects, mockup first, before any 3D work. At the end: a
+  wiki stored with the tool, with "Learn more" in each "?".
 - Open idea for the owner: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the
   plan: ultrawide wallpapers (PLAN.md §12).

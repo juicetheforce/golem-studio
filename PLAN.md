@@ -432,7 +432,7 @@ when the phase starts.
 | **The one-picture screen (0.8.0)** | Change a part, another angle, clips, 4K, six styles, undo and a bin (§18) | **Done.** Released 2026-12-29; passed on the rig |
 | **More say in the results (0.8.2)** | How many (1 to 16), Variety, Make it 4K and Download where they are easy to find, New picture first, no left column, Keep (§18) | Built 2026-12-29; rig check pending |
 | **Picture stacks (0.8.3)** | Kept pictures and a stack per set in the strip, and the family of the picture on screen; 0.8.4: stacks spread out in their row, the family sits under the editor, and an edit history (§18) | **Done.** 0.8.4 passed on the rig 2026-12-30 |
-| **Pick a piece (0.8.5)** | A loose box or a click paints a thing along its own edges, for changing a part (§18) | Built 2026-12-30; rig check pending |
+| **Pick a piece (0.8.5)** | A loose box or a click paints a thing along its own edges, for changing a part (§18) | Built 2026-12-30; took too much on the rig, so 0.8.6 picks better |
 | Later | Ultrawide wallpapers (§12), reworked as a Canvas procedure | Not started |
 
 ## 15. How the InvokeAI switch was decided (2026-09-28)
@@ -536,11 +536,15 @@ API, everything about models in `web/recipes.js`, the same checks before a new I
 - **0.8.1** took the left column out, with its "current" picture and named parts: naming areas took longer than
   it saved. The picture you click is the one every action works on. Clicking to zoom to a part
   was planned next and dropped: the wheel does that.
-- **0.8.5, Pick a piece:** InvokeAI's `segment_anything` step (SAM 2.1 large, Apache-2.0, 0.9 GB) turns a box or a
-  point into a mask, which becomes one more mark beside the brush strokes. The step joins the model's three
-  guesses into one, so a click tends to take the bigger thing; a box is more exact. InvokeAI downloads the model the
-  first time the step runs, so the page asks first. Finding things by name ("hair") would need Grounding DINO too;
+- **0.8.5, Pick a piece:** SAM 2.1 large (Apache-2.0, 0.9 GB) turns a box or a point into a mask, which becomes one
+  more mark beside the brush strokes. InvokeAI downloads the model the first time a step needs it, so the page asks first.
+  Since 0.8.6 the step is our own, `golem_studio_pick` in `lib/studio_pick.py`: InvokeAI's `segment_anything` joins the
+  model's three guesses into one, which is always the biggest, and can't take "not this" clicks.
+  `lib/studio_server.py` registers it when InvokeAI starts; if a new InvokeAI breaks it, only picking stops working. Finding things by name ("hair") would need Grounding DINO too;
   only if boxes turn out not to be enough.
+- **0.8.6, reference pictures:** the top choice under Style in New picture. **Copy closely** and **Same character** are
+  FLUX.3 with the picture as its reference; only the words and the shape differ. **Style only** is Krea.
+- **Wording (the owner's rule):** simple labels that say what the thing does; explanations go behind a "?".
 - **Waits, on purpose:** naming parts by itself, "Follow the steps", a painted finish for faces, anything 3D.
 - **Tested without a graphics card:** `tests/check-graphs.mjs` (a real InvokeAI 7.0.1 accepts every graph)
   and `tests/check-page.mjs` (every action in a real browser, with the big models swapped for a flat colour).

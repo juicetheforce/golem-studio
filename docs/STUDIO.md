@@ -66,6 +66,8 @@ stops them; after the next start they carry on, or press **Download** again. The
 **Pick a piece** paints along a thing's own edges, so you don't need a steady hand. Drag a loose box around
 it, or click on it; a click where the mouse slips a little is still a click. A box is usually more exact, and for
 a click it helps to zoom in on the thing first.
+- **It took too much?** Click a painted spot to leave that out, or press **Smaller**. **Bigger** takes more. The
+  model makes up to three guesses of different sizes, and these two buttons step through them. They work on the last pick.
 - **Each pick adds to what's painted.** For something that disappears behind other things, such as long hair behind
   an arm, pick the bits one after another. **Undo** takes off the last one.
 - **Fix up the rest by hand** with **Paint** and **Unpaint**. Very fine strands and see-through things are the likeliest
@@ -121,8 +123,15 @@ old they are, and check the result: these must be clearly adults.
 
 - **Style:** Semi-realistic, Realistic, Anime, 3D animated, Cartoon or Comic book. Each has starting
   words that go in front of your request. You can edit them, and put the original words back.
-- **Best quality** is MOSS-Image, about 50 seconds a picture. **Quick draft** is FLUX.3, about 7.
-- **Go by a picture** takes the colours and finish of a picture you choose. It needs the Krea set.
+- **Reference picture**, right under the style: go on from a picture you like. Choose one there, or press
+  **Use as reference** beside any open picture. Then say how to use it:
+  - **Copy closely:** the same picture, with only the changes you ask for. With nothing in the box you get small
+    variations of it. It keeps the picture's own style and shape, so those choices go away.
+  - **Same character:** the same design and gear, in a new picture.
+  - **Style only:** the colours and finish, for anything you ask for. It needs the Krea set, and a slider says how
+    strongly.
+- **Best quality** is MOSS-Image, about 50 seconds a picture. **Quick draft** is FLUX.3, about 7. **Copy closely** and
+  **Same character** always use FLUX.3.
 
 ## Another angle, Make it move, 4K
 

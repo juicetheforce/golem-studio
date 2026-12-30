@@ -26,11 +26,11 @@ export function picture(url, ready) {
 }
 
 /**
- * A picked piece as a mark: { m: its shape, b: where it goes, [x, y, w, h] }. `img` is the engine's mask, white where the
- * piece is, for the part `box` (in pixels) of a picture `width` wide. It gets a little wider all round, so no rim of what
+ * A picked piece as a mark: { m: its shape, b: where it goes, [x, y, w, h] }. `img` is the engine's answer, with a
+ * guess in each colour (`guess`: 0, 1 or 2), for the part `box` (in pixels) of a picture `width` wide. It gets a little wider all round, so no rim of what
  * was there is left. Null if there's nothing in it.
  */
-export function piece(img, box, width) {
+export function piece(img, box, width, guess) {
   const bw = box.x_max - box.x_min, bh = box.y_max - box.y_min, k = Math.min(1, 1600 / Math.max(bw, bh)), w = Math.max(1, Math.round(bw * k)), h = Math.max(1, Math.round(bh * k));
   const blank = () => Object.assign(document.createElement("canvas"), { width: w, height: h });
   const c = blank(), g = c.getContext("2d", { willReadFrequently: true });
@@ -38,8 +38,8 @@ export function piece(img, box, width) {
   const all = g.getImageData(0, 0, w, h), d = all.data;
   let count = 0;
   for (let i = 0; i < d.length; i += 4) {
-    d[i + 3] = d[i];
-    if (d[i] > 127) count += 1;
+    d[i + 3] = d[i + guess];
+    if (d[i + 3] > 127) count += 1;
     d[i] = d[i + 1] = d[i + 2] = 0;
   }
   if (count < 40) return null;
@@ -47,7 +47,13 @@ export function piece(img, box, width) {
   const wide = blank(), o = wide.getContext("2d"), room = Math.max(1.5, Math.sqrt(count) * 0.015);
   o.drawImage(c, 0, 0);
   for (let i = 0; i < 16; i++) o.drawImage(c, Math.cos((i * Math.PI) / 8) * room, Math.sin((i * Math.PI) / 8) * room);
-  return { m: wide, b: [box.x_min / width, box.y_min / width, bw / width, bh / width] };
+  return { m: wide, b: [box.x_min / width, box.y_min / width, bw / width, bh / width], n: count };
+}
+
+/** Is the point [x, y] painted by this picked piece? */
+export function covers({ m, b }, [x, y]) {
+  const at = [Math.floor(((x - b[0]) / b[2]) * m.width), Math.floor(((y - b[1]) / b[3]) * m.height)];
+  return at.every((v, i) => v >= 0 && v < (i ? m.height : m.width)) && m.getContext("2d").getImageData(...at, 1, 1).data[3] > 127;
 }
 
 /** Draw painted marks. Each is a stroke, { r: half its width, p: points, e: true when it takes paint off }, or a picked piece. */

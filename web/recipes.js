@@ -148,6 +148,9 @@ export const NEW_REQUEST = "A bored war goddess, a tall adult woman in her thirt
 // 0.8.0's, which fixed the pose and the camera. Someone who never changed it gets the new one.
 export const OLD_REQUEST = NEW_REQUEST.replace("she carries an", "she leans on an").replace("feet, plain", "feet, low camera angle, plain");
 
+// What "Copy closely" asks for, before what should be different.
+const COPY = "Picture 1 again: the same composition, camera angle, pose, character, design, colours and painting style.";
+
 // Goes with a request when the area is not drawn completely new.
 const KEEP_SHAPE = " Keep its outline, pose and position exactly as they are.";
 
@@ -431,12 +434,15 @@ export const RECIPES = {
     title: "New picture",
     count: 4,           // the usual number; the page offers 1 to MAX_TRIES
     needs: (s) => ({ moss: SETS.best.models, krea: SETS.krea.models, flux: ["flux", "fluxVae", "qwenText", ...(s.helper && !s.caption ? ["fluxHelper"] : [])] })[newEngine(s)],
-    // s.words: the style's starting words. s.picture and s.take ("design" or "style"): one to go by.
+    // s.words: the style's starting words. s.picture: a reference, and s.take: "close" (the same picture, but for what the
+    // request changes; its own look and shape, so no style), "design" (the same character) or "style" (only its look).
     build(s, m, board) {
-      const { w, h } = SHAPES[s.shape], engine = newEngine(s), g = new Graph();
+      const close = s.picture && s.take === "close", engine = newEngine(s), g = new Graph();
+      const { w, h } = close ? sameShape(s.picture.width, s.picture.height) : SHAPES[s.shape];
       const pictures = s.picture ? [[plain(g, "like_1", s.picture.name), "image"]] : [];
-      let prompt = `${s.words.trim()} ${s.prompt.trim()}`.trim();
-      if (engine === "flux" && pictures.length && !/\bpicture\s+1\b/i.test(prompt)) prompt += " Same design and proportions as in picture 1.";
+      const asked = s.prompt.trim();
+      let prompt = close ? `${COPY} ${asked ? `Change only this: ${asked}` : "Only small details differ."}` : `${s.words.trim()} ${asked}`.trim();
+      if (!close && engine === "flux" && pictures.length && !/\bpicture\s+1\b/i.test(prompt)) prompt += " Same design and proportions as in picture 1.";
       draw(g, engine, m, { prompt, caption: s.caption, helper: s.helper, w, h, pictures, strength: s.strength });
       g.save("new", board, {
         generation_mode: { moss: "moss_image_txt2img", krea: "krea2_txt2img", flux: "flux3_txt2img" }[engine], positive_prompt: prompt, width: w, height: h,
@@ -543,17 +549,15 @@ export function batchFor(recipe, settings, models, board, seeds, about = {}) {
 export const PICKER = { name: "Segment Anything 2.1", gb: 0.9, repo: "facebook/sam2.1-hiera-large" };
 
 /**
- * Find the piece at a place in a picture: `where` is { box } or { point }, in pixels of the part `cut` of it. The
- * result is a mask of that part, white where the piece is. It goes in front of whatever is waiting to be drawn.
+ * Find a piece in the part `cut` of a picture: in `box`, or under the first of `points` ({ x, y, keep }; keep: false is a
+ * spot that doesn't belong to it). All in pixels of that part. lib/studio_pick.py answers with three guesses in one
+ * picture. It goes in front of whatever is waiting to be drawn.
  */
-export function pickFor(name, cut, where) {
-  const at = where.box ? { bounding_boxes: [where.box] } : { point_lists: [{ points: [{ ...where.point, label: 1 }] }] };
+export function pickFor(name, cut, { box = null, points = [] }) {
   const g = new Graph();
   g.add("cut", "crop_image_to_bounding_box", { image: { image_name: name }, bounding_box: cut });
-  g.add("find", "segment_anything", { model: "segment-anything-2-large", ...at, apply_polygon_refinement: false, mask_filter: "all" });
+  g.add("find", "golem_studio_pick", { ...(box ? { box } : {}), points: points.map((p) => [p.x, p.y, p.keep]) });
   g.link("cut", "image", "find", "image");
-  g.add("found", "tensor_mask_to_image");
-  g.link("find", "mask", "found", "mask");
   return { prepend: true, batch: { origin: "studio:pick", destination: "studio", runs: 1, graph: { id: "studio-pick", nodes: g.nodes, edges: g.edges }, data: [] } };
 }
 

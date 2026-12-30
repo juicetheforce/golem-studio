@@ -19,7 +19,7 @@ setup() {
 
 @test "install puts the page in place, and an upgrade drops files that are gone" {
   "$REL1/install.sh"
-  [ -f "$H/lib/studio_server.py" ] && [ -f "$H/web/index.html" ] && [ -f "$H/web/recipes.js" ]
+  [ -f "$H/lib/studio_server.py" ] && [ -f "$H/lib/studio_pick.py" ] && [ -f "$H/web/index.html" ] && [ -f "$H/web/recipes.js" ]
   touch "$H/web/old.js"
   "$REL1/install.sh"
   [ ! -e "$H/web/old.js" ]

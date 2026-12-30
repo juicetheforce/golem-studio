@@ -64,6 +64,7 @@ const cases = [
   ["new", { ...fresh, engine: "flux", caption: "written by hand" }],
   ["new", { ...fresh, engine: "krea" }],
   ["new", { ...fresh, picture, take: "design" }],
+  ["new", { ...fresh, picture, take: "close", prompt: "", kind: "close", vary: 3 }],
   ["new", { ...fresh, picture, take: "style", strength: 1.4 }],
   ...Object.values(ANGLES).map((a) => ["angle", { prompt: a.request, shape: "same", pictures: [picture], helper: false }]),
   ["angle", { prompt: "picture 1 and picture 2", shape: "tall", pictures: [picture, picture, picture], helper: true }],
@@ -94,7 +95,7 @@ for (const [recipe, settings] of cases) {
     say(false, `${label}\n${e.message}`);
   }
 }
-for (const where of [{ box: { x_min: 20, y_min: 30, x_max: 200, y_max: 300 } }, { point: { x: 100, y: 120 } }]) {
+for (const where of [{ box: { x_min: 20, y_min: 30, x_max: 200, y_max: 300 } }, { points: [{ x: 100, y: 120, keep: true }, { x: 30, y: 40, keep: false }] }]) {
   const r = await api("POST", "v1/queue/default/enqueue_batch", pickFor(picture.name, { x_min: 0, y_min: 0, x_max: 400, y_max: 400 }, where));
   say(r.enqueued === 1, `graph: pick a piece ${JSON.stringify(where)}`);
   await api("PUT", "v1/queue/default/cancel_by_batch_ids", { batch_ids: [r.batch.batch_id] });
