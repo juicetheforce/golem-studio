@@ -22,6 +22,10 @@ export const MODELS = {
     // Not a web link: InvokeAI sends the saved Hugging Face sign-in only for repo::file sources.
     source: "black-forest-labs/flux-3-image-klein-comfy::diffusion_models/flux3-image-klein-int8-convrot.safetensors",
   },
+  fluxHelper: {
+    name: "FLUX.3 Prompt Upsampler (int8)", gb: 9.7, base: "any", type: "text_llm", gated: true,
+    source: "black-forest-labs/flux-3-image-klein-comfy::text_encoders/qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors",
+  },
   fluxVae: {
     name: "FLUX.2 VAE", gb: 0.35, base: "flux2", type: "vae",
     source: "black-forest-labs/FLUX.2-klein-4B::vae",
