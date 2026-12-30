@@ -1,6 +1,6 @@
 # golem-studio progress (handoff)
 
-Last updated 2026-12-30 (0.8.5 is on the rig; 0.8.6 is built, not yet on the rig). Up to 0.5.0 the project was
+Last updated 2026-12-30 (0.8.6 is released, its rig check pending; 0.8.7 is built). Up to 0.5.0 the project was
 called local-ig; older entries below use the new name throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
@@ -138,8 +138,10 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   and a click to leave a spot out; **Reference picture** as the top choice under Style in New picture; and explanations
   behind a "?" instead of lines of text. The picking model was tried for real, on a CPU, on the hero picture.
   To check on the rig: picks on armour, and how near **Copy closely** stays to its reference.
-- **Next, agreed 2026-12-30:** a home page and separate projects, mockup first, before any 3D work. At the end: a
-  wiki stored with the tool, with "Learn more" in each "?".
+- **0.8.7**, built 2026-12-30, from a mockup the owner approved: a home page and separate projects, before 3D adds many
+  more files. `web/boards.js` has the projects (each is a board of InvokeAI's), `web/home.js` draws the home page, and
+  `lib/studio_server.py` answers `/studio/size`. To check on the rig: everything from before is in the first project.
+- **At the end:** a wiki stored with the tool, with "Learn more" in each "?".
 - Open idea for the owner: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the
   plan: ultrawide wallpapers (PLAN.md §12).

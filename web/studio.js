@@ -1,7 +1,7 @@
 // Golem Studio's page. It talks straight to InvokeAI's own API on the same address; there is no
-// server code of ours behind it. The pictures are InvokeAI's, on the board "Golem Studio", and deleted
-// ones wait on "Golem Studio bin". What else has to last (the current picture, named parts, the
-// words typed) is in S, which is kept on that machine too, so it's the same from every computer.
+// server code of ours behind it but the size of the pictures' folder. The pictures are InvokeAI's, on one board for each
+// project (boards.js). What else has to last (each project's current picture, the words typed) is in S, which is kept on
+// that machine too, so it's the same from every computer.
 import {
   RECIPES, SETS, SHAPES, STYLES, ANGLES, NEW_REQUEST, MOVE_REQUEST, MAX_REFS, MAX_TRIES, MAX_SEED, BIG,
   batchFor, seedsFrom, bigSize, cutFor, newEngine, OLD_REQUEST, ERASE_REQUEST, PICKER, pickFor,
@@ -12,8 +12,10 @@ import * as eye from "./view.js";
 import { VARIETY, THIS_ONE, varies } from "./variety.js";
 import { mark } from "./logo.js";
 import { topRow, madeFrom, family, history, shortName } from "./stacks.js";
+import * as store from "./boards.js";
+import { BIN, OLD_BOARDS, isImage, known, allBoards, board, inOrder, onBoard, moveTo, find } from "./boards.js";
+import { drawHome } from "./home.js";
 
-const BOARD = "Golem Studio", BIN = "Golem Studio bin", OLD_BOARDS = ["New concept", "Show her back", "Make her walk"];
 const PAGE = 300, FAST = 1200, SLOW = 6000;     // pictures at a time; ms between looks while busy, and otherwise
 const LOOKS = {
   lagoon: ["Lagoon", "Navy with teal", ["#0f1722", "#182434", "#1b4250", "#45c4c6"]],
@@ -31,6 +33,8 @@ const TOOLS = {
 
 const fresh = () => ({
   look: "lagoon", current: null, ref: null, batches: [],
+  projects: {},           // project id → { current, ref, cover, opened, and name for the first one }
+  home: { tips: true, picture: null },
   style: "semi-realistic", words: {},
   ask: { change: "", new: NEW_REQUEST, like: "", move: MOVE_REQUEST, angle: {} },
   opt: {
@@ -51,7 +55,7 @@ const TAKE = [
   ["design", "Same character", "the same design and gear, in a new picture."],
   ["style", "Style only", "the colours and finish, for anything you ask for. Uses the Krea model."],
 ];
-const reference = () => { const p = byName(S.ref); return isImage(p) ? p : null; };
+const reference = () => { const p = byName(S.ref) || (away?.name === S.ref ? away : null); return isImage(p) ? p : null; };
 const copying = () => !!reference() && S.opt.take === "close";
 const redrawn = () => REDRAW.reduce((a, b) => (Math.abs(b[0] - S.opt.amount) < Math.abs(a[0] - S.opt.amount) ? b : a));
 const V = { tool: "change", batch: null, one: null };
@@ -64,7 +68,14 @@ let selected = [], lastPicked = null, past = [], future = [];
 let jobs = new Map(), previews = new Map(), litter = new Set(), sending = false, message = "";
 const about = new Map();        // picture → what was saved with it
 
-const save = () => remember(S, fail);
+let project = /^#project-([\w-]+)$/.exec(location.hash)?.[1] || null;      // the open one; none on the home page
+let projects = [], home = null, last = null, remembered = false;            // last: the project open before Home
+let away = null;                // the reference picture, when it isn't among `pics`
+
+const save = () => {
+  if (project && loaded) S.projects[project] = { ...S.projects[project], current: S.current, ref: S.ref };
+  remember(S, fail);
+};
 const byName = (name) => pics.find((p) => p.name === name) || null;
 const current = () => byName(S.current);
 const madeAs = (name) => about.get(name)?.studio;
@@ -73,16 +84,6 @@ const shown = () => (V.one ? byName(V.one) : current());
 const rootOf = (name) => about.get(name)?.studio?.root || name;
 const ratioOf = (p) => p.height / p.width;
 const small = (p) => Math.max(p.width, p.height) < BIG;
-const isImage = (p) => p && !p.video;
-
-/** InvokeAI's record of a picture or clip, as the page uses it. */
-function known(dto) {
-  const name = dto.image_name || dto.video_name, video = !!dto.video_name, kind = video ? "videos" : "images";
-  return {
-    name, video, width: dto.width, height: dto.height, at: dto.created_at, used: dto.starred, mine: dto.image_category === "user",
-    url: `/api/v1/${kind}/i/${encodeURIComponent(name)}/full`, thumb: `/api/v1/${kind}/i/${encodeURIComponent(name)}/thumbnail`,
-  };
-}
 
 /** Everything saved with a picture: its request, seed and where it came from. Read once. */
 async function learn(name) {
@@ -136,7 +137,7 @@ function go({ on, ...to }, keepView = false) {
 }
 
 function back() {
-  if (!trail.length) return;
+  if (!trail.length) { visit(null); return; }
   const { on, ...was } = trail.pop();
   Object.assign(V, was);
   work(on);
@@ -189,60 +190,182 @@ function fail(e) { toast(e.message, false, true); }
 
 // --- pictures and boards ----------------------------------------------------------------------------
 
-let boards = null;
-/** Every board by name. Read once, and made once, however many ask at the same time. */
-function allBoards() {
-  boards ??= api("GET", "v1/boards/?all=true").catch((e) => { boards = null; throw e; });
-  return boards;
-}
-const making = {};
-function board(name) {
-  making[name] ??= (async () => {
-    const found = (await allBoards()).find((b) => b.board_name === name && !b.archived);
-    return (found || await api("POST", "v1/boards/?board_name=" + encodeURIComponent(name))).board_id;
-  })().catch((e) => { delete making[name]; throw e; });
-  return making[name];
-}
-
-/** The kept ones first, then the rest, each newest first. */
-const inOrder = (list) => list.sort((x, y) => (!!y.used - !!x.used) || (x.at < y.at ? 1 : x.at > y.at ? -1 : 0));
-
-async function onBoard(id, count) {
-  const read = (keptFirst) => {
-    const q = `board_id=${encodeURIComponent(id)}&is_intermediate=false&limit=${count}&offset=0&order_dir=DESC&starred_first=${keptFirst}`;
-    return Promise.all([api("GET", "v1/images/?" + q), api("GET", "v1/videos/?" + q)]);
-  };
-  const [a, b] = await read(true);
-  let items = [...a.items, ...b.items];
-  // With more than fits, a page full of kept ones would leave out what was just made, so read the newest as well.
-  if (a.total > a.items.length || b.total > b.items.length) items = [...items, ...(await read(false)).flatMap((r) => r.items)];
-  const list = inOrder([...new Map(items.map(known).map((p) => [p.name, p])).values()]);
-  return { list, total: a.total + b.total };
-}
-
+/** Read the pictures of the open project. */
 async function loadPictures() {
-  const [work, thrown] = await Promise.all([board(BOARD).then((id) => onBoard(id, limit)), board(BIN).then((id) => onBoard(id, 500))]);
+  const id = project;
+  if (!id) return;
+  const binned = await board(BIN), [work, thrown] = await Promise.all([onBoard(id, limit), onBoard(binned, 500)]);
+  const here = (name) => work.list.find((p) => p.name === name) || null;
+  // The current picture and the reference picture can be older than the ones shown, and a reference can be another project's.
+  const now = S.current && !here(S.current) ? await find(S.current) : null, ref = S.ref && !here(S.ref) ? await find(S.ref) : null;
+  if (project !== id) return;         // another one was opened meanwhile
+  if (now?.board === id) work.list.push(now);
+  if (S.current && !here(S.current)) S.current = null;
+  away = ref && ref.board !== binned ? ref : null;
+  if (S.ref && !here(S.ref) && !away) S.ref = null;
   pics = work.list;
   total = work.total;
   bin = thrown.list;
-  // The current picture and the reference picture can be older than the ones shown.
-  for (const key of ["current", "ref"]) {
-    if (!S[key] || byName(S[key])) continue;
-    try {
-      const p = known(await api("GET", "v1/images/i/" + encodeURIComponent(S[key])));
-      if (bin.some((b) => b.name === p.name)) S[key] = null; else pics.push(p);
-    } catch (e) { if (e.status !== 404) throw e; S[key] = null; }
-  }
   if (!S.current) { S.current = pics.find(isImage)?.name || null; marks = painted.get(S.current) || []; }
   selected = selected.filter(byName);
   await learnAll();
+  if (project !== id || loaded) return;
   loaded = true;
+  S.projects[id] = { ...S.projects[id], opened: Date.now() };
+  save();
 }
 
-async function moveTo(name, list) {
-  const id = await board(name), images = list.filter(isImage).map((p) => p.name), videos = list.filter((p) => p.video).map((p) => p.name);
-  if (images.length) await api("POST", "v1/board_images/batch", { board_id: id, image_names: images });
-  for (const v of videos) await api("POST", "v1/videos/board", { board_id: id, video_name: v });
+// --- projects and the home page ------------------------------------------------------------------------
+
+const nameOfProject = (id) => projects.find((p) => p.id === id)?.name || "";
+const firstProject = () => projects.find((p) => p.first)?.id;
+/** Whether a batch belongs to the open project. Those from before there were projects are the first one's. */
+const ours = (b) => (b.project || firstProject()) === project;
+
+async function loadProjects() { projects = await store.projects(S.projects); }
+
+async function loadHome() {
+  await loadProjects();
+  const [cards, bytes, chosen] = await Promise.all([
+    Promise.all(projects.map(async (p) => ({ ...p, ...(await store.peek(p.id)) }))),
+    fetch("size", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((r) => r?.bytes ?? null).catch(() => null),
+    S.home.picture ? find(S.home.picture) : null]);
+  // One that went to the bin isn't shown.
+  const shows = chosen && projects.some((p) => p.id === chosen.board) ? chosen : null;
+  home = { cards, bytes, picture: shows || cards.find((p) => p.newest)?.newest || null };
+}
+
+// Where you are is in the address, so the browser's own Back, a reload and a bookmark work: #project-<id>, or nothing for Home.
+const address = () => /^#project-([\w-]+)$/.exec(location.hash)?.[1] || null;
+const visit = (id) => { if (address() === id) enter(id); else location.hash = id ? "project-" + id : ""; };
+
+/** What was open in project `id` when it was left. */
+function takeUp(id) {
+  const was = S.projects[id] || {};
+  // Up to 0.8.6 there was one project, and these two stood by themselves.
+  const old = id === firstProject();
+  S.current = ("current" in was ? was.current : old && S.current) || null;
+  S.ref = ("ref" in was ? was.ref : old && S.ref) || null;
+  marks = painted.get(S.current) || [];
+}
+
+/** Open a project, or Home without one. */
+function enter(id) {
+  if (id === project) return;
+  if (project) {
+    save();
+    if (S.current) painted.set(S.current, marks);
+    last = project;
+  }
+  if ($("dialog").open) $("dialog").close();
+  full = false;
+  trail = []; selected = []; pics = []; view = null; message = ""; limit = PAGE; showAll = false; compare = false; away = null;
+  hush();
+  spread.strip = spread.family = null;
+  extra = { like: null, more: [], caption: "", captionOf: null };
+  Object.assign(V, { tool: "change", batch: null, one: null });
+  // Undo stays with the project it was done in.
+  if (id && id !== last) { past = []; future = []; }
+  loaded = false;
+  home = null;
+  project = id;
+  if (id && remembered) takeUp(id);
+  render();
+  scrollTo(0, 0);
+  look();
+}
+
+/** Ask for a project's name. */
+function askName(title, value, label, done) {
+  const input = el("input", { type: "text", id: "name", value, maxLength: 60, autocomplete: "off" });
+  dialog(title, el("form", { class: "stack loose", onsubmit: (e) => { e.preventDefault(); const name = input.value.trim(); if (!name) { input.focus(); return; } $("dialog").close(); done(name).catch(fail); } },
+    el("div", { class: "stack" }, el("label", { htmlFor: "name" }, "Name"), input), el("div", {}, el("button", { class: "main" }, label))));
+  input.focus();
+  input.select();
+}
+
+/** Make a project and give its id. */
+async function makeProject(name) {
+  const id = await store.createProject(name);
+  S.projects[id] = { current: null, ref: null, opened: Date.now() };
+  save();
+  await loadProjects();
+  return id;
+}
+const newProject = () => askName("New project", "", "Create it", async (name) => { visit(await makeProject(name)); });
+
+async function refreshHome() {
+  if (project) return;
+  await loadHome();
+  render();
+}
+
+function projectOptions(p) {
+  const rename = () => askName("Rename the project", p.name, "Save", async (name) => {
+    if (p.first) { S.projects[p.id] = { ...S.projects[p.id], name }; save(); } else await store.renameProject(p.id, name);
+    await refreshHome();
+  });
+  const cover = async () => {
+    const got = await pickPicture(`Cover of ${p.name}`, false, p.id);
+    if (!got) return;
+    S.projects[p.id] = { ...S.projects[p.id], cover: got.name };
+    save();
+    await refreshHome();
+  };
+  const remove = async () => {
+    $("dialog").close();
+    try {
+      await store.deleteProject(p.id);
+      delete S.projects[p.id];
+      save();
+      toast(p.pictures + p.clips ? `${p.name} is deleted. Its pictures are in the bin.` : `${p.name} is deleted`);
+    } catch (e) { fail(e); }
+    await refreshHome().catch(fail);
+  };
+  const busy = waiting().some((i) => i.batch.project === p.id);
+  const sure = () => dialog(`Delete ${p.name}?`, p.pictures + p.clips ? el("p", {}, "Its pictures go to the bin. You can put them back into another project from there.") : null,
+    el("div", { class: "row" }, button("Delete it", remove, { class: "main" }), button("Keep it", () => $("dialog").close())));
+  dialog(p.name, el("div", { class: "row" }, button("Rename", rename), button("Change the cover", () => cover().catch(fail), { disabled: !p.pictures }),
+    button("Delete", sure, { disabled: p.first || busy })), p.first ? el("p", { class: "why" }, "The first project can't be deleted, but you can rename it.") : busy ? el("p", { class: "why" }, "It can be deleted once nothing is being drawn for it.") : null);
+}
+
+const moveButton = (p) => button("Move to another project", () => moveOut([p.name]));
+
+/** Move pictures from the open project to another one. */
+function moveOut(names) {
+  const list = names.map(byName).filter(Boolean), from = project;
+  if (!list.length) return;
+  const to = async (id) => {
+    const before = S.current, title = nameOfProject(id);
+    $("dialog").close();
+    selected = [];
+    await perform(async () => {
+      await moveTo(id, list);
+      forgetCover(from, names);
+      await gone(names);
+      toast(`${words(list.length, "picture")} moved to ${title}`, true);
+    }, async () => {
+      await moveTo(from, list);
+      await loadPictures();
+      if (names.includes(before)) work(before);
+      save();
+    });
+  };
+  dialog(`Move ${words(list.length, "picture")} to`, el("div", { class: "row" }, projects.filter((p) => p.id !== from).map((p) => button(p.name, () => to(p.id))),
+    button("New project", () => askName("New project", "", "Create it and move", async (name) => { await to(await makeProject(name)); }))));
+}
+
+/** A cover that left its project isn't its cover any more. */
+function forgetCover(id, names) { if (names.includes(S.projects[id]?.cover)) delete S.projects[id].cover; }
+
+/** Pictures left the open project: read it again, without them on screen. */
+async function gone(names) {
+  if (S.current) painted.set(S.current, marks);
+  if (names.includes(S.current)) S.current = null;
+  if (names.includes(V.one)) V.one = null;
+  await loadPictures();
+  save();
+  arrive();
 }
 
 async function star(p, on) {
@@ -266,17 +389,14 @@ function remove(names) {
   const list = names.map(byName).filter(Boolean), before = S.current;
   if (!list.length) return;
   selected = [];
+  const from = project;
   perform(async () => {
-    await moveTo(BIN, list);
-    painted.set(S.current, marks);
-    if (names.includes(S.current)) S.current = null;
-    if (names.includes(V.one)) V.one = null;
-    await loadPictures();
-    save();
+    await moveTo(await board(BIN), list);
+    forgetCover(from, names);
+    await gone(names);
     toast(list.length === 1 ? "Moved to the bin" : `${list.length} moved to the bin`, true);
-    arrive();
   }, async () => {
-    await moveTo(BOARD, list);
+    await moveTo(from, list);
     await loadPictures();
     if (names.includes(before)) work(before);
     save();
@@ -304,16 +424,18 @@ async function download(list) {
 async function addFiles(files) {
   const list = [...files];
   if (!list.length) return;
+  if (!project) { toast("Open a project first, then drop it there"); return; }
   toast(list.length === 1 ? "Adding the picture…" : `Adding ${list.length} pictures…`);
-  let last = null;
+  const to = project;
+  let added = null;
   try {
-    for (const f of list) last = known(await upload(f, await board(BOARD)));
+    for (const f of list) added = known(await upload(f, to));
     await loadPictures();
   } catch (e) { fail(e); }
-  if (!last) return;
+  if (!added || project !== to) return;
   hush();
   save();
-  go({ tool: "change", one: null, batch: null, on: last.name });
+  go({ tool: "change", one: null, batch: null, on: added.name });
 }
 
 const filePicker = (label, take, many = false, kind = "file") => el("label", { class: kind }, label,
@@ -346,6 +468,7 @@ const needs = (tool) => RECIPES[tool].needs(settings(tool));
 
 async function start(tool, over = {}) {
   if (sending) return;
+  const on = project;
   const s = { ...settings(tool), ...over }, r = RECIPES[tool], from = s.picture || s.pictures?.[0] || null;
   message = "";
   let area = null;
@@ -374,17 +497,17 @@ async function start(tool, over = {}) {
     const seeds = seedsFrom(S.opt.seed, r.count > 1 ? howMany() : 1);
     if (source) await learn(source);
     const installed = Object.fromEntries(r.needs(s).map((k) => [k, models.have(k)]));
-    const queued = await api("POST", "v1/queue/default/enqueue_batch", batchFor(tool, s, installed, await board(BOARD), seeds, {
+    const queued = await api("POST", "v1/queue/default/enqueue_batch", batchFor(tool, s, installed, on, seeds, {
       batch: id, source, ...(keepsShape ? { root: rootOf(source) } : {}), ...(near ? { near } : {}), ask: s.prompt,
       ...(tool === "new" ? { style: S.style, words: s.words, shape: s.shape, engine: s.engine, vary: s.vary, ...(s.picture ? { ref: s.picture.name, take: s.take } : {}) } : {}),
     }));
-    S.batches.unshift({ id, recipe: tool, source, near, mask, ask: s.prompt, invoke: queued.batch.batch_id, items: queued.item_ids.sort((a, b) => a - b).map((n) => ({ id: n })) });
+    S.batches.unshift({ id, project: on, recipe: tool, source, near, mask, ask: s.prompt, invoke: queued.batch.batch_id, items: queued.item_ids.sort((a, b) => a - b).map((n) => ({ id: n })) });
     S.batches.length = Math.min(S.batches.length, 40);
     if (s.caption) extra.captionOf = id;     // the new tries were made with the edited words, so they stay in use there
     save();
     sending = false;
     keepUsed([from, s.like, ...(s.pictures || [])]);
-    go({ batch: id, one: null });
+    if (project === on) go({ batch: id, one: null });
   } catch (e) {
     sending = false;
     if (tool === "big") fail(e);       // it can be started beside any picture, where nothing else would say why
@@ -453,18 +576,25 @@ async function look() {
     const theirs = await recall();
     if (theirs) {
       const base = fresh();
-      const here = S.current;
-      S = { ...base, ...theirs, ask: { ...base.ask, ...theirs.ask }, opt: { ...base.opt, ...theirs.opt } };
-      if (loaded) S.current = here;      // what another browser has on screen is its own business
+      const { current: here, ref } = S;
+      S = { ...base, ...theirs, ask: { ...base.ask, ...theirs.ask }, opt: { ...base.opt, ...theirs.opt }, home: { ...base.home, ...theirs.home } };
+      if (loaded) Object.assign(S, { current: here, ref });      // what another browser has on screen is its own business
       S.opt.vary = { ...base.opt.vary, ...S.opt.vary };
       if (S.ask.new === OLD_REQUEST) S.ask.new = NEW_REQUEST;
       if (!STYLES[S.style]) S.style = base.style;
       if (!LOOKS[S.look]) S.look = base.look;
       if (!ANGLES[S.opt.angle]) S.opt.angle = base.opt.angle;
     }
+    if (theirs || !projects.length) await loadProjects();
+    if (project && !projects.some((p) => p.id === project)) visit(null);        // deleted, or an old bookmark
+    if (project && !loaded) takeUp(project);
+    remembered = true;
     const news = await lookAtQueue();
     if (!models.known() || models.anyComing() || models.isOpen()) await models.refresh();
-    if (!loaded || news || theirs) {
+    if (!project) {
+      if (news) save();
+      if (!home || news || theirs) { await loadHome(); render(); }
+    } else if (!loaded || news || theirs) {
       await loadPictures();
       if (news) { save(); opened(); }
       await learn(S.current);
@@ -475,7 +605,7 @@ async function look() {
     $("status").textContent = [left ? `${left} being drawn` : "", models.anyComing() ? "downloading models" : ""].filter(Boolean).join(" · ");
     // Redraw the tries only when something about them changed, so nothing loses its focus.
     const state = JSON.stringify([[...jobs], [...previews.values()].map((p) => [p.item_id, p.revision, p.percentage, p.message])]);
-    if (state !== drawn) { drawn = state; if (V.batch && !V.one) drawStage(); drawBar(); }
+    if (state !== drawn && loaded) { drawn = state; if (V.batch && !V.one) drawStage(); drawBar(); }
   } catch (e) {
     $("status").textContent = e.message;
   }
@@ -503,7 +633,17 @@ const why = (text) => el("p", { class: "why" }, text);
 function render() {
   document.documentElement.dataset.look = S.look;
   if ($("mark").dataset.look !== S.look) { $("mark").dataset.look = S.look; $("mark").replaceChildren(mark(S.look)); }
-  $("back").disabled = !trail.length;
+  for (const id of ["back", "undo", "redo", "which"]) $(id).hidden = !project;
+  $("home").hidden = !!project;
+  $("col").hidden = !project;
+  document.title = project && nameOfProject(project) ? `${nameOfProject(project)} · Golem Studio` : "Golem Studio";
+  if (!project) {
+    document.body.classList.remove("full");
+    drawHome(home, { look: S.look, tips: S.home.tips }, { open: (p) => visit(p.id), options: projectOptions, create: newProject,
+      tipsOff: () => { S.home.tips = false; save(); render(); toast("Settings turns them on again"); } });
+    return;
+  }
+  fill($("which"), projects.map((p) => el("option", { value: p.id, selected: p.id === project }, p.name)));
   $("undo").disabled = !past.length;
   $("redo").disabled = !future.length;
   if (!loaded) { fill($("stage"), el("div", { class: "empty" }, el("p", {}, "Starting…"))); return; }
@@ -587,7 +727,7 @@ function tryTile(b, i, n) {
   const p = byName(i.name);
   if (p) return button(el("canvas", { "data-name": p.name }), () => { if (!moved) { go({ one: p.name }, true); } }, { "aria-label": `Open try ${n + 1}` });
   if (i.error) return el("div", {}, el("div", { class: "words sm", role: "alert" }, el("strong", {}, "This one failed"), el("span", {}, i.error)));
-  if (i.name || i.over) return el("div", {}, el("div", { class: "words dim" }, i.name ? "In the bin" : "Cancelled"));
+  if (i.name || i.over) return el("div", {}, el("div", { class: "words dim" }, i.name ? "Not in this project any more" : "Cancelled"));
   const now = previews.get(i.id), working = jobs.get(i.id) === "in_progress";
   return el("div", {}, now?.image?.dataURL ? el("img", { src: now.image.dataURL, alt: "" }) : null,
     el("div", { class: "words sm" }, el("span", {}, working ? now?.message || "Loading the models" : "Waiting for its turn"),
@@ -956,7 +1096,7 @@ function sideNew() {
       : el("div", { class: "styled" }, example(S.style), el("div", { class: "sp" }, el("span", {}, "Style: ", el("strong", {}, style.label))), button("Change", chooseStyle)),
     el("div", { class: "ref", id: "ref" }, helped(el("h3", {}, "Reference picture"), TAKE.map(([, label, does]) => `${label}: ${does}`).join("\n")),
       ref ? [slot(ref, "", () => { S.ref = null; extra.caption = ""; save(); drawSide(); }), choices("take", "", TAKE.map(([v, label]) => [v, label]), opt.take, (v) => { extra.caption = ""; set("take")(v); })]
-        : button("Choose a picture", async () => { const got = await pickPicture("Which picture?"); if (got) { S.ref = got.name; extra.caption = ""; save(); drawSide(); } }),
+        : button("Choose a picture", async () => { const got = await pickPicture("Which picture?"); if (got) { S.ref = got.name; away = got; extra.caption = ""; save(); drawSide(); } }),
       ref && opt.take === "style" ? el("div", {}, el("label", { htmlFor: "strength" }, "How strongly"), el("input", { type: "range", id: "strength", min: 0.1, max: 2, step: 0.05, value: opt.strength, oninput: (e) => { opt.strength = +e.target.value; save(); } })) : null),
     close ? box("What should be different?", ask.like, (v) => { ask.like = v; extra.caption = ""; }, "Black armour instead of gold", "Leave it empty for small variations.")
       : box("What do you want to see?", ask.new, (v) => { ask.new = v; extra.caption = ""; }),
@@ -1023,7 +1163,7 @@ function askAgain(b) {
   if (!again || V.tool !== tool || (b.source && b.source !== S.current)) return null;      // its picture may be in the bin
   if (b.ask === ERASE_REQUEST) return [eraseButton("Erase it again"), button("Go back to painting", () => go({ batch: null, one: null }, true))];
   // The words in the box belong to the newest set. An older one shows its own instead.
-  if (S.batches.find((x) => x.recipe === tool)?.id !== b.id) return first ? [itsRequest(byName(first.name)), promptAgain(byName(first.name))] : null;
+  if (S.batches.find((x) => x.recipe === tool && ours(x))?.id !== b.id) return first ? [itsRequest(byName(first.name)), promptAgain(byName(first.name))] : null;
   return [
     box("Not quite? Change the words", ask, (v) => { if (tool === "angle") S.ask.angle[S.opt.angle] = v; else S.ask[words] = v; extra.caption = ""; tellVariety(tool); }),
     said ? more("caption", ["What the helper wrote", tool !== "angle" ? "For the first of them. Change it here and the next ones all use your words exactly, without Variety." : "Change it here and the next ones use your words exactly."], el("textarea", { value: editedCaption(b.id) || said, "aria-label": "What the helper wrote", oninput: (e) => { extra.caption = e.target.value; extra.captionOf = b.id; tellVariety(tool); } })) : null,
@@ -1066,7 +1206,7 @@ function promptAgain(p) {
     extra.caption = "";
     if (made.recipe === "new") {
       S.ref = made.ref || null;
-      if (S.ref && !byName(S.ref)) await loadPictures().catch(fail);      // an older one, or gone
+      if (S.ref && !reference()) await loadPictures().catch(fail);      // an older one, or gone
       if (made.take) S.opt.take = made.take;
     }
     const close = made.recipe === "new" && copying();
@@ -1088,6 +1228,7 @@ function sideOne(p) {
     made?.recipe === "change" && byName(made.source) && strokesOn(made.source).length ? button("Keep changing the same area", () => again(p, made.source), { title: "Your painted area comes along, so you can go again on this one." }) : null,
     setOf(p),
     promptAgain(p),
+    moveButton(p),
     button("Delete it", () => remove([p.name])),
     batchNow()?.items.length === 1 && batchNow().items[0].name === p.name ? askAgain(batchNow()) : null,     // a single try opens by itself, so asking again is here
     sizeOf(p),
@@ -1098,7 +1239,7 @@ function sideOne(p) {
 function drawSide() {
   const side = $("side"), b = batchNow(), p = shown(), typing = document.activeElement?.id === "want" ? [$("want").selectionStart, $("want").selectionEnd] : null;
   const open = [...side.querySelectorAll("details[open]")].map((d) => d.dataset.id);
-  const act = () => [keepRow(p), { change: sideChange, angle: sideAngle, move: sideMove }[V.tool](), more("about", ["About this picture"], sizeOf(p), setOf(p), itsRequest(p, true), button("Delete it", () => remove([p.name])))];
+  const act = () => [keepRow(p), { change: sideChange, angle: sideAngle, move: sideMove }[V.tool](), more("about", ["About this picture"], sizeOf(p), setOf(p), itsRequest(p, true), moveButton(p), button("Delete it", () => remove([p.name])))];
   const inside = V.one && p ? sideOne(p) : b ? sideTries(b) : V.tool === "new" ? sideNew() : p ? act() : null;
   side.hidden = !inside;
   fill(side, inside || [], inside ? historyOf(onScreen() || b?.source) : null);
@@ -1126,8 +1267,8 @@ function historyOf(name) {
 const unused = () => pics.filter((p) => !p.used && !p.mine && p.name !== S.current).map((p) => p.name);
 
 function drawBar() {
-  const n = selected.length, spare = unused(), busy = waiting(), b = busy[0]?.batch;
-  fill($("bar"), n ? [el("strong", {}, `${n} selected`), button("Download", () => download(selected.map(byName))), button("Delete", () => remove(selected)),
+  const n = selected.length, spare = unused(), busy = waiting().filter((i) => ours(i.batch)), b = busy[0]?.batch;
+  fill($("bar"), n ? [el("strong", {}, `${n} selected`), button("Download", () => download(selected.map(byName))), button("Move to…", () => moveOut(selected)), button("Delete", () => remove(selected)),
     button("Cancel", () => { selected = []; drawBar(); drawStrip(); }), el("span", { class: "dim sm" }, "Shift-click selects a run")]
     : [el("h3", {}, "Pictures"), el("span", { class: "dim" }, String(total)),
       b && b.id !== V.batch ? button(`${busy.length} being drawn: see them`, () => openSet(b.id)) : null,
@@ -1260,7 +1401,7 @@ function chooseStyle() {
 }
 
 function openBin() {
-  const put = async (list) => { try { await moveTo(BOARD, list); await loadPictures(); render(); if (bin.length) openBin(); else $("dialog").close(); } catch (e) { fail(e); } };
+  const put = async (list) => { try { await moveTo(project, list); await loadPictures(); render(); if (bin.length) openBin(); else $("dialog").close(); } catch (e) { fail(e); } };
   const empty = async () => {
     try {
       const images = bin.filter(isImage).map((p) => p.name), videos = bin.filter((p) => p.video).map((p) => p.name);
@@ -1276,7 +1417,7 @@ function openBin() {
   };
   const sure = () => fill(foot, el("p", {}, `Delete ${words(bin.length, "picture")} for good? This can't be undone.`), button("Delete for good", empty, { class: "main" }), button("Keep them", openBin));
   const foot = el("div", { class: "row" }, button("Put them all back", () => put(bin)), button("Empty the bin", sure));
-  dialog("Bin", el("p", { class: "dim" }, "Click one to put it back. They take up space until you empty the bin."),
+  dialog("Bin", el("p", { class: "dim" }, "Click one to put it in this project. They take up space until you empty the bin."),
     el("div", { class: "thumbs" }, bin.map((p) => button(el("img", { src: p.thumb, alt: "", loading: "lazy" }), () => put([p]), { "aria-label": "Put this one back" }))), foot);
 }
 
@@ -1286,35 +1427,43 @@ async function openSettings() {
       const sample = el("span", { class: "swatch" }, colours.map((c) => { const i = el("i"); i.style.background = c; return i; }));
       return button([sample, el("strong", {}, name), el("span", { class: "dim sm" }, note)], () => { S.look = id; save(); render(); draw(old); }, { "aria-pressed": String(S.look === id) });
     }))),
+    el("div", { class: "stack" }, el("h3", {}, "Home"),
+      choices("home-picture", "The large picture", [["new", "The newest one"], ["mine", "One I choose"]], S.home.picture ? "mine" : "new", async (v) => {
+        const got = v === "mine" ? await pickPicture("Which picture for Home?") : null;
+        if (v === "new" || got) { S.home.picture = got?.name || null; save(); await refreshHome().catch(fail); }
+        draw(old);
+      }),
+      tick("Show tips", S.home.tips, (v) => { S.home.tips = v; save(); render(); })),
     old?.length ? el("div", { class: "stack" }, el("h3", {}, "Pictures from 0.7.0"),
       el("p", { class: "dim" }, `The three buttons made ${words(old.reduce((n, b) => n + b.count, 0), "result")}. They're still in the engine's gallery.`),
       el("div", {}, button("Bring them in here", async (e) => {
         e.target.disabled = true;
         try {
-          for (const b of old) await moveTo(BOARD, (await onBoard(b.id, 1000)).list);
+          for (const b of old) await moveTo(project || firstProject(), (await onBoard(b.id, 1000)).list);
           await loadPictures();
           render();
           draw([]);
-          toast("They're in the strip now");
+          toast(project ? "They're in the strip now" : `They're in ${nameOfProject(firstProject())} now`); await refreshHome();
         } catch (x) { fail(x); }
       }))) : null,
     el("div", { class: "stack" }, el("h3", {}, "The engine"), el("p", { class: "dim" }, "Golem Studio draws with InvokeAI. Its own page has every control there is."),
       el("div", {}, el("a", { class: "button", href: "/", target: "_blank", rel: "noopener" }, "Open the engine"))));
   draw(null);
   try {
-    boards = null;
+    await allBoards(true);
     const old = (await allBoards()).filter((b) => OLD_BOARDS.includes(b.board_name)).map((b) => ({ id: b.board_id, count: (b.image_count || 0) + (b.asset_count || 0) + (b.video_count || 0) })).filter((b) => b.count);
     if (old.length && $("dialog").open) draw(old);
   } catch (e) { fail(e); }
 }
 
-/** Ask for a picture, and for an area of it if `area`. Gives { name, width, height, thumb, box } or null. */
-function pickPicture(title, area = false) {
+/** Ask for a picture, and for an area of it if `area`. `only`: from that project. Gives { name, width, height, thumb, url, box } or null. */
+function pickPicture(title, area = false, only = null) {
   return new Promise((done) => {
     const d = $("dialog");
+    let from = only || project || projects[0].id;
     let answer = null;
     d.addEventListener("close", () => done(answer), { once: true });
-    const give = (p, box) => { answer = { name: p.name, width: p.width, height: p.height, thumb: p.thumb, box: box || { x_min: 0, y_min: 0, x_max: p.width, y_max: p.height } }; d.close(); };
+    const give = (p, box) => { answer = { name: p.name, width: p.width, height: p.height, thumb: p.thumb, url: p.url, box: box || { x_min: 0, y_min: 0, x_max: p.width, y_max: p.height } }; d.close(); };
     const chosen = (p) => {
       if (!area) return give(p);
       const canvas = el("canvas", { "aria-label": "Drag a box around the area" }), ratio = ratioOf(p);
@@ -1342,9 +1491,19 @@ function pickPicture(title, area = false) {
       dialog("Drag a box around the area", el("div", { class: "area" }, canvas), el("div", { class: "row" }, ok, button("Use the whole picture", () => give(p))));
       requestAnimationFrame(redraw);
     };
-    const add = async ([f]) => { if (!f) return; try { const p = known(await upload(f, await board(BOARD))); await loadPictures(); drawBar(); drawStrip(); chosen(p); } catch (e) { fail(e); } };
-    dialog(title, el("div", { class: "thumbs" }, pics.filter(isImage).map((p) => button(el("img", { src: p.thumb, alt: "", loading: "lazy" }), () => chosen(p), { "aria-label": `Picture from ${when(p.at)}` }))),
-      el("div", {}, filePicker("Add one from this computer", add)));
+    const add = async ([f]) => { if (!f) return; try { const p = known(await upload(f, from)); if (from === project) { await loadPictures(); drawBar(); drawStrip(); } chosen(p); } catch (e) { fail(e); } };
+    // The pictures of the open project first; another one's are a choice away.
+    const thumbs = el("div", { class: "thumbs" });
+    const show = async () => {
+      const id = from;
+      fill(thumbs);
+      const list = id === project ? pics : (await onBoard(id, PAGE)).list;
+      if (id !== from) return;
+      fill(thumbs, list.some(isImage) ? list.filter(isImage).map((p) => button(el("img", { src: p.thumb, alt: "", loading: "lazy" }), () => chosen(p), { "aria-label": `Picture from ${when(p.at)}` })) : el("p", { class: "dim" }, "No pictures in this project"));
+    };
+    dialog(title, only || projects.length < 2 ? null : el("select", { "aria-label": "Project", onchange: (e) => { from = e.target.value; show().catch(fail); } }, projects.map((p) => el("option", { value: p.id, selected: p.id === from }, p.name))),
+      thumbs, el("div", {}, filePicker("Add one from this computer", add)));
+    show().catch(fail);
   });
 }
 
@@ -1429,11 +1588,11 @@ stage.addEventListener("wheel", (e) => {
 stage.addEventListener("contextmenu", (e) => { if (e.target.closest("canvas")) e.preventDefault(); });
 
 document.addEventListener("keydown", (e) => {
-  if ($("dialog").open || $("models").open) return;
+  if ($("dialog").open || $("models").open || !project) return;
   const t = e.target, typing = t.matches("textarea, input[type=text], input[type=number]"), key = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
   if (ctrl && !typing && (key === "z" || key === "y")) { e.preventDefault(); return key === "y" || e.shiftKey ? redo() : undo(); }
   if (ctrl && e.key === "Enter" && typing) { e.preventDefault(); return $("go")?.click(); }
-  if (e.key === "Escape") return full ? fullScreen() : selected.length ? (selected = [], drawBar(), drawStrip()) : back();
+  if (e.key === "Escape") return full ? fullScreen() : selected.length ? (selected = [], drawBar(), drawStrip()) : trail.length ? back() : undefined;
   if (typing || ctrl) return undefined;
   if (e.key === "Delete") return selected.length ? remove(selected) : V.one ? remove([V.one]) : undefined;
   if (V.one && !t.matches("input") && /^Arrow(Left|Right)$/.test(e.key)) return flip(e.key === "ArrowRight" ? 1 : -1);
@@ -1451,6 +1610,9 @@ window.addEventListener("drop", (e) => { e.preventDefault(); if (!$("dialog").op
 window.addEventListener("resize", frames);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) look(); });
 
+window.addEventListener("hashchange", () => enter(address()));
+$("home-open").addEventListener("click", () => visit(null));
+$("which").addEventListener("change", (e) => visit(e.target.value));
 $("back").addEventListener("click", back);
 $("undo").addEventListener("click", undo);
 $("redo").addEventListener("click", redo);

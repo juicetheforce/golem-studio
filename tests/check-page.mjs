@@ -129,6 +129,10 @@ const draw = (w, h) => page.evaluate(([w, h]) => {
 
 // 1. Nothing here yet, and no models.
 await page.goto(base + "/studio/");
+await text("Nothing in it yet").waitFor();
+say(await page.locator("#home .project").count() === 1 && await page.locator("#back").isHidden() && await page.locator("#col").isHidden(), "it opens on Home, with one project to start with");
+await shot("00-home-empty");
+await page.getByRole("button", { name: /^My first project/ }).click();
 await text("Start with a picture").waitFor();
 say(await page.locator("#side").isHidden(), "with no pictures it says how to start");
 await shot("01-empty");
@@ -581,6 +585,7 @@ await wait(900);
 const other = await (await browser.newContext({ viewport: { width: 1500, height: 1050 } })).newPage();
 await prepare(other);
 await other.goto(base + "/studio/");
+await other.getByRole("button", { name: /^My first project/ }).click();
 await other.locator(".th").first().waitFor();
 say(await other.evaluate(() => document.documentElement.dataset.look) === "reef" && await other.locator("#strip .th button[aria-current=true]").count() === 1, "another computer shows the same colours and picture");
 await shot("21-reef", other);
@@ -595,13 +600,14 @@ await other.locator(".th").first().waitFor();
 say(await other.locator(".th .kept").count() >= 3 && await other.locator("#strip .line").count() === 1 && await other.getByRole("button", { name: "Older ones" }).isVisible(), "with more kept than one page holds, the newest is still there");
 // The reference picture can be older than all of those.
 const keptState = JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio"));
-const oldest = (await onBoard("Golem Studio")).filter((i) => !i.starred && i.image_name !== keptState.current).sort((a, b) => a.created_at.localeCompare(b.created_at))[0].image_name;
+const mainId = Object.keys(keptState.projects)[0];
+const oldest = (await onBoard("Golem Studio")).filter((i) => !i.starred && i.image_name !== keptState.projects[mainId].current).sort((a, b) => a.created_at.localeCompare(b.created_at))[0].image_name;
 const withRef = async (ref) => {
-  await api("POST", "v1/client_state/default/set_by_key?key=golem-studio", JSON.stringify({ ...keptState, ref }));
+  await api("POST", "v1/client_state/default/set_by_key?key=golem-studio", JSON.stringify({ ...keptState, projects: { [mainId]: { ...keptState.projects[mainId], ref } } }));
   await other.reload();
   await other.locator(".th").first().waitFor();
   await other.getByRole("button", { name: /^New picture/ }).click();
-  await wait(300);
+  await wait(900);        // until what this visit remembers is written
   return other.locator("#ref img").count();
 };
 say(await withRef(oldest) === 1 && await withRef("gone.png") === 0, "a reference picture older than the ones shown is still used, and one that's gone isn't");
@@ -609,7 +615,7 @@ await withRef(null);
 
 // 10. Pictures from 0.7.0's boards.
 const old = await api("POST", "v1/boards/?board_name=New%20concept");
-const { current } = JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio"));   // always shown, whatever its board
+const saved = JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio")), { current } = Object.values(saved.projects)[0];   // always shown, whatever its board
 const moving = (await onBoard("Golem Studio")).filter((i) => i.image_name !== current).slice(0, 1).map((i) => i.image_name);
 await api("POST", "v1/board_images/batch", { board_id: old.board_id, image_names: moving });
 await page.reload();
@@ -621,6 +627,118 @@ await page.getByText("The three buttons made 1 result").waitFor();
 await button("Bring them in here").click();
 await isTotal(now + 1);
 say(true, "results of 0.7.0's buttons can be brought in");
+await page.locator("#dialog").getByRole("button", { name: "Close" }).click();
+
+// 11. Home and projects.
+const card = (name) => page.locator(".project", { has: page.getByText(name, { exact: true }) });
+const theirs = () => page.locator("#strip .tile").count();
+const inFirst = await count();
+await page.locator("#home-open").click();
+await card("My first project").getByText(new RegExp(`^${inFirst} pictures`)).or(card("My first project").getByText(/pictures, 1 clip/)).first().waitFor();
+await page.locator(".hero img").waitFor();
+await wait(500);
+say(/on disk/.test(await page.locator(".totals").innerText()) && await page.locator(".cover img").count() === 1, "Home shows a picture, the project with its cover, and the totals");
+await shot("23-home");
+await button("New project").click();
+await page.locator("#name").fill("Style tests");
+await button("Create it").click();
+await text("Start with a picture").waitFor();
+say(await page.locator("#which option:checked").textContent() === "Style tests" && await theirs() === 0, "a new project opens empty, with its name at the top");
+await button("Draw a new one").click();
+await page.getByLabel("What do you want to see?").fill("A tall adult archer.");
+await button("Make 4 pictures").click();
+await page.locator(".tries").waitFor();
+await page.locator("#which").selectOption({ label: "My first project" });
+await isTotal(inFirst);
+say(!await page.getByRole("button", { name: /being drawn: see them/ }).count(), "what's being drawn for one project isn't offered in another");
+await page.goBack();
+await isTotal(4);
+say((await onBoard("Golem Studio: Style tests")).length === 4 && await count() === 4, "pictures land in the project they were asked in, and the browser's Back goes back to it");
+await page.reload();
+await isTotal(4);
+say(true, "a reload stays in the project");
+
+await page.locator("#which").selectOption({ label: "My first project" });
+await isTotal(inFirst);
+await page.locator("#strip .th").first().hover();
+await page.locator("#strip .th input").first().click();
+await page.locator("#strip .th input").nth(1).click();
+const names = (await onBoard("Golem Studio")).length;
+await button("Move to…").click();
+await shot("24-move");
+await page.locator("#dialog").getByRole("button", { name: "Style tests" }).click();
+await text("2 pictures moved to Style tests").waitFor();
+await isTotal(inFirst - 2);
+say((await onBoard("Golem Studio: Style tests")).length === 6, "selected pictures move to another project");
+await page.locator("#undo").click();
+await isTotal(inFirst);
+say((await onBoard("Golem Studio")).length === names, "and Undo brings them back");
+await page.locator("#redo").click();
+await isTotal(inFirst - 2);
+
+await page.getByRole("button", { name: /^New picture/ }).click();
+if (await page.locator("#ref").getByRole("button", { name: "Remove" }).count()) await page.locator("#ref").getByRole("button", { name: "Remove" }).click();
+await button("Choose a picture").click();
+await page.locator("#dialog select").selectOption({ label: "Style tests" });
+await page.waitForFunction(() => document.querySelectorAll("#dialog .thumbs button").length === 6);
+await page.locator("#dialog .thumbs button").first().click();
+await page.locator("#ref img").waitFor();
+await wait(700);
+await page.reload();
+await isTotal(inFirst - 2);
+await page.getByRole("button", { name: /^New picture/ }).click();
+say(await page.locator("#ref img").count() === 1 && await page.locator("#stage .whole").isVisible(), "a picture from another project can be the reference, also after a reload");
+
+await page.locator("#home-open").click();
+await card("Style tests").getByRole("button", { name: /^Options/ }).click();
+await button("Rename").click();
+await page.locator("#name").fill("Archers");
+await button("Save").click();
+await card("Archers").getByRole("button", { name: /^Options/ }).click();
+await button("Change the cover").click();
+await page.locator("#dialog .thumbs button").nth(5).click();
+await wait(700);
+const newer = Object.values(JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio")).projects).find((p) => p.cover);
+say(newer && (await card("Archers").locator(".cover img").getAttribute("src")).includes(newer.cover), "a project can be renamed and given a cover");
+await card("My first project").getByRole("button", { name: /^Options/ }).click();
+say(await page.locator("#dialog").getByRole("button", { name: "Delete" }).isDisabled(), "the first project can't be deleted");
+await page.locator("#dialog").getByRole("button", { name: "Close" }).click();
+await shot("25-home-two");
+await page.setViewportSize({ width: 420, height: 900 });
+say(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Home fits a narrow window");
+await shot("26-home-narrow");
+await page.setViewportSize({ width: 1500, height: 1050 });
+const inBin = (await onBoard("Golem Studio bin")).length;
+await card("Archers").getByRole("button", { name: /^Options/ }).click();
+await page.locator("#dialog").getByRole("button", { name: "Delete" }).click();
+await button("Delete it").click();
+await text("Its pictures are in the bin").waitFor();
+await wait(500);
+say(await page.locator(".project").count() === 1 && (await onBoard("Golem Studio bin")).length === inBin + 6, "deleting a project puts its pictures in the bin");
+await button("Turn tips off").click();
+say(await page.locator(".tipbox").count() === 0, "tips can be turned off");
+await button("Settings").click();
+await page.getByLabel("Show tips").check();
+await page.locator("#dialog").getByRole("button", { name: "Close" }).click();
+say(await page.locator(".tipbox").count() === 1, "and on again in Settings");
+await wait(900);
+await page.goto(base + "/studio/#project-gone");
+await page.reload();
+await card("My first project").waitFor();
+say(await page.locator("#col").isHidden(), "the address of a project that's gone leads to Home");
+
+// What 0.8.6 left behind: one current picture and reference, and no word of projects.
+await wait(900);
+const { projects: dropped, home: too, ...before086 } = JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio"));
+const left = await onBoard("Golem Studio"), older = left.at(-1).image_name;
+await page.goto("about:blank");
+await api("POST", "v1/client_state/default/set_by_key?key=golem-studio", JSON.stringify({ ...before086, current: older, ref: older }));
+await page.goto(base + "/studio/");
+await card("My first project").getByRole("button", { name: /^My first/ }).click();
+await isTotal(left.length);
+await wait(900);
+const taken = Object.values(JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio")).projects)[0];
+say(taken.current === older && taken.ref === older, "coming from 0.8.6, the picture and reference that were open still are");
 
 say(!errors.length, `no errors in the browser${errors.length ? ": " + [...new Set(errors)].join(" | ") : ""}`);
 await browser.close();
