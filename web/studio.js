@@ -677,17 +677,15 @@ async function findPiece(name, cut, where) {
     const [now] = await api("POST", "v1/queue/default/item_summaries_by_ids", { item_ids: [id] });
     if (now && (now.status === "pending" || now.status === "in_progress")) continue;
     const done = await api("GET", `v1/queue/default/i/${id}`), names = {};
-    for (const [node, out] of Object.entries(done.session.results || {})) {
-      if (!out.image) continue;
-      names[done.session.prepared_source_mapping[node]] = out.image.image_name;
-      litter.add(out.image.image_name);
-    }
-    if (done.status === "failed") throw new Error(whyItFailed(done));
-    if (!names.found) throw new Error("Looking for the piece was cancelled.");
-    const img = new Image();
-    img.src = `/api/v1/images/i/${encodeURIComponent(names.found)}/full`;
-    await img.decode();
-    return img;
+    for (const [node, out] of Object.entries(done.session.results || {})) if (out.image) names[done.session.prepared_source_mapping[node]] = out.image.image_name;
+    try {
+      if (done.status === "failed") throw new Error(whyItFailed(done));
+      if (!names.found) throw new Error("Looking for the piece was cancelled.");
+      const img = new Image();
+      img.src = `/api/v1/images/i/${encodeURIComponent(names.found)}/full`;
+      await img.decode();
+      return img;
+    } finally { for (const n of Object.values(names)) litter.add(n); }      // only now: tidy() may run while the mask is loading
   }
 }
 

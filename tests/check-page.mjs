@@ -230,8 +230,11 @@ await page.waitForTimeout(300);
 say(await button("Clear").isDisabled(), "Undo takes a picked piece off again");
 await stroke(at(.46, .25), at(.49, .2), at(.54, .4));
 await page.waitForFunction(() => !document.querySelector("#stage .say"), null, { timeout: 20000 });
+const slow = async (r) => { await new Promise((f) => setTimeout(f, 6000)); await r.continue().catch(() => {}); };   // a slow connection: cleaning up mustn't take the mask away first
+await page.route(/\/images\/i\/[^/]+\/full$/, slow);
 await stroke(at(.62, .25), at(.65, .2), at(.7, .4));
 await page.waitForFunction(() => !document.querySelector("#stage .say"), null, { timeout: 20000 });
+await page.unroute(/\/images\/i\/[^/]+\/full$/, slow);
 await page.waitForTimeout(300);
 const both = [await tint(.5, .3), await tint(.66, .3), await tint(.58, .3)];
 say(Math.abs(both[0][0] - tinted[0]) < 3 && Math.abs(both[1][0] - both[2][0]) > 20, "a second piece adds to the first, with the gap between them left alone");
