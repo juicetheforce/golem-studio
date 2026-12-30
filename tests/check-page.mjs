@@ -275,6 +275,14 @@ await page.locator("#back").click();
 
 // 6. Faces, a picture to copy from, and keeping the painted area.
 await button("Keep changing the same area").click();
+queued = [];
+await page.getByRole("button", { name: /^Erase the painted area/ }).click();
+await page.getByRole("button", { name: "Open try 4" }).waitFor({ timeout: 90000 });
+const g4 = queued[0].graph.nodes;
+say(g4.draw.type === "flux3_denoise" && /^Remove what is in this area/.test(g4.settings.positive_prompt) && !JSON.stringify(queued[0]).includes("briefs") && !JSON.stringify(queued[0]).includes("For this one"), "Erase asks for the painted area to be filled in, not for what is in the box");
+say(await tile("#family", "Erased").count() === 1 && await page.getByRole("button", { name: /^Erase it again/ }).isVisible(), "its tries are called Erased, and it can be done again");
+await shot("12d-erased");
+await button("Go back to painting").click();
 await page.waitForTimeout(600);
 say(await button("Clear").isEnabled(), "the painted area can come along to the result");
 await page.locator("#strip .tile:not(:has(.many)) .th button").last().click();

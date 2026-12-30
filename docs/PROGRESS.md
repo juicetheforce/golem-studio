@@ -115,7 +115,7 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   own from the lists in `web/variety.js`, chosen by its seed. The starting request no longer fixes the
   pose and camera. Not checked on a graphics card: how far each model follows those directions. Its rig
   check: a set of new pictures and a set of faces, at the default Variety and at the most.
-- **0.8.3**, built 2026-12-29: picture stacks and the family row (`web/stacks.js`), because edits were hard to
+- **0.8.3**, built 2026-12-29: an **Erase the painted area** button (the owner tried removing something in 0.8.0 and it worked well), and picture stacks and the family row (`web/stacks.js`), because edits were hard to
   find in one long row. It reads what was saved with each picture, so older ones are grouped too. Next: a test of
   clicking the picture to zoom to a part (PLAN.md §18), then one update button for everything (0.9.0).
 - Open idea for the owner: on import, name a LoRA's `<name>.preview.png`

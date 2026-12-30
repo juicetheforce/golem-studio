@@ -4,7 +4,7 @@
 // words typed) is in S, which is kept on that machine too, so it's the same from every computer.
 import {
   RECIPES, SETS, SHAPES, STYLES, ANGLES, NEW_REQUEST, MOVE_REQUEST, MAX_REFS, MAX_TRIES, MAX_SEED, BIG,
-  batchFor, seedsFrom, bigSize, cutFor, newEngine, OLD_REQUEST,
+  batchFor, seedsFrom, bigSize, cutFor, newEngine, OLD_REQUEST, ERASE_REQUEST,
 } from "./recipes.js";
 import { $, api, el, fill, gb, words, upload, recall, remember } from "./base.js";
 import * as models from "./models.js";
@@ -91,8 +91,8 @@ function theSet(id) {
   if (queued || !id) return queued || null;
   const items = pics.filter((p) => madeAs(p.name)?.batch === id).sort((a, b) => (a.at < b.at ? -1 : 1)).map((p) => ({ name: p.name }));
   if (!items.length) return null;
-  const { recipe, source, near } = madeAs(items[0].name);
-  return { id, recipe, source, near, items };
+  const { recipe, source, near, ask } = madeAs(items[0].name);
+  return { id, recipe, source, near, ask, items };
 }
 
 // --- moving around, undo and redo ---------------------------------------------------------------------
@@ -361,7 +361,7 @@ async function start(tool, over = {}) {
       batch: id, source, ...(keepsShape ? { root: rootOf(source) } : {}), ...(near ? { near } : {}), ask: s.prompt,
       ...(tool === "new" ? { style: S.style, words: s.words, shape: s.shape, engine: s.engine, vary: s.vary } : {}),
     }));
-    S.batches.unshift({ id, recipe: tool, source, near, mask, invoke: queued.batch.batch_id, items: queued.item_ids.sort((a, b) => a - b).map((n) => ({ id: n })) });
+    S.batches.unshift({ id, recipe: tool, source, near, mask, ask: s.prompt, invoke: queued.batch.batch_id, items: queued.item_ids.sort((a, b) => a - b).map((n) => ({ id: n })) });
     S.batches.length = Math.min(S.batches.length, 40);
     if (s.caption) extra.captionOf = id;     // the new tries were made with the edited words, so they stay in use there
     save();
@@ -752,6 +752,10 @@ function slot(p, label, remove) {
   return el("div", { class: "slot" }, el("img", { src: p.thumb, alt: "" }), el("div", { class: "stack" }, el("span", {}, label), button("Remove", remove)));
 }
 
+/** Take what's painted out of the picture, whatever is in the box. A face or a picture to copy from has no part in it. */
+const eraseButton = (label) => button([el("span", {}, label), el("small", {}, "Fills it in to match what's around it")],
+  () => start("change", { prompt: ERASE_REQUEST, kind: "part", vary: 0, face: false, best: false, amount: 1, caption: "", like: null }), { class: "two", disabled: sending });
+
 function sideChange() {
   const { opt, ask } = S, p = current();
   return [
@@ -759,6 +763,7 @@ function sideChange() {
     choices("face", "What is it?", [["no", "Armour, clothes, anything else"], ["yes", "A face"]], opt.face ? "yes" : "no", (v) => set("face")(v === "yes")),
     opt.face ? choices("best", "", [["quick", "Quick, about 20 s each"], ["best", "Best quality, about 2½ min each"]], opt.best ? "best" : "quick", (v) => set("best")(v === "best")) : null,
     starter("change", (n) => `Make ${words(n, "try", "tries")}`),
+    eraseButton("Erase the painted area"),
     el("div", {}, el("label", { htmlFor: "amount" }, "How much to change"),
       el("input", { type: "range", id: "amount", min: 20, max: 100, step: 5, value: opt.amount, oninput: (e) => { opt.amount = +e.target.value; save(); } }),
       el("div", { class: "ends" }, el("span", {}, "Touch it up"), el("span", {}, "Redraw it"))),
@@ -847,6 +852,7 @@ function askAgain(b) {
   const tool = b.recipe, again = tool === "change" || tool === "new" || tool === "angle";
   const ask = tool === "angle" ? S.ask.angle[S.opt.angle] ?? ANGLES[S.opt.angle].request : S.ask[tool];
   if (!again || V.tool !== tool || (b.source && b.source !== S.current)) return null;      // its picture may be in the bin
+  if (b.ask === ERASE_REQUEST) return [eraseButton("Erase it again"), button("Go back to painting", () => go({ batch: null, one: null }, true))];
   // The words in the box belong to the newest set. An older one shows its own instead.
   if (S.batches.find((x) => x.recipe === tool)?.id !== b.id) return first ? [itsRequest(byName(first.name)), promptAgain(byName(first.name))] : null;
   return [
@@ -887,7 +893,7 @@ function itsRequest(p, plain = false) {
 /** Put a picture's request back in the box it came from. */
 function promptAgain(p) {
   const meta = about.get(p.name), made = meta?.studio;
-  if (made?.recipe !== "new" && made?.recipe !== "change") return null;
+  if ((made?.recipe !== "new" && made?.recipe !== "change") || made.ask === ERASE_REQUEST) return null;
   return button("Use this prompt again", () => {
     extra.caption = "";
     S.ask[made.recipe] = made.ask;
@@ -958,6 +964,7 @@ function pick(tile, row, run) {
 function nameOf(p) {
   const made = madeAs(p.name);
   if (made?.recipe === "big") return "4K";
+  if (made?.ask === ERASE_REQUEST) return "Erased";
   if (p.video) return "Clip";
   if (made?.recipe === "angle") return Object.values(ANGLES).find((a) => a.request === made.ask)?.label || "Another angle";
   return shortName(made?.ask);

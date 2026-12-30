@@ -63,6 +63,10 @@ stops them; after the next start they carry on, or press **Download** again. The
    **100%** shows one pixel of the picture as one pixel of the screen.
 4. Open one. **Before and after** puts a slider on it; **Hold to see before** switches.
 
+**To take something out**, paint over it, a little past its edges and with its shadow, and press **Erase
+the painted area**. It fills the area in to match what's around it, and ignores what's in the text box.
+To put something particular there instead, say so in the box and use the main button.
+
 Only the painted area changes. The rest stays exactly as it was, at the same size.
 
 - **Going on from a result:** **Keep changing the same area** brings your painted area along to the try
