@@ -4,7 +4,7 @@
 // the same picture at any size. A view is the rectangle [x, y, w, h] that has to be visible.
 
 const images = new Map();      // address → image, the most recently used last
-const KEEP = 14;               // full pictures are big, so only so many stay loaded
+const KEEP = 44;               // full pictures are big, so only so many stay loaded: 16 tries with their small versions, and some room
 
 /** The picture at an address, loading it the first time; `ready` runs once it can be drawn. */
 export function picture(url, ready) {

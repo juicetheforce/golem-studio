@@ -158,6 +158,7 @@ export const ANGLES = {
 };
 
 export const MAX_REFS = 10;     // what FLUX.3 takes
+export const MAX_TRIES = 16;
 export const MAX_SEED = 2147483647;
 export const BIG = 3840;        // 4K: the long side
 const CLIP_FRAMES = 81;         // Wan's own clip length: 5 seconds at 16 pictures a second
@@ -354,13 +355,13 @@ function enlarge(g, id, from, model, w, h) {
   return resize(g, id, id + "_4x", w, h);
 }
 
-const newEngine = (s) => (s.picture ? (s.take === "style" ? "krea" : "flux") : s.engine);
+export const newEngine = (s) => (s.picture ? (s.take === "style" ? "krea" : "flux") : s.engine);
 
 // s: the settings. m: installed models by the keys of `needs(s)`. board: where results go.
 export const RECIPES = {
   change: {
     title: "Change a part",
-    count: 4,
+    count: 4,           // the usual number; the page offers 1 to MAX_TRIES
     needs: (s) => [...(s.face ? SETS.faces.models.filter((id) => !s.best || id !== "qwenEditFast") : ["flux", "fluxVae", "qwenText", ...(s.helper && !s.caption ? ["fluxHelper"] : [])]), ...(s.bigger ? ["bigger"] : [])],
     // s.picture: { name, width, height }. s.mask: a picture of the cut-out, black where it's painted.
     // s.box: the cut-out, in pixels of the finished picture. s.size: that picture's size.
@@ -409,7 +410,7 @@ export const RECIPES = {
 
   new: {
     title: "New picture",
-    count: 4,
+    count: 4,           // the usual number; the page offers 1 to MAX_TRIES
     needs: (s) => ({ moss: SETS.best.models, krea: SETS.krea.models, flux: ["flux", "fluxVae", "qwenText", ...(s.helper && !s.caption ? ["fluxHelper"] : [])] })[newEngine(s)],
     // s.words: the style's starting words. s.picture and s.take ("design" or "style"): one to go by.
     build(s, m, board) {
@@ -428,7 +429,7 @@ export const RECIPES = {
 
   angle: {
     title: "Another angle",
-    count: 4,
+    count: 4,           // the usual number; the page offers 1 to MAX_TRIES
     needs: (s) => ["flux", "fluxVae", "qwenText", ...(s.helper && !s.caption ? ["fluxHelper"] : [])],
     // s.pictures: the current picture first.
     build(s, m, board) {

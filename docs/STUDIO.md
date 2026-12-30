@@ -36,7 +36,7 @@ stops them; after the next start they carry on, or press **Download** again. The
 ## Getting around
 
 - **Left:** the current picture and its parts. Click a part to zoom in on it.
-- **Middle:** the picture, or the four tries. **Below:** every picture you've made, newest first.
+- **Middle:** the picture, or the tries. **Below:** every picture you've made, newest first.
 - **Right:** the controls of what you're doing.
 - **Back** leaves where you are. **Undo** and **Redo** cover using, deleting and naming.
 - **Use this one** makes a result the current picture. **Leave these** goes back without using any.
@@ -55,7 +55,9 @@ stops them; after the next start they carry on, or press **Download** again. The
 
 1. Paint over what should change. **Fill the whole part** does it for a part you've named.
 2. Say what you want there, in plain sentences.
-3. Press the button. You get four tries, zoomed in on the area. They zoom and move together, and
+3. Press the button. You get four tries, zoomed in on the area. The **How many** slider under the
+   button goes from 1 to 16 and says about how long that takes; new pictures and other angles have it
+   too, and it stays where you leave it. The tries zoom and move together, and
    **100%** shows one pixel of the picture as one pixel of the screen.
 4. Open one. **Before and after** puts a slider on it; **Hold to see before** switches.
 
@@ -71,7 +73,7 @@ Only the painted area changes. The rest stays exactly as it was, at the same siz
 
 ## New picture
 
-Choose a style, say what you want to see, and press **Make four pictures**. For characters, say how
+Choose a style, say what you want to see, and press **Make 4 pictures**. For characters, say how
 old they are, and check the result: these must be clearly adults.
 
 - **Style:** Semi-realistic, Realistic, Anime, 3D animated, Cartoon or Comic book. Each has starting
@@ -81,7 +83,7 @@ old they are, and check the result: these must be clearly adults.
 
 ## Another angle, Make it move, 4K
 
-- **Another angle:** four tries of the same character from behind, from either side or from the front.
+- **Another angle:** tries of the same character from behind, from either side or from the front.
   The request for each angle can be edited; **Put the original words back** restores it.
 - **Make it move:** a clip of about five seconds that starts on this picture, at 480p (about 100
   seconds) or 720p (longer).

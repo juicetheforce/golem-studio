@@ -3,8 +3,8 @@
 // ones wait on "Golem Studio bin". What else has to last (the current picture, named parts, the
 // words typed) is in S, which is kept on that machine too, so it's the same from every computer.
 import {
-  RECIPES, SETS, SHAPES, STYLES, ANGLES, NEW_REQUEST, MOVE_REQUEST, MAX_REFS, MAX_SEED, BIG,
-  batchFor, seedsFrom, bigSize, cutFor,
+  RECIPES, SETS, SHAPES, STYLES, ANGLES, NEW_REQUEST, MOVE_REQUEST, MAX_REFS, MAX_TRIES, MAX_SEED, BIG,
+  batchFor, seedsFrom, bigSize, cutFor, newEngine,
 } from "./recipes.js";
 import { $, api, el, fill, gb, words, upload, recall, remember } from "./base.js";
 import * as models from "./models.js";
@@ -33,7 +33,7 @@ const fresh = () => ({
   ask: { change: "", new: NEW_REQUEST, move: MOVE_REQUEST, angle: {} },
   opt: {
     amount: 100, helper: true, face: false, best: false, big: true, engine: "moss", shape: "portrait", take: "design", strength: 1,
-    angle: "behind", angleShape: "same", angleHelper: false, clip: "480", keepSeed: false, seed: Math.floor(Math.random() * MAX_SEED),
+    angle: "behind", angleShape: "same", angleHelper: false, clip: "480", tries: 4, keepSeed: false, seed: Math.floor(Math.random() * MAX_SEED),
   },
 });
 let S = fresh();
@@ -317,7 +317,7 @@ async function start(tool, over = {}) {
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const source = tool === "new" ? null : from.name, keepsShape = tool === "change" || tool === "big";
     const near = area && eye.around(area);
-    const seeds = seedsFrom(S.opt.seed, r.count);
+    const seeds = seedsFrom(S.opt.seed, r.count > 1 ? howMany() : 1);
     if (source) await learn(source);
     const installed = Object.fromEntries(r.needs(s).map((k) => [k, models.have(k)]));
     const queued = await api("POST", "v1/queue/default/enqueue_batch", batchFor(tool, s, installed, await board(BOARD), seeds, {
@@ -561,7 +561,7 @@ function drawStage() {
     button(V.one || b ? "Whole picture" : "Fit", fit), button(full ? "✕ Leave full screen" : "Full screen", fullScreen, { "aria-pressed": String(full) }));
 
   if (b && !V.one) {
-    fill(stage, el("div", { class: "tries" + (b.items.length === 1 ? " one" : "") }, b.items.map((i, n) => tryTile(b, i, n))), b.items.some((i) => byName(i.name)) ? zoomer() : null);
+    fill(stage, el("div", { class: "tries", style: `grid-template-columns:repeat(${Math.ceil(Math.sqrt(b.items.length))},minmax(0,1fr))` }, b.items.map((i, n) => tryTile(b, i, n))), b.items.some((i) => byName(i.name)) ? zoomer() : null);
   } else if (V.tool === "new" && !V.one) {
     const style = STYLES[S.style];
     fill(stage, el("div", { class: "empty" }, example(S.style, "big"), el("p", {}, `${style.label}: ${style.note.toLowerCase()}`)));
@@ -622,11 +622,11 @@ function drawUnder() {
       button("Clear", () => paint([]), { disabled: !marks.length }),
       part ? button("Fill the whole part", () => paint(part.strokes)) : null);
   } else if (V.one && isImage(p)) {
-    const four = tries();
-    fill(under, four.length > 1 ? [button("← Previous", () => flip(-1)), button("Next →", () => flip(1))] : null,
+    const all = tries();
+    fill(under, all.length > 1 ? [button("← Previous", () => flip(-1)), button("Next →", () => flip(1))] : null,
       canCompare() ? [button("Before and after", () => { compare = !compare; drawStage(); }, { "aria-pressed": String(compare) }), holder()] : null,
       button("Download", () => download([p])),
-      full ? [four.length > 1 ? button("All four", allFour) : null, button("Delete", () => remove([p.name])), button("Use this one", () => use(p.name), { class: "main" })] : null);
+      full ? [all.length > 1 ? button("All of them", allTries) : null, button("Delete", () => remove([p.name])), button("Use this one", () => use(p.name), { class: "main" })] : null);
   } else fill(under);
 }
 
@@ -648,7 +648,14 @@ function frames() {
       put(cv, before && canCompare() && (compare || held) ? before : p, { marks: painting() ? marks : null });
       if ($("cvb")) put($("cvb"), p);
     }
-    for (const c of document.querySelectorAll(".tries canvas")) { const q = byName(c.dataset.name); if (q) put(c, q); }
+    for (const c of document.querySelectorAll(".tries canvas")) {
+      const q = byName(c.dataset.name);
+      if (!q) continue;
+      // Sixteen full pictures are a lot to load, so a small tile only gets one once it can show more than the small version has.
+      const low = eye.picture(q.thumb, frames);
+      eye.draw(c, at, { ratio: ratioOf(q), low });
+      if (!low || eye.percent(c, low.naturalWidth) > 100) put(c, q);
+    }
     const seen = lens(), q = cv ? p : byName(seen?.dataset.name);
     if (seen?.at && q && $("zoom")) $("zoom").textContent = eye.percent(seen, q.width) + "%";
     drawOverview();
@@ -666,7 +673,7 @@ function flip(n) {
   const all = tries(), i = all.indexOf(V.one);
   if (all.length > 1) { V.one = all[(i + n + all.length) % all.length]; if (!V.batch) view = null; arrive(); }
 }
-function allFour() {
+function allTries() {
   const id = V.batch || about.get(V.one)?.studio?.batch;
   if (S.batches.some((b) => b.id === id)) go({ batch: id, one: null }, true);
 }
@@ -697,6 +704,28 @@ function seedChoice() {
     why("The same seed with the same settings gives the same result again."));
 }
 
+/** How many results to make at a time, for the tools that make several. */
+const howMany = () => Math.max(1, Math.min(MAX_TRIES, Math.round(+S.opt.tries) || 4));
+
+/** About how long `n` results take, from the times measured on an RTX 4090. Loading a model comes on top. */
+function aboutHowLong(tool, n) {
+  const s = settings(tool), engine = tool === "new" ? newEngine(s) : tool === "change" && s.face ? (s.best ? "best" : "face") : "edit";
+  const each = { moss: 50, flux: 7, krea: 10, face: 20, best: 150, edit: 16 }[engine];
+  const t = each * n + (s.helper && !s.caption && (engine === "flux" || engine === "edit") ? 40 : 0);
+  return t < 90 ? `about ${Math.ceil(t / 10) * 10} seconds` : `about ${words(Math.round(t / 60), "minute")}`;
+}
+
+function triesChoice(tool, label) {
+  const say = (n) => `${n}, ${aboutHowLong(tool, n)}`, now = el("output", { id: "tries-now" }, say(howMany()));
+  return el("div", {}, el("label", { class: "ends", htmlFor: "tries" }, el("span", {}, "How many"), now),
+    el("input", { type: "range", id: "tries", min: 1, max: MAX_TRIES, step: 1, value: howMany(), oninput: (e) => {
+      S.opt.tries = +e.target.value;
+      save();
+      now.textContent = say(howMany());
+      if (!sending) $("go").textContent = label(howMany());
+    } }));
+}
+
 /** The button that starts a tool, with whatever stops it above it. */
 function starter(tool, label) {
   const lacking = models.known() ? models.missing(needs(tool)) : [], coming = lacking.some(models.downloading);
@@ -704,7 +733,8 @@ function starter(tool, label) {
     message ? el("p", { class: "note bad", role: "alert" }, message) : null,
     lacking.length ? el("div", { class: "note" }, el("p", {}, coming ? "Its models are downloading." : `This needs models that aren't here yet: about ${gb(models.sizeOf(lacking))}.`),
       button(coming ? "See the progress" : "Get the models", models.open)) : null,
-    button(sending ? "Starting…" : label, () => start(tool), { class: "main", id: "go", disabled: sending || !models.known() || lacking.length > 0 }),
+    button(sending ? "Starting…" : label(howMany()), () => start(tool), { class: "main", id: "go", disabled: sending || !models.known() || lacking.length > 0 }),
+    RECIPES[tool].count > 1 ? triesChoice(tool, label) : null,
   ];
 }
 
@@ -724,7 +754,7 @@ function sideChange() {
     box("What should change?", ask.change, (v) => { ask.change = v; extra.caption = ""; }, opt.face ? "Bored, half-closed eyes, chin raised" : "Give her solid armoured briefs in the style of her existing armour"),
     choices("face", "What is it?", [["no", "Armour, clothes, anything else"], ["yes", "A face"]], opt.face ? "yes" : "no", (v) => set("face")(v === "yes")),
     opt.face ? choices("best", "", [["quick", "Quick, about 20 s each"], ["best", "Best quality, about 2½ min each"]], opt.best ? "best" : "quick", (v) => set("best")(v === "best")) : null,
-    starter("change", "Make four tries"),
+    starter("change", (n) => `Make ${words(n, "try", "tries")}`),
     area ? el("form", { class: "row", onsubmit: (e) => { e.preventDefault(); namePart(e.target.elements.part.value); } },
       el("div", { class: "sp" }, el("input", { type: "text", name: "part", maxLength: 40, placeholder: "Name this area, such as Hips", "aria-label": "Name this area" })), el("button", {}, "Save")) : null,
     el("div", {}, el("label", { htmlFor: "amount" }, "How much to change"),
@@ -747,7 +777,7 @@ function sideNew() {
   return [
     el("div", { class: "styled" }, example(S.style), el("div", { class: "sp" }, el("span", {}, "Style: ", el("strong", {}, style.label))), button("Change", chooseStyle)),
     box("What do you want to see?", ask.new, (v) => { ask.new = v; extra.caption = ""; }),
-    starter("new", "Make four pictures"),
+    starter("new", (n) => `Make ${words(n, "picture")}`),
     by ? null : choices("engine", "", kinds, opt.engine, set("engine")),
     choices("shape", "Shape", Object.entries(SHAPES).map(([k, v]) => [k, v.label]), opt.shape, set("shape", false)),
     more("words", "Starting words of this style",
@@ -769,7 +799,7 @@ function sideAngle() {
   const { opt, ask } = S, example = ANGLES[opt.angle].request, now = ask.angle[opt.angle] ?? example;
   return [
     choices("angle", "Look at her from", Object.entries(ANGLES).map(([k, a]) => [k, a.label]), opt.angle, set("angle")),
-    starter("angle", "Make four views"),
+    starter("angle", (n) => `Make ${words(n, "view")}`),
     box("The request", now, (v) => { ask.angle[opt.angle] = v; }),
     now !== example ? button("Put the example back", () => { delete ask.angle[opt.angle]; save(); drawSide(); }) : null,
     more("more", "More pictures of her", extra.more.map((p, i) => slot(p, `Picture ${i + 2}`, () => { extra.more = extra.more.filter((x) => x !== p); drawSide(); })),
@@ -785,7 +815,7 @@ function sideMove() {
   const { opt, ask } = S;
   return [
     box("What does she do?", ask.move, (v) => { ask.move = v; }),
-    starter("move", "Make the clip"),
+    starter("move", () => "Make the clip"),
     why("The clip starts on exactly this picture. It takes about a minute and a half at 480p."),
     ask.move !== MOVE_REQUEST ? button("Put the example back", () => { ask.move = MOVE_REQUEST; save(); drawSide(); }) : null,
     choices("clip", "Size", [["480", "480p, faster"], ["720", "720p, sharper and slower"]], opt.clip, set("clip", false)),
@@ -793,23 +823,30 @@ function sideMove() {
   ];
 }
 
-/** Beside the tries: the same request again, and what the helper wrote. */
-function sideTries(b) {
-  const left = b.items.filter((i) => !i.name && !i.over && !i.error).length, first = b.items.find((i) => byName(i.name));
+/** The request behind these tries, to change and run again, and what the helper wrote. */
+function askAgain(b) {
+  const first = b.items.find((i) => byName(i.name));
   const said = first && about.get(first.name)?.flux3_caption;
   if (first && !about.has(first.name)) learn(first.name).then(drawSide).catch(fail);
   const tool = b.recipe, again = tool === "change" || tool === "new" || tool === "angle";
   const ask = tool === "angle" ? S.ask.angle[S.opt.angle] ?? ANGLES[S.opt.angle].request : S.ask[tool];
+  if (!again || V.tool !== tool) return null;
+  return [
+    box("Not quite? Change the words", ask, (v) => { if (tool === "angle") S.ask.angle[S.opt.angle] = v; else S.ask[tool] = v; extra.caption = ""; }),
+    said ? more("caption", "What the helper wrote", el("textarea", { value: editedCaption(b.id) || said, "aria-label": "What the helper wrote", oninput: (e) => { extra.caption = e.target.value; extra.captionOf = b.id; } }),
+      why("Change it here and the next ones use your words exactly.")) : null,
+    starter(tool, (n) => `Make ${n} more`),
+    button(tool === "change" ? "Go back to painting" : "Go back to the settings", () => go({ batch: null, one: null }, true)),
+  ];
+}
+
+/** Beside the tries, while they are drawn and after. */
+function sideTries(b) {
+  const left = b.items.filter((i) => !i.name && !i.over && !i.error).length, any = b.items.some((i) => byName(i.name));
   return [
     left ? [el("p", {}, `${left === b.items.length ? "Drawing" : "Still drawing"} ${words(left, "picture")}. You can leave; they carry on.`), button("Cancel", () => cancel(b))]
-      : [el("h3", {}, first ? "Click one to see it big" : "Nothing to show"), why("Zoom or drag any of them and all four follow, so you compare the same spot.")],
-    again && V.tool === tool ? [
-      box("Not quite? Change the words", ask, (v) => { if (tool === "angle") S.ask.angle[S.opt.angle] = v; else S.ask[tool] = v; extra.caption = ""; }),
-      said ? more("caption", "What the helper wrote", el("textarea", { value: editedCaption(b.id) || said, "aria-label": "What the helper wrote", oninput: (e) => { extra.caption = e.target.value; extra.captionOf = b.id; } }),
-        why("Change it here and the next four use your words exactly.")) : null,
-      starter(tool, "Make four more"),
-      button(tool === "change" ? "Go back to painting" : "Go back to the settings", () => go({ batch: null, one: null }, true)),
-    ] : null,
+      : [el("h3", {}, any ? "Click one to see it big" : "Nothing to show"), b.items.length > 1 ? why("Zoom or drag any of them and the others follow, so you compare the same spot.") : null],
+    askAgain(b),
   ];
 }
 
@@ -818,7 +855,7 @@ function sideOne(p) {
   return [
     p.video ? null : isNow ? el("p", {}, "This is your current picture.") : [button("Use this one", () => use(p.name), { class: "main" }), why("It becomes your current picture.")],
     made?.recipe === "change" && !isNow && marks.length ? [button("Use it and keep changing", () => use(p.name, true)), why("Same, but your painted area stays so you can go again.")] : null,
-    S.batches.some((b) => b.id === (V.batch || made?.batch) && b.items.length > 1) ? button("See all four", allFour) : null,
+    S.batches.some((b) => b.id === (V.batch || made?.batch) && b.items.length > 1) ? button("See all of them", allTries) : null,
     made?.recipe === "new" ? button("Use its request again", () => {
       S.ask.new = made.ask;
       if (STYLES[made.style]) { S.style = made.style; if (made.words !== STYLES[made.style].words) S.words[made.style] = made.words; }
@@ -828,6 +865,7 @@ function sideOne(p) {
     }, { title: "Its words, style and seed go back into New picture" }) : null,
     button("Download", () => download([p])),
     isNow ? null : button("Delete it", () => remove([p.name])),
+    batchNow()?.items.length === 1 && batchNow().items[0].name === p.name ? askAgain(batchNow()) : null,     // a single try opens by itself, so asking again is here
     el("p", { class: "why" }, `${p.width} × ${p.height}${meta.seed ? ` · seed ${meta.seed}` : ""}`),
     meta.positive_prompt ? more("said", "Its request", el("p", { class: "said sm" }, made?.ask || meta.positive_prompt), meta.flux3_caption ? [el("h3", {}, "What the helper wrote"), el("p", { class: "said sm" }, meta.flux3_caption)] : null) : null,
   ];
