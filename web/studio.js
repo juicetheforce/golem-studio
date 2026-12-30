@@ -40,7 +40,7 @@ let S = fresh();
 const V = { tool: "change", part: null, batch: null, one: null };
 let trail = [], view = null, brush = 16, mode = "paint", cut = 50, compare = false, full = false, showAll = false;
 let marks = [];                 // what's painted on the current picture
-let extra = { like: null, by: null, more: [], caption: "" };   // pictures added to a request, and the helper's words once edited
+let extra = { like: null, by: null, more: [], caption: "", captionOf: null };   // pictures added to a request, and the helper's words once edited, with the batch they were edited beside
 let pics = [], total = 0, bin = [], loaded = false, limit = PAGE;
 let selected = [], lastPicked = null, past = [], future = [];
 let jobs = new Map(), previews = new Map(), litter = new Set(), sending = false, message = "";
@@ -269,17 +269,20 @@ const filePicker = (label, take, many = false, kind = "file") => el("label", { c
 
 // --- starting something -----------------------------------------------------------------------------
 
+/** The helper's words as edited beside batch `id`. They count only there, so no other request picks them up. */
+const editedCaption = (id) => (id && extra.captionOf === id ? extra.caption : "");
+
 /** The settings for the tool that's open, as its recipe wants them. The mask is added when it starts. */
 function settings(tool = V.tool) {
-  const { opt } = S, p = current(), caption = extra.caption.trim();
+  const { opt } = S, p = current(), caption = editedCaption(V.batch).trim();
   if (tool === "change") {
-    return { picture: p, prompt: S.ask.change, face: opt.face, best: opt.best, amount: opt.amount / 100, helper: opt.helper, caption: opt.helper && !opt.face ? caption : "", like: extra.like, bigger: !!p && opt.big && small(p) };
+    return { picture: p, prompt: S.ask.change, face: opt.face, best: opt.best, amount: opt.amount / 100, helper: opt.helper, caption: opt.face ? "" : caption, like: extra.like, bigger: !!p && opt.big && small(p) };
   }
   if (tool === "new") {
-    return { words: S.words[S.style] ?? STYLES[S.style].words, prompt: S.ask.new, engine: opt.engine, shape: opt.shape, helper: opt.helper, caption: opt.helper ? caption : "", picture: extra.by, take: opt.take, strength: opt.strength };
+    return { words: S.words[S.style] ?? STYLES[S.style].words, prompt: S.ask.new, engine: opt.engine, shape: opt.shape, helper: opt.helper, caption, picture: extra.by, take: opt.take, strength: opt.strength };
   }
   if (tool === "angle") {
-    return { prompt: S.ask.angle[opt.angle] ?? ANGLES[opt.angle].request, shape: opt.angleShape, helper: opt.angleHelper, caption: "", pictures: [p, ...extra.more].filter(Boolean) };
+    return { prompt: S.ask.angle[opt.angle] ?? ANGLES[opt.angle].request, shape: opt.angleShape, helper: opt.angleHelper, caption, pictures: [p, ...extra.more].filter(Boolean) };
   }
   if (tool === "move") return { prompt: S.ask.move, size: opt.clip, picture: p };
   return { picture: shown(), prompt: "" };       // big
@@ -323,6 +326,7 @@ async function start(tool, over = {}) {
     }));
     S.batches.unshift({ id, recipe: tool, source, near, mask, invoke: queued.batch.batch_id, items: queued.item_ids.sort((a, b) => a - b).map((n) => ({ id: n })) });
     S.batches.length = Math.min(S.batches.length, 40);
+    if (s.caption) extra.captionOf = id;     // the new tries were made with the edited words, so they stay in use there
     save();
     sending = false;
     go({ batch: id, one: null }, V.batch !== null);
@@ -801,8 +805,8 @@ function sideTries(b) {
       : [el("h3", {}, first ? "Click one to see it big" : "Nothing to show"), why("Zoom or drag any of them and all four follow, so you compare the same spot.")],
     again && V.tool === tool ? [
       box("Not quite? Change the words", ask, (v) => { if (tool === "angle") S.ask.angle[S.opt.angle] = v; else S.ask[tool] = v; extra.caption = ""; }),
-      said ? more("caption", "What the helper wrote", el("textarea", { value: extra.caption || said, "aria-label": "What the helper wrote", oninput: (e) => { extra.caption = e.target.value; } }),
-        why(tool === "angle" ? "This is what the model was given." : "Change it here and the next four use your words exactly.")) : null,
+      said ? more("caption", "What the helper wrote", el("textarea", { value: editedCaption(b.id) || said, "aria-label": "What the helper wrote", oninput: (e) => { extra.caption = e.target.value; extra.captionOf = b.id; } }),
+        why("Change it here and the next four use your words exactly.")) : null,
       starter(tool, "Make four more"),
       button(tool === "change" ? "Go back to painting" : "Go back to the settings", () => go({ batch: null, one: null }, true)),
     ] : null,
