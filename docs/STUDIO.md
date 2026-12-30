@@ -33,13 +33,31 @@ Downloads go on in the background, and you can close the window or the browser. 
 stops them; after the next start they carry on, or press **Download** again. The files go into
 `~/golem-studio-models/invoke/`.
 
+## Home and projects
+
+The page opens on **Home**: a large picture, your projects, how much there is, and a tip. **Home** at the top left goes
+back to it from anywhere.
+
+- **A project** holds the pictures and clips of one game, one person, or whatever you like. Click its card to open it; you
+  only see its own pictures. The list next to **Home** switches to another one.
+- **New project** asks for a name and opens it. Everything from before there were projects is in **My first project**.
+- **⋯ on a card:** rename it, choose its cover, or delete it. Deleting puts its pictures in the bin. The first project
+  can be renamed but not deleted.
+- **Moving pictures:** tick them in the strip and press **Move to…**, or use **Move to another project** beside an open one.
+- **Using one from another project**, as a reference or to copy from: the window that asks for a picture has a list of
+  projects at the top.
+- What's being drawn carries on when you open another project or go Home, and lands in the project you asked for it in.
+- There's one bin for all projects. A picture you take out of it goes into the project that's open.
+- **Settings** has the large picture on Home (the newest one, or one you choose) and turns the tips on or off.
+- **On disk** counts everything InvokeAI has made, the bin included.
+
 ## Getting around
 
 - **Middle:** the picture, or the tries of one set. The picture you click is the one on screen, and
   every action works on that one. If an action is open, it carries on with the picture you click.
 - **Below:** your pictures. The ones you keep come first, marked **Kept**; the rest follow, newest first.
 - **Right:** the controls of what you're doing.
-- **Back** leaves where you are. **Undo** and **Redo** cover painting, keeping and deleting.
+- **Back** leaves where you are, in the end to Home. **Undo** and **Redo** cover painting, keeping and deleting.
 - **Keep** puts a picture at the front and protects it when you clean up. Pictures you build on or
   download are kept by themselves; press **Kept** to let one go again.
 
@@ -162,8 +180,9 @@ one changes only what you change, which is how to compare two settings.
 - **Delete:** tick pictures in the strip, or press **Select the … I didn't keep**. They go to the bin.
   **Put them all back** returns them; **Empty the bin** deletes them for good.
 - The files are in `~/Pictures/golem-studio/` with everything else InvokeAI makes, and in its
-  gallery on the boards **Golem Studio** and **Golem Studio bin**. Don't rename those boards: the page
-  would start new ones.
+  gallery on one board for each project: **Golem Studio** for the first, **Golem Studio: …** with its name for the others, and
+  **Golem Studio bin**. Rename projects on the page, not there. After going back to 0.8.6 or older you only see the first
+  project; the others are still there and show again after an upgrade.
 - **Pictures from 0.7.0:** **Settings** offers to bring them in.
 - Every computer shows the same pictures and colours. **Settings** has three colour sets.
 

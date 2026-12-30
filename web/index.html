@@ -10,7 +10,8 @@
 </head>
 <body>
 <header>
-  <span id="mark"></span>
+  <button class="quiet" id="home-open" type="button"><span id="mark"></span>Home</button>
+  <select id="which" aria-label="Project" hidden></select>
   <button class="quiet" id="back" type="button">← Back</button>
   <button class="quiet" id="undo" type="button">Undo</button>
   <button class="quiet" id="redo" type="button">Redo</button>
@@ -19,8 +20,9 @@
   <button class="quiet" id="models-open" type="button">Models</button>
   <button class="quiet" id="settings" type="button">Settings</button>
 </header>
+<div id="home"></div>
 <main>
-  <div id="col">
+  <div id="col" hidden>
     <div id="head"></div>
     <div id="tools"></div>
     <div id="work">

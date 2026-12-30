@@ -50,7 +50,38 @@ progress { width: 100%; height: 6px; accent-color: var(--ac); }
 header { display: flex; gap: 6px; align-items: center; padding: 8px 18px; flex-wrap: wrap; }
 #mark { line-height: 0; margin-right: 4px; }
 #mark svg { width: 42px; height: 42px; border-radius: 11px; }
+#home-open { display: flex; gap: 10px; align-items: center; padding: 2px 12px 2px 2px; }
+#which, dialog select { background: var(--sf); border: 1px solid var(--ln); border-radius: 10px; padding: 8px 12px; min-height: 42px; max-width: 260px; cursor: pointer; }
+#which:hover, dialog select:hover { border-color: var(--ac); }
+dialog select { background: var(--bg); }
 #status { color: var(--dim); font-size: 14px; }
+
+.hero { position: relative; height: clamp(260px, 50vh, 620px); overflow: hidden; background: var(--sf); }
+.hero > img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; display: block; }
+.hero::after { content: ""; position: absolute; inset: auto 0 0; height: 55%; background: linear-gradient(transparent, var(--bg)); }
+.hero > div { position: absolute; z-index: 1; left: 24px; right: 24px; bottom: 18px; }
+.hero h1 { font-size: clamp(30px, 4vw, 46px); line-height: 1.05; }
+.below { padding: 20px 24px 32px; display: grid; gap: 30px; }
+.projects { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin-top: 12px; }
+.project { position: relative; }
+.project .open { width: 100%; height: 100%; padding: 0; background: var(--sf); border-radius: 14px; text-align: left; overflow: hidden; display: grid; place-items: stretch; align-content: start; }
+.cover { display: block; height: 170px; background: var(--in); overflow: hidden; }
+.cover img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; display: block; }
+.cover:has(svg) { background: #0b1a26; display: grid; place-items: center; }
+:root[data-look=dusk] .cover:has(svg) { background: #171029; }
+:root[data-look=reef] .cover:has(svg) { background: #0a1c24; }
+.cover svg { height: 74%; display: block; }
+.hero > svg { position: absolute; right: 6%; top: 8%; height: 84%; opacity: .5; border-radius: 22%; }
+.about { display: grid; padding: 11px 14px 13px; }
+.about strong { font-weight: 500; font-size: 18px; overflow-wrap: anywhere; }
+.project .options { position: absolute; top: 8px; right: 8px; width: 42px; padding: 0; background: #0b0f15d9; color: #fff; }
+.projects .create { min-height: 150px; border-style: dashed; border-radius: 14px; font-size: 18px; }
+.low { display: grid; gap: 14px; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+.low.alone { grid-template-columns: minmax(0, 1fr); }
+.totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-content: center; }
+.totals strong { display: block; font-size: 30px; font-weight: 500; line-height: 1.15; }
+.tipbox { background: var(--sf); border-radius: 14px; padding: 16px 18px; display: grid; gap: 8px; }
+.tipbox p { min-height: 2.9em; }
 main { padding: 4px 18px 16px; }
 .keep button { flex: 1; border-color: var(--ac); padding-left: 8px; padding-right: 8px; white-space: nowrap; }
 #col { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) 330px; align-items: start; }
@@ -187,4 +218,5 @@ dialog::backdrop { background: #05080dbb; }
 .model progress, .model .why { grid-column: 1 / -1; }
 
 @media (max-width: 1180px) { #col { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; } #side, footer { grid-column: 1; grid-row: auto; } #tools { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 600px) { header, main { padding-left: 12px; padding-right: 12px; } .th label { display: block; } }
+@media (max-width: 760px) { .low { grid-template-columns: minmax(0, 1fr); } .totals { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px) {header, main { padding-left: 12px; padding-right: 12px; } .th label { display: block; } }

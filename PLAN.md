@@ -7,7 +7,7 @@ Status: **v0.2.0 (InvokeAI) released and proven on the rig and from the laptop (
 Admin app (§16) released as 0.3.0 and passed on the rig (2026-09-28). Model import
 (docs/IMPORT-PLAN.md), the docs restructure and the app icon released as 0.4.0 and passed on the
 rig (2026-09-28). 0.6.0 moved to InvokeAI 7 and the new name and passed on the rig (2026-12-29).
-0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the rig; 0.8.2 to 0.8.6 add to it.**
+0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the rig; 0.8.2 to 0.8.7 add to it.**
 Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; the versions in §3 were checked again on 2026-12-29.
 
@@ -433,6 +433,7 @@ when the phase starts.
 | **More say in the results (0.8.2)** | How many (1 to 16), Variety, Make it 4K and Download where they are easy to find, New picture first, no left column, Keep (§18) | Built 2026-12-29; rig check pending |
 | **Picture stacks (0.8.3)** | Kept pictures and a stack per set in the strip, and the family of the picture on screen; 0.8.4: stacks spread out in their row, the family sits under the editor, and an edit history (§18) | **Done.** 0.8.4 passed on the rig 2026-12-30 |
 | **Pick a piece (0.8.5)** | A loose box or a click paints a thing along its own edges, for changing a part (§18) | Built 2026-12-30; took too much on the rig, so 0.8.6 picks better |
+| **Home and projects (0.8.7)** | A home page, and separate projects with their own pictures (§18) | Built 2026-12-30; rig check pending |
 | Later | Ultrawide wallpapers (§12), reworked as a Canvas procedure | Not started |
 
 ## 15. How the InvokeAI switch was decided (2026-09-28)
@@ -532,7 +533,7 @@ API, everything about models in `web/recipes.js`, the same checks before a new I
   star marks a kept one. Texts, colours and running batches are one JSON value in InvokeAI's
   client state (`golem-studio`), so every computer shows the same.
 - **Files:** `web/studio.js` (the page), `view.js` (drawing, zoom, painting), `models.js` (the Models window),
-  `base.js`, `recipes.js`, `variety.js` (what differs between tries), `stacks.js` (grouping and the edit history), `logo.js`, and the Outfit typeface with its licence. No build step, no outside requests.
+  `base.js`, `recipes.js`, `variety.js` (what differs between tries), `stacks.js` (grouping and the edit history), `boards.js` (pictures and projects), `home.js` (the home page), `logo.js`, and the Outfit typeface with its licence. No build step, no outside requests.
 - **0.8.1** took the left column out, with its "current" picture and named parts: naming areas took longer than
   it saved. The picture you click is the one every action works on. Clicking to zoom to a part
   was planned next and dropped: the wheel does that.
@@ -544,6 +545,10 @@ API, everything about models in `web/recipes.js`, the same checks before a new I
   only if boxes turn out not to be enough.
 - **0.8.6, reference pictures:** the top choice under Style in New picture. **Copy closely** and **Same character** are
   FLUX.3 with the picture as its reference; only the words and the shape differ. **Style only** is Krea.
+- **0.8.7, Home and projects:** a project is one InvokeAI board, so its pictures and name are safe with the engine
+  whatever happens to the page's own state. The first one is the board "Golem Studio", which keeps that name so older versions still
+  find it; the others are "Golem Studio: <name>". All share one bin. The open project is in the page's address. There are no
+  accounts, on purpose. "From JuiceTheForce" on Home is the owner's wording.
 - **Wording (the owner's rule):** simple labels that say what the thing does; explanations go behind a "?".
 - **Waits, on purpose:** naming parts by itself, "Follow the steps", a painted finish for faces, anything 3D.
 - **Tested without a graphics card:** `tests/check-graphs.mjs` (a real InvokeAI 7.0.1 accepts every graph)

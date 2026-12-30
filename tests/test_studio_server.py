@@ -15,13 +15,13 @@ async def invoke(scope, receive, send):
     await send({"type": "http.response.body", "body": b"InvokeAI"})
 
 
-def ask(path, method="GET", web=studio_server.WEB, kind="http"):
+def ask(path, method="GET", web=studio_server.WEB, kind="http", pictures=None):
     sent = []
 
     async def send(message):
         sent.append(message)
 
-    asyncio.run(studio_server.Studio(invoke, web)({"type": kind, "path": path, "method": method}, None, send))
+    asyncio.run(studio_server.Studio(invoke, web, pictures)({"type": kind, "path": path, "method": method}, None, send))
     return sent[0]["status"], dict(sent[0]["headers"]), sent[1]["body"]
 
 
@@ -63,6 +63,17 @@ class StudioServer(unittest.TestCase):
             os.symlink(os.path.join(tmp, "secret"), os.path.join(web, "link"))
             for path in ("../secret", "/" + tmp + "/secret", "../web-secret", "link", ".", "..", "missing", "x/../../secret"):
                 self.assertEqual(ask("/studio/" + path, web=web)[0], 404, path)
+
+    def test_how_much_the_pictures_take(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.mkdir(os.path.join(tmp, "images"))
+            for name, n in (("a", 10), ("images/b", 32)):
+                with open(os.path.join(tmp, name), "w") as f:
+                    f.write("x" * n)
+            self.assertEqual(studio_server.folder_size(tmp), 42)
+            self.assertEqual(ask("/studio/size", pictures=lambda: tmp)[::2], (200, b'{"bytes": 42}'))
+            self.assertEqual(ask("/studio/size", pictures=lambda: tmp + "/missing")[2], b'{"bytes": 0}')
+        self.assertEqual(ask("/studio/size")[0], 404)
 
     def test_only_reading(self):
         self.assertEqual(ask("/studio/", "POST")[0], 405)

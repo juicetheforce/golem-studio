@@ -5,6 +5,8 @@ The service and the smoke test run this with the current release's Python, in pl
 goes straight to it. The page (the web/ folder) is static files; it talks to InvokeAI's own API from
 the browser, so there is one process, one port and one thing to stop.
 """
+import asyncio
+import json
 import mimetypes
 import os
 import sys
@@ -25,12 +27,33 @@ def page_file(path, web=WEB):
     return file if file.startswith(root + os.sep) and os.path.isfile(file) else None
 
 
-class Studio:
-    """ASGI: /studio and /studio/… from the web folder, everything else to InvokeAI."""
+def folder_size(folder):
+    """The bytes of every file in a folder. One that goes away meanwhile counts for nothing."""
+    total = 0
+    for base, _, names in os.walk(folder):
+        for name in names:
+            try:
+                total += os.lstat(os.path.join(base, name)).st_size
+            except OSError:
+                pass
+    return total
 
-    def __init__(self, app, web=WEB):
+
+def outputs():
+    """The folder InvokeAI saves pictures and clips in."""
+    from invokeai.app.services.config import get_config
+    return str(get_config().outputs_path)
+
+
+class Studio:
+    """ASGI: /studio and /studio/… from the web folder, everything else to InvokeAI.
+
+    pictures: gives the folder InvokeAI saves pictures and clips in. /studio/size says how much is in it."""
+
+    def __init__(self, app, web=WEB, pictures=None):
         self.app = app
         self.web = web
+        self.pictures = pictures
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
@@ -42,6 +65,11 @@ class Studio:
             return
         if scope["method"] not in ("GET", "HEAD"):
             await self._answer(send, 405, [(b"allow", b"GET, HEAD")])
+            return
+        if path == PREFIX + "/size" and self.pictures:
+            size = await asyncio.to_thread(folder_size, self.pictures())
+            await self._answer(send, 200, [(b"content-type", b"application/json"), (b"cache-control", b"no-store")],
+                               json.dumps({"bytes": size}).encode(), scope["method"] == "HEAD")
             return
         file = page_file(path, self.web)
         if file is None:
@@ -83,7 +111,7 @@ def main():
 
     class Config(uvicorn.Config):
         def __init__(self, app, *args, **kwargs):
-            super().__init__(Studio(app), *args, **kwargs)
+            super().__init__(Studio(app, pictures=outputs), *args, **kwargs)
             add_steps()          # by now InvokeAI has set itself up and loaded its own steps
 
     uvicorn.Config = Config
