@@ -46,6 +46,8 @@ When something doesn't work. Back to the [README](../README.md).
   stop and start InvokeAI. The host, port, image folder, Invoke's models folder and accounts
   (`multiuser`, off) are set by golem-studio, so changing those there has no effect. The port is `PORT` in
   `~/golem-studio/config/golem-studio.conf`.
+- **The app launcher shows an old icon:** run `kbuildsycoca6 --noincremental` in a terminal, which makes
+  KDE read its launcher entries again. Installers after 0.8.4 make it notice by themselves.
 - **The app won't open:** run `golem-studio app` in a terminal to see why, and `golem-studio verify`.
 - **The laptop can't reach it:** InvokeAI must be on (the app's Overview says Running), and the
   address is the rig's, `http://10.10.51.45:8188/studio/`. **Verify** checks that it answers on the LAN
