@@ -94,8 +94,10 @@ one changes only what you change, which is how to compare two settings.
 
 ## Your pictures
 
-- **Download** saves to the computer you're sitting at, full size. **Add a picture from this
-  computer** brings one in; dropping a file on the page does the same.
+- **Download** saves to the computer you're sitting at, full size. It's under the current picture on
+  the left, next to **Make it 4K**, and at the top of the right side for a picture you've opened.
+  Several at once: **Download all of them** beside a set of tries, or tick pictures in the strip.
+- **Add a picture from this computer** brings one in; dropping a file on the page does the same.
 - **Delete:** tick pictures in the strip, or press **Select the … I didn't use**. They go to the bin.
   **Put them all back** returns them; **Empty the bin** deletes them for good.
 - The files are in `~/Pictures/golem-studio/` with everything else InvokeAI makes, and in its

@@ -332,7 +332,8 @@ async function start(tool, over = {}) {
     go({ batch: id, one: null }, V.batch !== null);
   } catch (e) {
     sending = false;
-    message = e.message;
+    if (tool === "big") fail(e);       // it can be started beside any picture, where nothing else would say why
+    else message = e.message;
     drawSide();
   }
   look();
@@ -462,7 +463,7 @@ function drawMap() {
     if (canvas.over !== part) { canvas.over = part; say.textContent = part ? part.name : "Click a part to go to it."; drawOverview(); }
   });
   canvas.addEventListener("pointerleave", () => { if (canvas.over) { canvas.over = null; drawOverview(); } });
-  fill($("map"), frame, say,
+  fill($("map"), frame, V.one ? null : el("div", { class: "row keep" }, keepIt(p)), say,
     el("div", { class: "chips" }, button("All of it", () => goPart(null), { "aria-pressed": String(!V.part) }),
       parts().map((x) => button(x.name, () => goPart(x.name), { "aria-pressed": String(x.name === V.part) }))),
     V.part && partNow() ? el("div", { class: "row" }, button("Rename", () => renamePart(V.part)), button("Forget this part", () => forgetPart(V.part))) : null);
@@ -520,7 +521,6 @@ function drawHead() {
   const b = batchNow(), p = shown(), one = V.one;
   const title = one ? (p?.video ? "Clip" : "One picture") : b ? RECIPES[b.recipe].title : V.tool !== "change" ? TOOLS[V.tool][0] : V.part || (p ? "All of it" : "Start here");
   fill($("head"), el("h2", {}, title), el("span", { class: "sp" }),
-    isImage(p) && small(p) && !(b && !one) ? button("Make it 4K", () => start("big", { picture: p }), { disabled: sending, title: "Enlarges it with a model made for that. About 15 seconds." }) : null,
     one || b ? button("✕ Leave these", () => go({ one: null, batch: null })) : V.tool !== "change" || V.part ? button("✕ Back to all of it", () => { marks = []; go({ tool: "change", part: null }); }) : null);
   $("tools").hidden = !pics.length;
   fill($("tools"), Object.entries(TOOLS).map(([id, [name, text]]) => button([el("span", {}, name), el("small", {}, text)], () => go({ tool: id, one: null, batch: null }),
@@ -550,7 +550,7 @@ function drawStage() {
       stage.dataset.clip = p.name;
       fill(stage, el("video", { src: p.url, controls: true, loop: true, autoplay: true, muted: true }));
     }
-    fill($("under"), el("button", { type: "button", onclick: () => download([p]) }, "Download"));
+    fill($("under"));
     return;
   }
   delete stage.dataset.clip;
@@ -625,7 +625,7 @@ function drawUnder() {
     const all = tries();
     fill(under, all.length > 1 ? [button("← Previous", () => flip(-1)), button("Next →", () => flip(1))] : null,
       canCompare() ? [button("Before and after", () => { compare = !compare; drawStage(); }, { "aria-pressed": String(compare) }), holder()] : null,
-      button("Download", () => download([p])),
+      full ? button("Download", () => download([p])) : null,
       full ? [all.length > 1 ? button("All of them", allTries) : null, button("Delete", () => remove([p.name])), button("Use this one", () => use(p.name), { class: "main" })] : null);
   } else fill(under);
 }
@@ -823,6 +823,12 @@ function sideMove() {
   ];
 }
 
+/** What to do with a finished picture: take it to 4K, or save it on this computer. */
+const keepIt = (p) => [
+  isImage(p) && small(p) ? button("Make it 4K", () => start("big", { picture: p }), { title: "Enlarges it with a model made for that. About 15 seconds." }) : null,
+  button("Download", () => download([p]), { title: "Saves it on this computer, full size" }),
+];
+
 /** The request behind these tries, to change and run again, and what the helper wrote. */
 function askAgain(b) {
   const first = b.items.find((i) => byName(i.name));
@@ -846,6 +852,7 @@ function sideTries(b) {
   return [
     left ? [el("p", {}, `${left === b.items.length ? "Drawing" : "Still drawing"} ${words(left, "picture")}. You can leave; they carry on.`), button("Cancel", () => cancel(b))]
       : [el("h3", {}, any ? "Click one to see it big" : "Nothing to show"), b.items.length > 1 ? why("Zoom or drag any of them and the others follow, so you compare the same spot.") : null],
+    any && !left ? button(`Download ${b.items.length > 1 ? "all of them" : "it"}`, () => download(b.items.map((i) => byName(i.name)).filter(Boolean))) : null,
     askAgain(b),
   ];
 }
@@ -854,6 +861,7 @@ function sideOne(p) {
   const meta = about.get(p.name) || {}, made = meta.studio, isNow = p.name === S.current;
   return [
     p.video ? null : isNow ? el("p", {}, "This is your current picture.") : [button("Use this one", () => use(p.name), { class: "main" }), why("It becomes your current picture.")],
+    ...keepIt(p),
     made?.recipe === "change" && !isNow && marks.length ? [button("Use it and keep changing", () => use(p.name, true)), why("Same, but your painted area stays so you can go again.")] : null,
     S.batches.some((b) => b.id === (V.batch || made?.batch) && b.items.length > 1) ? button("See all of them", allTries) : null,
     made?.recipe === "new" ? button("Use its request again", () => {
@@ -863,7 +871,6 @@ function sideOne(p) {
       save();
       go({ tool: "new", one: null, batch: null });
     }, { title: "Its words, style and seed go back into New picture" }) : null,
-    button("Download", () => download([p])),
     isNow ? null : button("Delete it", () => remove([p.name])),
     batchNow()?.items.length === 1 && batchNow().items[0].name === p.name ? askAgain(batchNow()) : null,     // a single try opens by itself, so asking again is here
     el("p", { class: "why" }, `${p.width} × ${p.height}${meta.seed ? ` · seed ${meta.seed}` : ""}`),
