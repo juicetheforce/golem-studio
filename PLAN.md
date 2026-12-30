@@ -430,7 +430,7 @@ when the phase starts.
 | **InvokeAI 7 and the new name (0.6.0)** | The engine works again on InvokeAI 7 and local-ig becomes Golem Studio; first release of the Golem Studio plan (0.5.0 didn't install) | **Done.** Released 2026-12-29; passed on the rig |
 | **The studio page (0.7.0)** | Three buttons: New concept, Show her back, Make her walk (§17) | **Done.** Released 2026-12-29; worked on the rig, and its pictures decided 0.8.0 |
 | **The one-picture screen (0.8.0)** | Change a part, another angle, clips, 4K, six styles, undo and a bin (§18) | **Done.** Released 2026-12-29; passed on the rig |
-| **More say in the results (0.8.1)** | How many (1 to 16), Variety, Make it 4K and Download where they are easy to find, New picture first (§18) | Built 2026-12-29; rig check pending |
+| **More say in the results (0.8.1)** | How many (1 to 16), Variety, Make it 4K and Download where they are easy to find, New picture first, no left column, Keep (§18) | Built 2026-12-29; rig check pending |
 | Later | Ultrawide wallpapers (§12), reworked as a Canvas procedure | Not started |
 
 ## 15. How the InvokeAI switch was decided (2026-09-28)
@@ -517,7 +517,7 @@ it is in [docs/STUDIO.md](docs/STUDIO.md).
 ## 18. The one-picture screen (0.8.0)
 
 Agreed with the owner on 2026-12-29, after a side-by-side test of ten models on the rig. One picture in the
-middle, its parts on the left, the controls of one action on the right, every result below. How to
+middle, the controls of one action on the right, every result below. How to
 use it is in [docs/STUDIO.md](docs/STUDIO.md). §17's first four points still hold: one process, InvokeAI's
 API, everything about models in `web/recipes.js`, the same checks before a new InvokeAI.
 
@@ -527,10 +527,13 @@ API, everything about models in `web/recipes.js`, the same checks before a new I
 - **A change** cuts out three times the painted area, redraws it at about a megapixel, scales it back and
   pastes it through a soft edge of the paint. Everything outside the paint keeps its pixels, at the picture's own size.
 - **State.** Pictures and clips are InvokeAI's own, on the boards "Golem Studio" and "Golem Studio bin"; a
-  star marks a used one. Parts, texts, colours and running batches are one JSON value in InvokeAI's
+  star marks a kept one. Texts, colours and running batches are one JSON value in InvokeAI's
   client state (`golem-studio`), so every computer shows the same.
 - **Files:** `web/studio.js` (the page), `view.js` (drawing, zoom, painting), `models.js` (the Models window),
   `base.js`, `recipes.js`, `variety.js` (what differs between tries), `logo.js`, and the Outfit typeface with its licence. No build step, no outside requests.
+- **0.8.1** took the left column out, with its "current" picture and named parts: naming areas took longer than
+  it saved. The picture you click is the one every action works on. Next to try: click the big picture to zoom to
+  the thing under the pointer, with the engine's own Grounding DINO and Segment Anything steps.
 - **Waits, on purpose:** finding parts by itself, "Follow the steps", a painted finish for faces, anything 3D.
 - **Tested without a graphics card:** `tests/check-graphs.mjs` (a real InvokeAI 7.0.1 accepts every graph)
   and `tests/check-page.mjs` (every action in a real browser, with the big models swapped for a flat colour).

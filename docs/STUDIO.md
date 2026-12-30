@@ -35,11 +35,13 @@ stops them; after the next start they carry on, or press **Download** again. The
 
 ## Getting around
 
-- **Left:** the current picture and its parts. Click a part to zoom in on it.
-- **Middle:** the picture, or the tries. **Below:** every picture you've made, newest first.
+- **Middle:** the picture, or the tries of one set. The picture you click is the one on screen, and
+  every action works on that one. If an action is open, it carries on with the picture you click.
+- **Below:** your pictures. The ones you keep come first, marked **Kept**; the rest follow, newest first.
 - **Right:** the controls of what you're doing.
-- **Back** leaves where you are. **Undo** and **Redo** cover using, deleting and naming.
-- **Use this one** makes a result the current picture. **Leave these** goes back without using any.
+- **Back** leaves where you are. **Undo** and **Redo** cover painting, keeping and deleting.
+- **Keep** puts a picture at the front and protects it when you clean up. Pictures you build on or
+  download are kept by themselves; press **Kept** to let one go again.
 
 | Keys and mouse | |
 |---|---|
@@ -53,7 +55,7 @@ stops them; after the next start they carry on, or press **Download** again. The
 
 ## Change a part
 
-1. Paint over what should change. **Fill the whole part** does it for a part you've named.
+1. Paint over what should change.
 2. Say what you want there, in plain sentences.
 3. Press the button. You get four tries, zoomed in on the area. The **How many** slider under the
    button goes from 1 to 16 and says about how long that takes; new pictures and other angles have it
@@ -63,10 +65,10 @@ stops them; after the next start they carry on, or press **Download** again. The
 
 Only the painted area changes. The rest stays exactly as it was, at the same size.
 
-- **Parts:** paint an area and name it, and it becomes a part you can click on this picture and on
-  the ones made from it.
+- **Going on from a result:** **Keep changing the same area** brings your painted area along to the try
+  you opened. What you painted on a picture is there again when you come back to it.
 - **The request helper** is a small model that writes out your request in the detail FLUX.3 wants. It
-  adds about 40 seconds. You can read and edit what it wrote (**Its request**), or turn it off.
+  adds about 40 seconds. You can read and edit what it wrote beside the tries, or turn it off.
 - **A face:** choose that it's a face, and Qwen draws it instead: **Quick**, or **Best quality** at
   about 2½ minutes a try. **Choose an area to copy from** takes a face, or a material, from any picture.
 - **How much to change:** 100% draws the area new. Lower keeps more of what's there.
@@ -87,7 +89,7 @@ Every step to the right adds one more thing, and the words beside the slider say
 - A request that names a pose or a camera angle pulls every try towards it. Leave it out for more variety.
 - For a face, **How much to change** matters too: well below 100% the old face holds the new one in place.
   When you copy from another picture, the third step isn't there, so it stays that face.
-- Open a try and click **Its request** to see what was different for it. Put that in your own request
+- Open a try and click **Prompt used** to see what was different for it. Put that in your own request
   to get more like it.
 - With the request helper on, it writes for every try, so each takes about 40 seconds more. If you edit
   what the helper wrote, your words are used as they are and Variety is off for those.
@@ -116,17 +118,17 @@ one changes only what you change, which is how to compare two settings.
 
 ## Your pictures
 
-- **Download** saves to the computer you're sitting at, full size. It's under the current picture on
-  the left, next to **Make it 4K**, and at the top of the right side for a picture you've opened.
+- **Download** saves to the computer you're sitting at, full size. It's at the top of
+  the right side, next to **Make it 4K** and **Keep**.
   Several at once: **Download all of them** beside a set of tries, or tick pictures in the strip.
 - **Add a picture from this computer** brings one in; dropping a file on the page does the same.
-- **Delete:** tick pictures in the strip, or press **Select the … I didn't use**. They go to the bin.
+- **Delete:** tick pictures in the strip, or press **Select the … I didn't keep**. They go to the bin.
   **Put them all back** returns them; **Empty the bin** deletes them for good.
 - The files are in `~/Pictures/golem-studio/` with everything else InvokeAI makes, and in its
   gallery on the boards **Golem Studio** and **Golem Studio bin**. Don't rename those boards: the page
   would start new ones.
 - **Pictures from 0.7.0:** **Settings** offers to bring them in.
-- Every computer shows the same pictures, parts and colours. **Settings** has three colour sets.
+- Every computer shows the same pictures and colours. **Settings** has three colour sets.
 
 ## Licences
 

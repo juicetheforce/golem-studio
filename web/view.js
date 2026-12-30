@@ -132,23 +132,3 @@ export function zoomed(canvas, by, width, mx = canvas.clientWidth / 2, my = canv
 export const toReal = (canvas, width) => width / dots() / canvas.at.k;
 export const percent = (canvas, width) => Math.round((100 * canvas.at.k * dots()) / width);
 
-/** Which of the parts ({ strokes }) is at a place, the smallest first. */
-export function partAt(parts, [x, y], ratio) {
-  const g = document.createElement("canvas").getContext("2d");
-  const hits = parts.filter((part) => {
-    const box = part.box ??= covered(part.strokes, ratio);
-    if (!box || x < box[0] || x > box[2] || y < box[1] || y > box[3]) return false;
-    let on = false;
-    for (const s of part.strokes) {
-      const path = new Path2D();
-      s.p.forEach((q, i) => (i ? path.lineTo(q[0] * 1000, q[1] * 1000) : path.moveTo(q[0] * 1000, q[1] * 1000)));
-      if (s.p.length === 1) path.lineTo(s.p[0][0] * 1000 + 0.01, s.p[0][1] * 1000);
-      g.lineWidth = s.r * 2000;
-      g.lineCap = g.lineJoin = "round";
-      if (g.isPointInStroke(path, x * 1000, y * 1000)) on = !s.e;
-    }
-    return on;
-  });
-  const area = (b) => (b[2] - b[0]) * (b[3] - b[1]);
-  return hits.sort((a, b) => area(a.box) - area(b.box))[0] || null;
-}
