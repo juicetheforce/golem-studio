@@ -1,6 +1,6 @@
 # golem-studio progress (handoff)
 
-Last updated 2026-12-29 (0.8.0 passed on the rig; 0.8.2 and 0.8.3 built, not yet checked there). Up to 0.5.0 the project was
+Last updated 2026-12-29 (0.8.0 passed on the rig; 0.8.2 passed too; 0.8.3 built, not yet checked there). Up to 0.5.0 the project was
 called local-ig; older entries below use the new name throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
@@ -118,6 +118,8 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 - **0.8.3**, built 2026-12-29: an **Erase the painted area** button (the owner tried removing something in 0.8.0 and it worked well), and picture stacks and the family row (`web/stacks.js`), because edits were hard to
   find in one long row. It reads what was saved with each picture, so older ones are grouped too. Next: a test of
   clicking the picture to zoom to a part (PLAN.md §18), then one update button for everything (0.9.0).
+  This version also replaces the redraw slider with three choices, and asks for a face to keep its sex and age at the
+  highest Variety (0.8.2 mostly drew men there); that needs checking on the rig.
 - Open idea for the owner: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the
   plan: ultrawide wallpapers (PLAN.md §12).

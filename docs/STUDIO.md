@@ -93,6 +93,7 @@ Every step to the right adds one more thing, and the words beside the slider say
 - All the way left, only the seed differs. Use that when your request already says exactly what you want.
 - A request that names a pose or a camera angle pulls every try towards it. Leave it out for more variety.
 - For a face, **How to redraw it** matters too: with anything but **Draw it new** the old face holds the new one in place.
+  The third step keeps the sex, age and skin tone the face had, unless your request says otherwise.
   When you copy from another picture, the third step isn't there, so it stays that face.
 - Open a try and click **Prompt used** to see what was different for it. Put that in your own request
   to get more like it.
