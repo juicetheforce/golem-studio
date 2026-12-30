@@ -1,7 +1,7 @@
 # golem-studio progress (handoff)
 
-Last updated 2026-12-30 (0.8.7 is on the rig; 0.9.0 is built). Up to 0.5.0 the project was
-called local-ig; older entries below use the new name throughout. The full design is in [PLAN.md](../PLAN.md); how
+Last updated 2026-12-30 (0.9.0 passed on the host; 0.9.1 is built). The host is the computer that runs Golem Studio. Up to 0.5.0 the
+project had another name; older entries below use the new one throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
 are in [CLAUDE.md](../CLAUDE.md).
@@ -11,8 +11,7 @@ are in [CLAUDE.md](../CLAUDE.md).
 **v0.2.0, released 2026-09-28: InvokeAI replaced ComfyUI.**
 - **Engine:** InvokeAI 6.14.2, Python 3.12, and torch 2.7.1+cu128 from Invoke's own `uv.lock`.
 - **Service:** a systemd user service on port 8188 over the LAN, never started at boot.
-  `golem-studio start/stop/toggle/status/verify` all work, as do the desktop launcher and the Stream
-  Deck toggle.
+  `golem-studio start/stop/toggle/status/verify` all work, as does the desktop launcher.
 - **Models:** `golem-studio models sync` registers the files in `~/golem-studio-models` in place, setting
   v-pred where the file has the marker. It also runs in the background after every start.
 - **Updates:** `golem-studio update` uses each release's own lock, with a driver check in the
@@ -23,20 +22,20 @@ are in [CLAUDE.md](../CLAUDE.md).
 - **Tests:** 88 bats tests. `scripts/e2e-cpu.sh` covers the real 0.1.2 → 0.2 migration, in-place
   model registration, update, rollback and uninstall, on CPU torch.
 
-## Proven on the rig (2026-09-28)
+## Proven on the host (2026-09-28)
 
-- Rig: Nobara 44, RTX 4090, driver 595.99.02.
-- v0.2.0 passes on the rig, and from the laptop at http://10.10.51.45:8188.
+- Host: RTX 4090, driver 595.99.02, KDE Plasma.
+- v0.2.0 passes on the host, and from another computer.
 - VRAM:
   - **1,773 MiB** before start;
   - **9,752 MiB** with a model loaded, of which Invoke's process used 7,676 MiB;
   - **1,766 MiB** after `golem-studio stop`, with the process gone. Stop releases everything.
-- Doc fixes from the rig, already applied:
+- Doc fixes from the host, already applied:
   - Invoke's Scan Folder and Local Path need full paths, because they don't expand `~`.
   - The Negative Prompt box is hidden behind a button, and a Prompt Template can hold a standard
     negative.
 
-## The admin app: Golem Studio (0.3.0, built on the laptop 2026-09-28)
+## The admin app: Golem Studio (0.3.0, built 2026-09-28)
 
 Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../design/admin/MOCKUPS.md)
 (the export's artboards 1a–1l and the derived states s1–s19).
@@ -53,25 +52,25 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 
 1. ✅ **The title bar**, approved and built: frameless, KWin moves, snaps and resizes it; KWin
    draws no shadow for it (checked), so it has a 1px outline.
-2. ✅ **0.3.0 passed the rig checklist** (ADMIN-PLAN.md §9) on 2026-09-28 with nothing broken, and
+2. ✅ **0.3.0 passed the host checklist** (ADMIN-PLAN.md §9) on 2026-09-28 with nothing broken, and
    is a full release (https://github.com/juicetheforce/golem-studio/releases/tag/v0.3.0). Verify on
-   the rig: service static and active, torch 2.7.1+cu128 on the RTX 4090 (driver 595.99.02), the
+   the host: service static and active, torch 2.7.1+cu128 on the RTX 4090 (driver 595.99.02), the
    app loading with Google Sans Flex/Code and Phosphor, the tray host present, the LAN address
    answering, 5 models registered.
-3. ✅ **Model import** (turn 2 of the design), built on the laptop 2026-09-28 with the owner's
+3. ✅ **Model import** (turn 2 of the design), built 2026-09-28 with the maintainer's
    answers to [IMPORT-PLAN.md](IMPORT-PLAN.md) §5: Not these, no pickle formats (listed as
    skipped), previews and metadata move with their model. `models scan/import/dismiss`, the Add
-   models dialog, the Overview's Downloads line, the Models page as 2a. Deviations and its rig
+   models dialog, the Overview's Downloads line, the Models page as 2a. Deviations and its host
    checks: IMPORT-PLAN.md §6. In **0.4.0**.
 4. ✅ **Docs restructured:** README is a ~100-line front page; the detail moved, nothing dropped,
    into docs/FIRST-IMAGE.md, docs/MODELS.md, docs/TROUBLESHOOTING.md, docs/COMMANDS.md (internal
    appendix) and SETUP.md (install, upgrade, update, uninstall). The installer ships the four
    guides to `~/golem-studio/docs`. CLAUDE.md's docs rule covers them all. In 0.4.0.
-5. ✅ **App icon:** the owner chose variant A of three (the design's sparkle in the accent on
+5. ✅ **App icon:** the maintainer chose variant A of three (the design's sparkle in the accent on
    Nocturne's dark tile, with an accent outline so it holds on dark panels): `desktop/golem-studio.svg`
    for the launcher and the window. The tray draws the same path, filled: accent gradient on,
    grey off. In 0.4.0.
-6. ✅ **0.4.0 passed its rig checks** (IMPORT-PLAN.md §6) on 2026-09-28 and is a full release
+6. ✅ **0.4.0 passed its host checks** (IMPORT-PLAN.md §6) on 2026-09-28 and is a full release
    (https://github.com/juicetheforce/golem-studio/releases/tag/v0.4.0). The launcher showed the new
    icon only after a restart (Plasma's cache). Whether Invoke shows a moved preview was answered
    from Invoke 6.14.2's code: for LoRAs only, from `<name>.png/.jpg/.jpeg/.webp` (not
@@ -84,71 +83,74 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 
 ## Where the next session picks up
 
-- ✅ **0.6.0 (Golem Studio, InvokeAI 7)** passed on the rig 2026-12-29: installed clean, started in 7.7 s,
+- ✅ **0.6.0 (Golem Studio, InvokeAI 7)** passed on the host 2026-12-29: installed clean, started in 7.7 s,
   made a picture with a starter model, stopped in 1.4 s with no Invoke process left, Verify clean.
-  - 0.5.0 never installed on the rig: uv's `--torch-backend` took triton 3.7.1 from PyTorch's index,
+  - 0.5.0 never installed on the host: uv's `--torch-backend` took triton 3.7.1 from PyTorch's index,
     which has a different file under that version than PyPI, so its hash didn't match Invoke's lock.
     `sync_lock` in `lib/release.sh` now names the indexes itself, and `scripts/check-lock.sh`
     installs the real CUDA set before every release.
   - InvokeAI 7 turns accounts on by default; the unit keeps them off.
-  - The rename from local-ig is complete and there's no upgrade path from it, on purpose: the owner
-    wanted nothing kept. The rig was cleaned of the old install, models and images on 2026-12-29.
-  - The owner renamed the GitHub repo to `golem-studio` on 2026-12-29 (never make a new `local-ig`: it
-    would break the old links). Update the laptop clone's remote. The mockup PNGs in design/admin still show the old name.
+  - The rename is complete and there's no upgrade path from the old name, on purpose.
+  - The mockup PNGs in design/admin/mockups still show the old name.
 - **0.7.0: the studio page** with three buttons (New concept, Show her back, Make her walk; PLAN.md
   §17), built 2026-12-29. Its graphs were accepted by a real InvokeAI 7.0.1 but have never drawn
-  anything: that needs the rig. Its rig check: get the models (about 72 GB), try each button, note
+  anything: that needs the host. Its host check: get the models (about 72 GB), try each button, note
   the times and any failed tile, and compare the results with Midjourney's. Carry on if the back
   views are clearly better.
   - Not in it, on purpose: a Build room, 3D, sliders beyond these controls, dragging points, marking
     an area, style training.
-- **0.8.0: the one-picture screen** (PLAN.md §18), built 2026-12-29 after 0.7.0's rig test and a comparison
-  of ten models there. It replaces the three buttons. Its model settings drew well on the rig, but the new
-  graphs haven't drawn anything. Its rig check: change one part, fix one face, make a new picture and take it
+- **0.8.0: the one-picture screen** (PLAN.md §18), built 2026-12-29 after 0.7.0's host test and a comparison
+  of ten models there. It replaces the three buttons. Its model settings drew well on the host, but the new
+  graphs haven't drawn anything. Its host check: change one part, fix one face, make a new picture and take it
   to 4K, download it to another computer. **Passed 2026-12-29:** good results, and the 4K works really well.
-  The owner's findings became 0.8.1.
+  The maintainer's findings became 0.8.1.
 - **0.8.2** (0.8.1 plus one fix: tries and pictures always open whole, not zoomed in on the change), built 2026-12-29 from that test: **How many** (1 to 16), **Make it 4K** and **Download** in the
   right panel, **New picture** as the first option, **Keep** in place of "Use this one" (kept pictures come
   first in the strip), no left column, and **Variety**. The tries of a set looked nearly the same (same pose,
   faces that differed only in light), because these models draw much the same picture from the same words
   whatever the seed. So each try now gets a pose, camera, head turn and so on of its
   own from the lists in `web/variety.js`, chosen by its seed. The starting request no longer fixes the
-  pose and camera. Not checked on a graphics card: how far each model follows those directions. Its rig
+  pose and camera. Not checked on a graphics card: how far each model follows those directions. Its host
   check: a set of new pictures and a set of faces, at the default Variety and at the most.
-- **0.8.3**, built 2026-12-29: an **Erase the painted area** button (the owner tried removing something in 0.8.0 and it worked well), and picture stacks and the family row (`web/stacks.js`), because edits were hard to
+- **0.8.3**, built 2026-12-29: an **Erase the painted area** button (the maintainer tried removing something in 0.8.0 and it worked well), and picture stacks and the family row (`web/stacks.js`), because edits were hard to
   find in one long row. It reads what was saved with each picture, so older ones are grouped too. Next: a test of
   clicking the picture to zoom to a part (PLAN.md §18), then one update button for everything (0.9.0).
   This version also replaces the redraw slider with three choices, and asks for a face to keep its sex and age at the
-  highest Variety (0.8.2 mostly drew men there); that needs checking on the rig.
+  highest Variety (0.8.2 mostly drew men there); that needs checking on the host.
 - **0.8.4**, built 2026-12-30: the golem in the app's title bar and About, in place of the sparkle. The launcher's
   icon file has its checksum in its name, so the taskbar and the app launcher pick up a changed icon.
-  From the owner's 0.8.3 test: **Keep its shape** changed nothing, because FLUX.3 counts its start in noise and got a
+  From the maintainer's 0.8.3 test: **Keep its shape** changed nothing, because FLUX.3 counts its start in noise and got a
   number meant as a share of the work (`fluxStart` in `web/recipes.js`); stacks spread out in their row instead of
   opening in the editor; the family row is right under the editor; and there is an Edit history on the right side.
-  Passed on the rig 2026-12-30, except that the app launcher kept showing the old icon.
-- **0.8.5**, built 2026-12-30: **Pick a piece** in Change a part, because painting is tedious and the owner's hand
-  can twitch while dragging: a loose box or a click, and InvokeAI's own `segment_anything` step (SAM 2.1 large)
+  Passed on the host 2026-12-30, except that the app launcher kept showing the old icon.
+- **0.8.5**, built 2026-12-30: **Pick a piece** in Change a part, because painting takes time and careful
+  dragging: a loose box or a click, and InvokeAI's own `segment_anything` step (SAM 2.1 large)
   finds the edges. It replaces the click-to-zoom idea, which the wheel zoom made pointless. "Rub out" is now
   "Unpaint". The installer puts the launcher entry in place with a move, so KDE notices a new icon.
-  On the rig 2026-12-30: useful, but it grabbed far too much; boxes around hair went better. The launcher icon is
+  On the host 2026-12-30: useful, but it grabbed far too much; boxes around hair went better. The launcher icon is
   still to be confirmed.
 - **0.8.6**, built 2026-12-30, from that test: a progress bar for the download (InvokeAI reports it only as
   socket.io events, so `downloads()` in `web/base.js` listens to those while it runs); our own picking step
   (`lib/studio_pick.py`), because InvokeAI's merges the model's three guesses into the biggest; **Smaller**, **Bigger**
   and a click to leave a spot out; **Reference picture** as the top choice under Style in New picture; and explanations
-  behind a "?" instead of lines of text. The picking model was tried for real, on a CPU, on the hero picture.
-  To check on the rig: picks on armour, and how near **Copy closely** stays to its reference.
-- **0.8.7**, built 2026-12-30, from a mockup the owner approved: a home page and separate projects, before 3D adds many
+  behind a "?" instead of lines of text. The picking model was tried for real, on a CPU, on a full-size picture.
+  To check on the host: picks on armour, and how near **Copy closely** stays to its reference.
+- **0.8.7**, built 2026-12-30, from a mockup the maintainer approved: a home page and separate projects, before 3D adds many
   more files. `web/boards.js` has the projects (each is a board of InvokeAI's), `web/home.js` draws the home page, and
-  `lib/studio_server.py` answers `/studio/size` (from 0.9.0 also the models and the program). To check on the rig: everything from before is in the first project.
+  `lib/studio_server.py` answers `/studio/size` (from 0.9.0 also the models and the program). To check on the host: everything from before is in the first project.
 - **0.9.0**, built 2026-12-30, from the plan agreed on 2026-12-29: one Update button (PLAN.md §8). The installer now
-  builds and tests before it stops anything, which also helps upgrades by hand. To check on the rig: install it by hand
+  builds and tests before it stops anything, which also helps upgrades by hand. To check on the host: install it by hand
   while the app is open and InvokeAI is on; then the release after it is the first real press of the button.
-  It also makes the large picture on Home a slideshow of all projects (the owner's idea, 2026-12-30).
+  **Passed on the host 2026-12-30.**
+  It also makes the large picture on Home a slideshow of all projects (the maintainer's idea, 2026-12-30).
 - **At the end:** a wiki stored with the tool, with "Learn more" in each "?".
-- Open idea for the owner: on import, name a LoRA's `<name>.preview.png`
+- **0.9.1**, built 2026-12-30: the public docs, the app's labels and the installer's messages no longer describe one
+  particular setup. The installer prints the real network address (`lan_ip`, now in `lib/common.sh`). To check on the
+  host: update to it with the Update button, its first real press.
+- Later, whenever it's convenient: custom style presets that can use any installed model.
+- Open idea for the maintainer: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the
   plan: ultrawide wallpapers (PLAN.md §12).
-- Dev on the laptop: `scripts/test-app.sh` builds `.venv-admin`; `app/tests/fake_golem_studio.py
-  --write <dir>` gives scenarios for looking at every screen (SETUP.md, "Laptop").
+- Dev on the development machine: `scripts/test-app.sh` builds `.venv-admin`; `app/tests/fake_golem_studio.py
+  --write <dir>` gives scenarios for looking at every screen (SETUP.md, "Developing").
 

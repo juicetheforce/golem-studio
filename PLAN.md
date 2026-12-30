@@ -1,33 +1,33 @@
 # golem-studio — Plan
 
-> Up to 0.5.0 this project was called **local-ig**. The new name is used throughout, also where this
-> plan describes older releases. 0.6.0 has no upgrade path from local-ig: the owner uninstalled it.
+> Up to 0.5.0 this project had another name. The new one is used throughout, also where this plan
+> describes older releases. There's no upgrade path from before 0.6.0.
+>
+> **The host** is the computer that runs Golem Studio.
 
-Status: **v0.2.0 (InvokeAI) released and proven on the rig and from the laptop (2026-09-28).
-Admin app (§16) released as 0.3.0 and passed on the rig (2026-09-28). Model import
+Status: **v0.2.0 (InvokeAI) released and proven on the host and from another computer (2026-09-28).
+Admin app (§16) released as 0.3.0 and passed on the host (2026-09-28). Model import
 (docs/IMPORT-PLAN.md), the docs restructure and the app icon released as 0.4.0 and passed on the
-rig (2026-09-28). 0.6.0 moved to InvokeAI 7 and the new name and passed on the rig (2026-12-29).
-0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the rig; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8).**
+host (2026-09-28). 0.6.0 moved to InvokeAI 7 and the new name and passed on the host (2026-12-29).
+0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the host; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8); 0.9.1 makes the docs and labels general.**
 Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; the versions in §3 were checked again on 2026-12-29.
 
 ## 1. Goal
 
-Run **InvokeAI** on the gaming rig as an on/off service. You turn it on only when you want it.
+Run **InvokeAI** on the host as an on/off service. You turn it on only when you want it.
 When it's off, it leaves no VRAM, RAM or processes behind. You control it from a desktop
-launcher or a Stream Deck button on the rig, and use it in a browser on the rig or on the laptop
-over the home LAN. InvokeAI replaced ComfyUI in v0.2.0, because the owner doesn't want to work
+app on the host, and use it in a browser on the host or on another computer on the same network. InvokeAI replaced ComfyUI in v0.2.0, because the maintainer doesn't want to work
 in a node graph.
 
 ## 2. Machines
 
-| | Rig | Laptop |
+| | Host | Development machine |
 |---|---|---|
-| OS | Nobara 44, Plasma 6.7.4 | Fedora 44 KDE |
-| GPU | RTX 4090 24 GB, driver 620.85.02 (Nobara's packaged driver; it lags upstream on purpose, for stability) | – |
+| OS | Linux with systemd; tested with KDE Plasma 6 | Any recent Linux |
+| GPU | NVIDIA, 24 GB, driver 580 or newer; tested on an RTX 4090. Some distributions ship new drivers late | – |
 | Role | Runs InvokeAI; installs **only from GitHub release downloads** | Development, tests, cutting releases; uses InvokeAI in a browser |
 | Dev tools | None; none will be installed | Only what's needed to develop and test this repo (see §11) |
-| Address | **10.10.51.45** (DHCP reservation) | DHCP; only needs to reach the rig |
 
 ## 3. Pinned versions (verified 2026-12-29)
 
@@ -37,10 +37,10 @@ in a node graph.
 | Python | **3.12.16**, uv-managed | Invoke requires 3.12 (`pins.json`), so not newer. 3.12.16 is its newest patch. |
 | The app | PySide6 6.12.1 on Python 3.15.3, Phosphor 2.1.2 | The newest of each. |
 | PyTorch | **torch 2.13.0+cu130**, torchvision 0.28.0+cu130 | From the release's frozen `uv.lock`, the set Invoke's own launcher installs. |
-| Driver | ≥ 580 (`MIN_DRIVER_MAJOR`) | CUDA 13.0 wheels. The rig's 620.85.02 is fine. |
+| Driver | ≥ 580 (`MIN_DRIVER_MAJOR`) | CUDA 13.0 wheels. Tested with 620.85.02. |
 | uv | 0.14.0, sha256 pinned | Downloaded from its GitHub release at install time. |
 
-**The lock:** `scripts/lock.sh` (laptop) and `golem-studio update` (rig) share `lib/invoke-lock.sh`.
+**The lock:** `scripts/lock.sh` (development) and `golem-studio update` (host) share `lib/invoke-lock.sh`.
 It works like this:
 1. Fetch the release's `pyproject.toml`, `uv.lock` and `pins.json` from
    raw.githubusercontent.com.
@@ -48,13 +48,13 @@ It works like this:
    packages.
 3. Append `invokeai==<version>` with the wheel's sha256, taken from PyPI's simple index.
 
-The rig installs with `uv pip sync --require-hashes` (`sync_lock` in `lib/release.sh`): PyPI first,
+The host installs with `uv pip sync --require-hashes` (`sync_lock` in `lib/release.sh`): PyPI first,
 and PyTorch's index for **the lock's own CUDA tag** (`torch_backend_for`), here `cu130`, only for what
 PyPI lacks. That's how Invoke's lock was made. uv's `--torch-backend` isn't used: it also takes triton
 from PyTorch's index, a different file than the lock's, which is why 0.5.0 failed to install.
 `scripts/check-lock.sh` proves the whole set installs before a release.
 
-## 4. Layout on the rig
+## 4. Layout on the host
 
 ```
 ~/golem-studio/                          ← install folder; everything here is disposable
@@ -107,7 +107,7 @@ Restart=no                  # a crash stays stopped; no surprise VRAM use mid-ga
 
 - The `INVOKEAI_*` environment variables override `invokeai.yaml`. That way LAN access, the
   image folder and Invoke's models folder can't be changed by accident from Invoke's settings.
-- `invokeai.yaml` is written once and then left to the owner. It sets:
+- `invokeai.yaml` is written once and then left to the maintainer. It sets:
   - `hashing_algorithm: blake3_multi`, for fast hashing on NVMe;
   - `patchmatch: false`: PatchMatch needs system OpenCV to build, so outpainting uses the LaMa
     infill;
@@ -126,7 +126,7 @@ Restart=no                  # a crash stays stopped; no surprise VRAM use mid-ga
 | `start [--open] [--force]` | GPU check → `systemctl --user start` → poll `/api/v1/app/version` until it answers (180 s) → notification, the studio page if `--open` → background `models sync --notify` if `AUTO_SYNC_MODELS=1` | 0 / 1 failed / 2 GPU busy |
 | `stop` | Stop + verification (§5) → "InvokeAI is off. Freed X GB VRAM". | 0 / 1 leftovers |
 | `status [--json]` | Prints exactly `on` or `off`; `--json` is everything the app's Overview shows. | **0 = on, 1 = off** |
-| `app [--hidden]` | Opens the Golem Studio app (§16); the launcher and the Stream Deck run this. | |
+| `app [--hidden]` | Opens the Golem Studio app (§16); the launcher runs this. | |
 | `models sync [--json] [--notify]` | Registers files in `~/golem-studio-models` (not `invoke/`) that Invoke doesn't know, in place, via Invoke's API. Files with the `v_pred` marker get `prediction_type: v_prediction`. Reports registered, known, duplicates, failures and missing files; never removes anything. Runs `lib/models_sync.py` with the release's Python. | 0 / 1 failures / needs Invoke running |
 | `update [--check] [--yes]` | Newest InvokeAI from **its own lock** (§8): preview with a driver check, confirm, build beside, smoke test, switch. | 0 / 1 |
 | `rollback` | Stop if running, swap `current`/`previous`, restore that release's database backup. | |
@@ -138,7 +138,7 @@ Restart=no                  # a crash stays stopped; no surprise VRAM use mid-ga
 | `verify` | Self-check to paste back: unit, paths, driver, torch/CUDA, InvokeAI version, LAN, models registered. | |
 
 The GPU-busy check, the lock (`flock`) and the notifications are unchanged from 0.1.x. `toggle`
-and its launcher are gone in 0.3: the app is the interface, and the Stream Deck launches it.
+and its launcher are gone in 0.3: the app is the interface.
 
 **For the admin app** (docs/ADMIN-PLAN.md §5, built 2026-09-28): `status --json`, `queue`,
 `stop --when-idle | --cancel-queue | --abort-wait` (graceful stops that respect Invoke's queue),
@@ -147,11 +147,11 @@ and its launcher are gone in 0.3: the app is the interface, and the Stream Deck 
 `models last --json`, `logs --json`, `open`, and `uninstall --plan --json` / `--confirm`. Update
 refuses a CUDA build whose driver requirement golem-studio doesn't know.
 
-## 7. Laptop access
+## 7. Access from other computers
 
 InvokeAI listens on `0.0.0.0:8188` from the first start; the port stayed the same as with
-ComfyUI. The laptop uses **http://10.10.51.45:8188**. There are **no firewall changes**, and
-nothing system-wide. Invoke's login (`multiuser`) stays off, as the owner decided
+ComfyUI. Other computers use **`http://<address>:8188/studio/`**; the app shows the address. There are **no firewall changes**, and
+nothing system-wide. Invoke's login (`multiuser`) stays off, as the maintainer decided
 again on 2026-12-29. InvokeAI 7 turns it on by default, which also locks out golem-studio's own calls, so
 the unit sets `INVOKEAI_MULTIUSER=false`.
 
@@ -165,7 +165,7 @@ the unit sets `INVOKEAI_MULTIUSER=false`.
   `install.sh`, or `uninstall.sh` with `--uninstall`. It removes the temp dir on exit.
   `--check` verifies only.
 - The release notes carry the install, update and uninstall commands.
-- The rig fetches nothing else from the repo, which is public since 2026-12-29.
+- The host fetches nothing else from the repo, which is public since 2026-12-29.
 
 **install.sh** is idempotent, safe to re-run, and upgrades in place:
 1. Preflight: the required commands exist, the NVIDIA driver is ≥ 580, and it's not run as root.
@@ -201,7 +201,7 @@ the unit sets `INVOKEAI_MULTIUSER=false`.
    Python version from `pins.json`.
 3. **Driver check:** the lock's CUDA build tag determines the driver it needs (cu12x → ≥ 525 through
    CUDA minor-version compatibility, cu13x → ≥ 580). That's compared with `nvidia-smi`. If the
-   driver is too old, the update is refused even with `--yes`, because Nobara lags upstream.
+   driver is too old, the update is refused even with `--yes`, because distributions can ship drivers later than upstream.
 4. **Preview:**
    - InvokeAI old → new, with release date and link;
    - the Python version;
@@ -221,7 +221,7 @@ the unit sets `INVOKEAI_MULTIUSER=false`.
 - **Smoke test:** a transient unit runs InvokeAI with our page (`lib/studio_server.py`) on 127.0.0.1:18188 with a throwaway root,
   outputs and models dir, and `INVOKEAI_USE_MEMORY_DB=true`.
   - It must answer `/api/v1/app/version` within 180 s, and `/studio/`.
-  - `torch.cuda.is_available()` must be true on the rig.
+  - `torch.cuda.is_available()` must be true on the host.
 - **If a build fails**, the message says whether the packages couldn't be installed or the test
   failed, and the unfinished release folder is removed. Nothing is switched.
 - **Switch:**
@@ -249,7 +249,7 @@ install.sh uninstall.sh
 installer/stub.sh         self-extracting installer header
 lib/common.sh             paths, logging, config, uv env, GPU helpers, release links, DB backup, rollback
 lib/release.sh            download, build, smoke test, driver check (install.sh and update)
-lib/invoke-lock.sh        Invoke's uv.lock → hashed requirements + invokeai wheel hash (laptop and rig)
+lib/invoke-lock.sh        Invoke's uv.lock → hashed requirements + invokeai wheel hash (development and host)
 lib/models.sh             inspect, models scan / import / dismiss (docs/IMPORT-PLAN.md)
 lib/models_sync.py        in-place model registration through Invoke's API (stdlib only)
 lib/update_preview.py     update --check --json: GitHub's release JSON and notes → the preview (stdlib only)
@@ -263,16 +263,16 @@ config/golem-studio.conf.default  config/invokeai.yaml.in
 versions.env              INVOKE_VERSION, TORCH_EXTRA/BACKEND, MIN_DRIVER_MAJOR, PYTHON_VERSION, UV_*,
                           ADMIN_PYTHON_VERSION, PHOSPHOR_*
 lock/invokeai-<version>.txt
-scripts/lock.sh           regenerate the lock (laptop)
+scripts/lock.sh           regenerate the lock (development)
 scripts/build-installer.sh  pack a release tree into golem-studio-install-<version>.sh
-scripts/release.sh        lint + test + build installer + gh release create with the commands (laptop)
-scripts/e2e-cpu.sh        laptop end-to-end test (§11)
-scripts/test-app.sh       the app's tests (laptop)
+scripts/release.sh        lint + test + build installer + gh release create with the commands (development)
+scripts/e2e-cpu.sh        end-to-end test (§11)
+scripts/test-app.sh       the app's tests (development)
 scripts/phosphor-map.py   icon names → Phosphor codepoints (app/qml/GolemStudio/Ph.js)
 web/                      the studio page: recipes.js (models and InvokeAI graphs), studio.js, studio.css (§17)
 lib/studio_server.py      InvokeAI plus that page at /studio/
 design/admin/             the Claude Design export's artboards, tokens and the derived states s1–s19
-docs/                     the owner's guides (STUDIO, FIRST-IMAGE, MODELS, TROUBLESHOOTING, COMMANDS; shipped to
+docs/                     the maintainer's guides (STUDIO, FIRST-IMAGE, MODELS, TROUBLESHOOTING, COMMANDS; shipped to
                           ~/golem-studio/docs) and the plans (ADMIN-PLAN, IMPORT-PLAN, PROGRESS)
 tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send/curl/uv; a fake Invoke API
 ```
@@ -282,7 +282,7 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
 1. ✅ **v0.1.x (ComfyUI)**:
    - service, control script, installer, update/rollback and uninstall;
    - the self-extracting installer;
-   - laptop end-to-end tests, and a kill test for SIGTERM-ignoring children, `setsid` daemons
+   - end-to-end tests, and a kill test for SIGTERM-ignoring children, `setsid` daemons
      and `nohup` children.
 2. ✅ **v0.2.0 (InvokeAI)**, built 2026-09-28:
    - the Invoke lock and a cu128 sync check;
@@ -293,14 +293,14 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
    - the ComfyUI migration;
    - docs.
    - Tests: 88 bats tests and the end-to-end test (§11).
-3. ✅ **Proven on the rig, 2026-09-28**: v0.2.0 passes on the rig and from the laptop.
+3. ✅ **Proven on the host, 2026-09-28**: v0.2.0 passes on the host and from another computer.
    - The driver was 595.99.02; `nvidia-smi` showed the RTX 4090 at CUDA 13.2.
-   - VRAM before `golem-studio start`: **1,773 MiB**. That's the desktop, Steam and Battle.net.
+   - VRAM before `golem-studio start`: **1,773 MiB**. That's the desktop and a few programs.
    - With a model loaded: **9,752 MiB**. Invoke's Python process
      (`…invokeai-6.14.2-0ae8298d/.venv/bin/python`) used 7,676 MiB.
    - After `golem-studio stop`: **1,766 MiB**, and Invoke's process was gone from `nvidia-smi`. All
      the VRAM Invoke used was released.
-   - `start --open` opened the UI, and the laptop reached it at http://10.10.51.45:8188.
+   - `start --open` opened the UI, and another computer reached it.
    - Doc fixes it turned up:
      - Invoke's Scan Folder and Local Path don't expand `~`; use the full path.
      - The Negative Prompt is hidden behind a button beside the positive prompt; save a standard
@@ -309,44 +309,44 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
      README and SETUP are updated with both.
 4. ✅ **Admin app plan** (docs/ADMIN-PLAN.md), reviewed and approved 2026-09-28, with the design
    extracted to design/admin/.
-5. ✅ **Admin app built on the laptop, 2026-09-28** (0.3.0, not yet released):
+5. ✅ **Admin app built 2026-09-28** (0.3.0, not yet released):
    - the engine commands the app needs (--json, --events, jobs, graceful queue-aware stops);
    - the app: every screen, the tray, single instance, the close and quit rules;
    - the installer installs, upgrades and removes it; `toggle` and its launcher are gone.
    - Tests: 134 bats tests, 15 app tests offscreen, the end-to-end test with the app (§11).
-6. ✅ **0.3.0 passed on the rig, 2026-09-28**, with the checklist in ADMIN-PLAN.md §9: nothing
+6. ✅ **0.3.0 passed on the host, 2026-09-28**, with the checklist in ADMIN-PLAN.md §9: nothing
    broken. Verify: service static, torch 2.7.1+cu128 on the RTX 4090 with driver 595.99.02, the
    app with Google Sans Flex/Code and Phosphor, the tray host present, the LAN address answering.
    Made a full release the same day.
-7. ✅ **Model import built on the laptop, 2026-09-28** (docs/IMPORT-PLAN.md, with the owner's
+7. ✅ **Model import built 2026-09-28** (docs/IMPORT-PLAN.md, with the maintainer's
    answers): `inspect --json`, `models scan`, `models import`, `models dismiss`; the Add models
    dialog, the Overview's Downloads line, the Models page (2a). Docs restructured: a short
    README and guides in docs/. Tests: 168 bats tests, 25 app tests, the end-to-end import step.
-   Released as 0.4.0 (pre-release); its rig checks are in IMPORT-PLAN.md §6.
+   Released as 0.4.0 (pre-release); its host checks are in IMPORT-PLAN.md §6.
 8. ✅ **App icon** (0.4.0): the design's sparkle on Nocturne's dark tile with an accent outline
-   (variant A of three the owner was shown), `desktop/golem-studio.svg`, for the launcher and the
+   (variant A of three the maintainer was shown), `desktop/golem-studio.svg`, for the launcher and the
    window; the tray draws the same path. Checked at 16–128 px with Qt's SVG renderer.
-9. ✅ **0.4.0 passed on the rig, 2026-09-28** (IMPORT-PLAN.md §6) and is a full release. Invoke
+9. ✅ **0.4.0 passed on the host, 2026-09-28** (IMPORT-PLAN.md §6) and is a full release. Invoke
    shows a moved preview only for LoRAs named `<name>.png/.jpg/.jpeg/.webp` (checked in its code);
    docs/MODELS.md says so.
 10. **InvokeAI 7** (0.5.0, 2026-12-29): the pins, the PyTorch build taken from the lock, accounts kept
     off, clearer build failures, and files Invoke can't identify reported as failed. It didn't
-    install on the rig (triton's hash, §3).
-11. ✅ **Golem Studio** (0.6.0), passed on the rig 2026-12-29: that fix, the new name
-    everywhere, the ComfyUI and local-ig upgrade code removed, the newest versions, and the
+    install on the host (triton's hash, §3).
+11. ✅ **Golem Studio** (0.6.0), passed on the host 2026-12-29: that fix, the new name
+    everywhere, the ComfyUI and old-name upgrade code removed, the newest versions, and the
     package and vulnerability checks at release time.
 
-## 11. Testing: what can and can't be proven on the laptop
+## 11. Testing: what can and can't be proven on the development machine
 
-| On the laptop | Only on the rig |
+| On the development machine | Only on the host |
 |---|---|
-| shellcheck on everything | Real CUDA with torch cu130 on the rig's driver |
+| shellcheck on everything | Real CUDA with torch cu130 on the host's driver |
 | 168 bats tests: control script, installer, upgrade, the update button and back, update with the driver check, rollback with DB restore, uninstall, models sync, model inspect/scan/import, the queue and graceful stops, jobs, the app's install/upgrade/removal | VRAM freed after stop (`nvidia-smi`) |
-| 22 app tests (`scripts/test-app.sh`): close/quit rules, graceful stops, jobs, single instance, Add models, the tray drawing the icon's sparkle, every screen loading warning-free | The tray, notifications and the window on the rig's Plasma; the Stream Deck launching the app; dropping files from Dolphin |
-| `scripts/check-lock.sh`: the rig's CUDA packages and the app's really install, every hash verified; `scripts/audit.py`: known vulnerabilities | GPU-busy threshold against a real game |
+| 22 app tests (`scripts/test-app.sh`): close/quit rules, graceful stops, jobs, single instance, Add models, the tray drawing the icon's sparkle, every screen loading warning-free | The tray, notifications and the window on a real Plasma desktop; dropping files from Dolphin |
+| `scripts/check-lock.sh`: the host's CUDA packages and the app's really install, every hash verified; `scripts/audit.py`: known vulnerabilities | GPU-busy threshold against a real game |
 | `scripts/e2e-cpu.sh`, with CPU torch and real systemd (below) | Your real checkpoints: identification, v-pred, generation quality |
 | | Reference images and outpainting |
-| | Laptop → rig access |
+| | Access from another computer |
 
 `scripts/e2e-cpu.sh` runs these steps in order:
 1. A fresh install, pinned to the second-newest InvokeAI.
@@ -363,7 +363,7 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
    a stop the app started finishes after the app is killed; an upgrade closes and reopens it.
 10. `--uninstall` closes the app and keeps the data.
 
-Laptop dev tools, all user-local: **uv** in `~/.local/bin`, **shellcheck** via uv, **bats-core**
+Dev tools, all user-local: **uv** in `~/.local/bin`, **shellcheck** via uv, **bats-core**
 as a submodule.
 
 ## 12. Later phase (not now): ultrawide wallpaper workflow
@@ -412,45 +412,44 @@ when the phase starts.
 
 2026-09-27:
 - **No firewall rules**, now or later. The service listens on the LAN from the start.
-- The rig is at **10.10.51.45** (DHCP reservation).
 - Browser downloads of private-repo releases are fine.
 - Uninstall keeps models, images **and** user settings and workflows by default. Each can be
   purged with an explicit option.
 - Folder names and GPU thresholds (8 GB VRAM / 50 % utilization) are approved.
-- Laptop tools are approved: uv in `~/.local/bin`, shellcheck via uv, bats as a submodule.
+- Development tools: uv in `~/.local/bin`, shellcheck via uv, bats as a submodule.
 
 2026-09-28:
 - **InvokeAI replaces ComfyUI** as engine and interface. Neither ComfyUI's node graph nor SwarmUI
-  suited the owner. Invoke's own launcher app isn't used.
+  suited the maintainer. Invoke's own launcher app isn't used.
 - **`golem-studio update` uses each Invoke release's own `uv.lock`**, not a fresh resolution.
 - **Port stays 8188.**
 - **ComfyUI leftovers move to `~/golem-studio-user/comfyui-legacy/`**, and the README says
   `--purge-user` removes them.
-- The rig's NVIDIA driver is **595.99**. Nobara lags upstream, so updates check the driver
+- The host's NVIDIA driver is **595.99**. Distributions can lag upstream, so updates check the driver
   before offering a new CUDA build.
-- The **admin app** is the next phase, after v0.2.0 passes on the rig (§16).
+- The **admin app** is the next phase, after v0.2.0 passes on the host (§16).
 - **Admin app plan approved** (docs/ADMIN-PLAN.md §11): the app is the one interface; the toggle
-  launcher and `golem-studio toggle` are removed and the Stream Deck launches the app; the tray exists
+  launcher and `golem-studio toggle` are removed; the tray exists
   only while the app is open; stopping while generating offers to wait for the queue or cancel the
   whole queue; update checks at app start for the badge only; Google Sans Flex/Code fonts; the
-  design's custom title bar, following Deckhand and Fleuron.
+  design's custom title bar, following custom-framed Electron apps.
 
 ## 14. Roadmap
 
 | Phase | What | Status |
 |---|---|---|
-| v0.1.x | ComfyUI engine: service, control script, installer, update/rollback, uninstall | Superseded by v0.2.0; never run on the rig |
-| **v0.2.0** | **InvokeAI replaces ComfyUI**: engine, model sync, Invoke-lock updates, migration (§3–§11) | **Done.** Released 2026-09-28; proven on the rig (§10) |
-| **Admin app (0.3.0)** | The Golem Studio app: the one interface for golem-studio (§16) | **Done.** Released 2026-09-28; passed on the rig |
-| **Model import (0.4.0)** | Add models from Downloads in the app (docs/IMPORT-PLAN.md), the docs restructure, the app icon | **Done.** Released 2026-09-28; passed on the rig |
-| **InvokeAI 7 and the new name (0.6.0)** | The engine works again on InvokeAI 7 and local-ig becomes Golem Studio; first release of the Golem Studio plan (0.5.0 didn't install) | **Done.** Released 2026-12-29; passed on the rig |
-| **The studio page (0.7.0)** | Three buttons: New concept, Show her back, Make her walk (§17) | **Done.** Released 2026-12-29; worked on the rig, and its pictures decided 0.8.0 |
-| **The one-picture screen (0.8.0)** | Change a part, another angle, clips, 4K, six styles, undo and a bin (§18) | **Done.** Released 2026-12-29; passed on the rig |
-| **More say in the results (0.8.2)** | How many (1 to 16), Variety, Make it 4K and Download where they are easy to find, New picture first, no left column, Keep (§18) | Built 2026-12-29; rig check pending |
-| **Picture stacks (0.8.3)** | Kept pictures and a stack per set in the strip, and the family of the picture on screen; 0.8.4: stacks spread out in their row, the family sits under the editor, and an edit history (§18) | **Done.** 0.8.4 passed on the rig 2026-12-30 |
-| **Pick a piece (0.8.5)** | A loose box or a click paints a thing along its own edges, for changing a part (§18) | Built 2026-12-30; took too much on the rig, so 0.8.6 picks better |
-| **Home and projects (0.8.7)** | A home page, and separate projects with their own pictures (§18) | Built 2026-12-30; rig check pending |
-| **The update button (0.9.0)** | One button for Golem Studio, InvokeAI and what is under them, and back to the whole version before (§8) | Built 2026-12-30; the first real press needs a release after it |
+| v0.1.x | ComfyUI engine: service, control script, installer, update/rollback, uninstall | Superseded by v0.2.0; never run on the host |
+| **v0.2.0** | **InvokeAI replaces ComfyUI**: engine, model sync, Invoke-lock updates, migration (§3–§11) | **Done.** Released 2026-09-28; proven on the host (§10) |
+| **Admin app (0.3.0)** | The Golem Studio app: the one interface for golem-studio (§16) | **Done.** Released 2026-09-28; passed on the host |
+| **Model import (0.4.0)** | Add models from Downloads in the app (docs/IMPORT-PLAN.md), the docs restructure, the app icon | **Done.** Released 2026-09-28; passed on the host |
+| **InvokeAI 7 and the new name (0.6.0)** | The engine works again on InvokeAI 7 and the project becomes Golem Studio; first release of the Golem Studio plan (0.5.0 didn't install) | **Done.** Released 2026-12-29; passed on the host |
+| **The studio page (0.7.0)** | Three buttons: New concept, Show her back, Make her walk (§17) | **Done.** Released 2026-12-29; worked on the host, and its pictures decided 0.8.0 |
+| **The one-picture screen (0.8.0)** | Change a part, another angle, clips, 4K, six styles, undo and a bin (§18) | **Done.** Released 2026-12-29; passed on the host |
+| **More say in the results (0.8.2)** | How many (1 to 16), Variety, Make it 4K and Download where they are easy to find, New picture first, no left column, Keep (§18) | **Done.** Released 2026-12-29; passed on the host |
+| **Picture stacks (0.8.3)** | Kept pictures and a stack per set in the strip, and the family of the picture on screen; 0.8.4: stacks spread out in their row, the family sits under the editor, and an edit history (§18) | **Done.** 0.8.4 passed on the host 2026-12-30 |
+| **Pick a piece (0.8.5)** | A loose box or a click paints a thing along its own edges, for changing a part (§18) | Built 2026-12-30; took too much on the host, so 0.8.6 picks better |
+| **Home and projects (0.8.7)** | A home page, and separate projects with their own pictures (§18) | **Done.** Released 2026-12-30; passed on the host |
+| **The update button (0.9.0)** | One button for Golem Studio, InvokeAI and what is under them, and back to the whole version before (§8) | **Done.** Released 2026-12-30; passed on the host. The first real press is the update to 0.9.1 |
 | Later | Ultrawide wallpapers (§12), reworked as a Canvas procedure | Not started |
 
 ## 15. How the InvokeAI switch was decided (2026-09-28)
@@ -493,7 +492,7 @@ in [design/admin/MOCKUPS.md](design/admin/MOCKUPS.md). In short:
 
 - **The one interface.** Start and stop, Open Invoke, logs, updates (with the driver check and
   Invoke's release notes), verify, model sync, rollback and uninstall. The `golem-studio` commands are
-  the engine it drives; `toggle` and its launcher are gone, and the Stream Deck launches the app.
+  the engine it drives; `toggle` and its launcher are gone.
 - **PySide6 with Qt Quick**, in its own venv (`~/golem-studio/admin`, hashed lock `lock/admin.txt`),
   bringing its own Qt. Nocturne from the design; Google Sans Flex/Code with Noto fallbacks;
   Phosphor icons downloaded at install time with checksums.
@@ -513,7 +512,7 @@ in [design/admin/MOCKUPS.md](design/admin/MOCKUPS.md). In short:
 
 ## 17. The studio page (0.7.0; its buttons were replaced in 0.8.0, §18)
 
-Agreed with the owner on 2026-12-29. Three buttons over InvokeAI: New concept (Krea 2 Turbo, 8-bit),
+Agreed with the maintainer on 2026-12-29. Three buttons over InvokeAI: New concept (Krea 2 Turbo, 8-bit),
 Show her back (FLUX.3 Klein, 8-bit) and Make her walk (Wan 2.2 14B with its 4-step add-on). How to use
 it is in [docs/STUDIO.md](docs/STUDIO.md).
 
@@ -525,23 +524,23 @@ it is in [docs/STUDIO.md](docs/STUDIO.md).
   are remembered in the browser.
 - **`web/recipes.js`** holds everything about the models: sources, sizes and the graph each button
   runs. Models, sources and settings are InvokeAI 7.0.1's own starter models and defaults. Matching
-  parts are fixed there, because a wrong or missing VAE is what broke the owner's earlier Wan clips.
+  parts are fixed there, because a wrong or missing VAE is what broke the maintainer's earlier Wan clips.
 - **Updates:** the page relies on InvokeAI's API and nodes, so the smoke test before every switch
   also checks that `/studio/` answers. It can't check the graphs: run `tests/check-graphs.mjs` against
   a new InvokeAI version before releasing with it.
 - **Not in this version, on purpose:** the Build room, 3D, more sliders, dragging points, marking an
   area, training a style.
 - **Tested without a graphics card:** a real InvokeAI 7.0.1 accepts every graph, and the page works in
-  a real browser against it. That the models load, fit in 24 GB and draw what's wanted is for the rig.
+  a real browser against it. That the models load, fit in 24 GB and draw what's wanted is for the host.
 
 ## 18. The one-picture screen (0.8.0)
 
-Agreed with the owner on 2026-12-29, after a side-by-side test of ten models on the rig. One picture in the
+Agreed with the maintainer on 2026-12-29, after a side-by-side test of ten models on the host. One picture in the
 middle, the controls of one action on the right, every result below. How to
 use it is in [docs/STUDIO.md](docs/STUDIO.md). §17's first four points still hold: one process, InvokeAI's
 API, everything about models in `web/recipes.js`, the same checks before a new InvokeAI.
 
-- **Which model does what**, by the owner's picks: FLUX.3 with its request helper for changes, angles and
+- **Which model does what**, by the maintainer's picks: FLUX.3 with its request helper for changes, angles and
   quick drafts; Qwen Image Edit for faces; MOSS-Image for new pictures; Wan for clips; 4xNomos2 for 4K;
   Krea only as an option.
 - **A change** cuts out three times the painted area, redraws it at about a megapixel, scales it back and
@@ -565,8 +564,8 @@ API, everything about models in `web/recipes.js`, the same checks before a new I
 - **0.8.7, Home and projects:** a project is one InvokeAI board, so its pictures and name are safe with the engine
   whatever happens to the page's own state. The first one is the board "Golem Studio", which keeps that name so older versions still
   find it; the others are "Golem Studio: <name>". All share one bin. The open project is in the page's address. There are no
-  accounts, on purpose. "From JuiceTheForce" on Home is the owner's wording.
-- **Wording (the owner's rule):** simple labels that say what the thing does; explanations go behind a "?".
+  accounts, on purpose. "From JuiceTheForce" on Home is the maintainer's wording.
+- **Wording (the maintainer's rule):** simple labels that say what the thing does; explanations go behind a "?".
 - **Waits, on purpose:** naming parts by itself, "Follow the steps", a painted finish for faces, anything 3D.
 - **Tested without a graphics card:** `tests/check-graphs.mjs` (a real InvokeAI 7.0.1 accepts every graph)
   and `tests/check-page.mjs` (every action in a real browser, with the big models swapped for a flat colour).

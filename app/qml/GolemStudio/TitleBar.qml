@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 
-// The design's own title bar, built the way Deckhand and Fleuron build theirs (ADMIN-PLAN.md §3):
+// The design's own title bar, built the way custom-framed Electron apps build theirs (ADMIN-PLAN.md §3):
 // - the window is frameless; dragging the bar moves it through startSystemMove(), so KWin still
 //   snaps and tiles it, and a double-click maximises or restores;
 // - minimise, maximise and close on the right, in Breeze's order; maximise shows the restore mark
@@ -68,7 +68,7 @@ Item {
         WindowButton { kind: "close"; label: "Close"; onClicked: bar.win.close() }
     }
 
-    // A button: 26×24, the mark on a 14px grid in the text colour (Deckhand's glyphs).
+    // A button: 26×24, the mark on a 14px grid in the text colour.
     component WindowButton: Rectangle {
         id: wb
         property string kind

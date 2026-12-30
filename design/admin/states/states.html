@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!-- States the Claude Design export doesn't draw, derived from 1b (side rail) in the export's
      Nocturne style. Source for states/<id>.png; render with states/render.mjs. Live numbers are
-     real rig values where they're known (RTX 4090, 24 GB, Invoke 6.14.2, port 8188, the VRAM
-     figures from the 2026-09-28 rig test); log lines and future versions are illustrative. -->
+     real values where they're known (RTX 4090, 24 GB, Invoke 6.14.2, port 8188, the VRAM
+     figures from the 2026-09-28 host test); log lines and future versions are illustrative. -->
 <html>
 <head>
 <meta charset="utf-8">
@@ -87,7 +87,7 @@ body{margin:0;padding:32px;background:#0f1019;font-family:var(--font-body);color
 <body>
 <div id="sheet"></div>
 <script>
-const W = 'http://10.10.51.45:8188';
+const W = 'http://192.0.2.10:8188';
 function arc(pct, big, small, color){
   return `<svg width="88" height="88" viewBox="0 0 88 88"><path d="M14 66 A38 38 0 1 1 74 66" fill="none" stroke="var(--color-neutral-900)" stroke-width="6" stroke-linecap="round"></path>${pct>0?`<path d="M14 66 A38 38 0 1 1 74 66" fill="none" stroke="${color||'var(--color-accent)'}" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="${pct} 100"></path>`:''}<text x="44" y="50" text-anchor="middle" fill="var(--color-text)" font-size="17" font-weight="500" font-family="Inter">${big}</text><text x="44" y="66" text-anchor="middle" fill="var(--color-neutral-500)" font-size="10" font-family="Inter">${small}</text></svg>`;
 }
@@ -99,7 +99,7 @@ function rail(sel, o={}){
     h+=`<div class="ri parent"><i class="ph ph-wrench" style="color:var(--color-accent)"></i>Maintenance</div>`
       +s('updates','Updates',o.badge?'<span class="tag tag-accent">1</span>':'')+s('verify','Verify')+s('models','Models')+s('rollback','Rollback')+s('uninstall','<span style="color:var(--color-neutral-500)">Uninstall</span>');
   } else h+=it('maint','wrench','Maintenance',o.badge?'<span class="tag tag-accent">1</span>':'');
-  h+=`<div class="foot">Laptop: <span class="mono">10.10.51.45:8188</span><br>golem-studio 0.3.0</div>`;
+  h+=`<div class="foot">On your network: <span class="mono">192.0.2.10:8188</span><br>golem-studio 0.3.0</div>`;
   return `<div class="rail">${h}</div>`;
 }
 function win(main, o={}){
@@ -191,7 +191,7 @@ add('s9','App menu — the brand opens it; Quit lives here and in the tray', win
   header('', 'Running', 'Invoke 6.14.2 · RTX 4090 · up 2 h 14 min', `<button class="btn btn-secondary"><i class="ph ph-stop"></i>Stop</button><button class="btn btn-primary"><i class="ph ph-arrow-square-out"></i>Open Invoke</button>`, 'on')
   + gaugesRun + logRun,
   {menu:true, over:`<div style="position:absolute;top:36px;left:8px;width:250px;background:var(--color-surface);border-radius:var(--radius-md);box-shadow:var(--shadow-lg);padding:6px;font-size:13px;display:flex;flex-direction:column">
-    ${[['arrow-square-out','Open Invoke','',''],['copy','Copy laptop address','10.10.51.45:8188',''],['folder-open','Open images folder','',''],['sep'],['info','About Golem Studio','',''],['sep'],['power','Quit','Ctrl+Q','']].map(r=>r[0]==='sep'?'<div class="rule" style="height:1px;margin:5px 0"></div>':`<div style="display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:6px;${r[1]==='Quit'?'background:color-mix(in srgb,var(--color-accent) 12%,transparent);color:var(--color-accent)':''}"><i class="ph ph-${r[0]}" style="color:${r[1]==='Quit'?'var(--color-accent)':'var(--color-neutral-400)'}"></i>${r[1]}<span style="margin-left:auto;font-size:11.5px;color:var(--color-neutral-600)">${r[2]}</span></div>`).join('')}</div>`}));
+    ${[['arrow-square-out','Open Invoke','',''],['copy','Copy network address','192.0.2.10:8188',''],['folder-open','Open images folder','',''],['sep'],['info','About Golem Studio','',''],['sep'],['power','Quit','Ctrl+Q','']].map(r=>r[0]==='sep'?'<div class="rule" style="height:1px;margin:5px 0"></div>':`<div style="display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:6px;${r[1]==='Quit'?'background:color-mix(in srgb,var(--color-accent) 12%,transparent);color:var(--color-accent)':''}"><i class="ph ph-${r[0]}" style="color:${r[1]==='Quit'?'var(--color-accent)':'var(--color-neutral-400)'}"></i>${r[1]}<span style="margin-left:auto;font-size:11.5px;color:var(--color-neutral-600)">${r[2]}</span></div>`).join('')}</div>`}));
 
 add('s10','Stopped unexpectedly — 1l in 1b\'s chrome; the reason is the journal\'s last error, not a guess', win(
   header('dim', 'Stopped unexpectedly', 'Invoke 6.14.2 · exited at 12:58 with code 1 · golem-studio never restarts it by itself', `<button class="btn btn-ghost" style="color:var(--color-neutral-400)"><i class="ph ph-scroll"></i>See log</button><button class="btn btn-primary"><i class="ph ph-play"></i>Start</button>`, 'off')
@@ -224,7 +224,7 @@ add('s11','Maintenance → Updates · preview with the driver check (release not
 add('s12','Maintenance → Updates · driver too old — Update is disabled and says why (hypothetical driver numbers)', win(
   `<div><div class="kick">Update available</div><h3 style="margin:4px 0 0;font-size:24px">Invoke 6.14.2 → 6.15.0</h3><div class="sl" style="font-size:13px;margin-top:4px">Released 3 Nov 2026 · checked just now · <a>release page</a></div></div>
    <div class="card" style="gap:8px"><div style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500"><i class="ph ph-warning-circle" style="color:var(--color-accent);font-size:18px"></i>The NVIDIA driver is too old for this update</div>
-     <div style="font-size:13px;color:var(--color-neutral-400);line-height:1.5">6.15.0 moves to PyTorch cu130, which needs driver 580 or newer. This rig has 575.64. Nobara ships newer drivers on its own schedule; once it does, check again. Nothing has been changed.</div></div>
+     <div style="font-size:13px;color:var(--color-neutral-400);line-height:1.5">6.15.0 moves to PyTorch cu130, which needs driver 580 or newer. This computer has 575.64. Some distributions ship new drivers later than others; once it's updated, check again. Nothing has been changed.</div></div>
    <div style="display:grid;grid-template-columns:22px 1fr;gap:6px 10px;font-size:13px;color:var(--color-neutral-400)">
      <i class="ph ph-arrow-right" style="color:var(--color-neutral-500)"></i><span>Python 3.12 → 3.13 (installed beside the current one)</span>
      <i class="ph ph-package" style="color:var(--color-neutral-500)"></i><span class="mono" style="font-size:12px">invokeai 6.14.2 → 6.15.0 · torch 2.7.1+cu128 → 2.9.1+cu130 · 31 more</span></div>
@@ -257,7 +257,7 @@ add('s14','Maintenance → Rollback — golem-studio keeps exactly one earlier v
 add('s15','Maintenance → Verify — golem-studio verify as a checklist; the raw report is one click away to copy', win(
   `<div style="display:flex;align-items:flex-start;gap:14px"><div><h3 style="margin:0;font-size:24px">Everything checks out</h3><div class="sl" style="font-size:13px;margin-top:4px">10 checks · finished 14 s ago · one thing worth knowing</div></div><button class="btn btn-secondary" style="margin-left:auto"><i class="ph ph-arrow-clockwise"></i>Run again</button></div>
    <div style="display:flex;flex-direction:column">
-   ${[['c','Service installed, never starts on its own','static · active'],['c','Invoke 6.14.2 answers on port 8188','local and 10.10.51.45'],['c','PyTorch sees the GPU','2.7.1+cu128 · RTX 4090'],['c','NVIDIA driver','595.99'],['c','Folders present','models, invoke/, user, images'],['c','Models registered with Invoke','23'],['w','Disk space: 38 GB free in ~/golem-studio','updates need 20 GB'],['c','Previous version kept for rollback','6.14.1']].map((r,i)=>`<div class="row ${i?'rule':''}" style="padding:7px 4px;font-size:13.5px"><i class="ph ${r[0]==='c'?'ph-check-circle':'ph-warning-circle'}" style="color:${r[0]==='c'?'var(--color-accent)':'var(--color-neutral-300)'}"></i><span>${r[1]}</span><span class="m">${r[2]}</span></div>`).join('')}
+   ${[['c','Service installed, never starts on its own','static · active'],['c','Invoke 6.14.2 answers on port 8188','local and 192.0.2.10'],['c','PyTorch sees the GPU','2.7.1+cu128 · RTX 4090'],['c','NVIDIA driver','595.99'],['c','Folders present','models, invoke/, user, images'],['c','Models registered with Invoke','23'],['w','Disk space: 38 GB free in ~/golem-studio','updates need 20 GB'],['c','Previous version kept for rollback','6.14.1']].map((r,i)=>`<div class="row ${i?'rule':''}" style="padding:7px 4px;font-size:13.5px"><i class="ph ${r[0]==='c'?'ph-check-circle':'ph-warning-circle'}" style="color:${r[0]==='c'?'var(--color-accent)':'var(--color-neutral-300)'}"></i><span>${r[1]}</span><span class="m">${r[2]}</span></div>`).join('')}
    </div>
    <div style="display:flex;gap:8px;margin-top:auto"><button class="btn btn-ghost" style="color:var(--color-neutral-400)"><i class="ph ph-copy"></i>Copy report</button><button class="btn btn-ghost" style="color:var(--color-neutral-400)">Show technical report</button></div>`,
   {rail:'maint', sub:'verify', mainStyle:'gap:16px;padding:24px 30px 18px 24px'}));

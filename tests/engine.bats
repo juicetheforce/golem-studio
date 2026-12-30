@@ -224,10 +224,10 @@ cancels() { cat "$FAKE_API_STATE/cancels.jsonl" 2>/dev/null; }
 
 @test "logs --json parses Invoke's plain log format and systemd's lines" {
   cat > "$STUB_DIR/journal" <<'EOF'
-1790000000.100000 rig systemd[1]: Started golem-studio.service - golem-studio (InvokeAI).
-1790000001.200000 rig invokeai-web[42]: [2026-09-28 12:41:07,512]::[ModelManagerService]::INFO --> Loaded model "x" in 2.3s
-1790000002.300000 rig invokeai-web[42]: [2026-09-28 12:41:08,000]::[InvokeAI]::WARNING --> VRAM is low
-1790000003.400000 rig invokeai-web[42]: Traceback (most recent call last):
+1790000000.100000 host systemd[1]: Started golem-studio.service - golem-studio (InvokeAI).
+1790000001.200000 host invokeai-web[42]: [2026-09-28 12:41:07,512]::[ModelManagerService]::INFO --> Loaded model "x" in 2.3s
+1790000002.300000 host invokeai-web[42]: [2026-09-28 12:41:08,000]::[InvokeAI]::WARNING --> VRAM is low
+1790000003.400000 host invokeai-web[42]: Traceback (most recent call last):
 EOF
   run "$GS" logs --json -n 50
   echo "$output"

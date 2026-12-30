@@ -1,24 +1,26 @@
 # Golem Studio
 
-From concept art to finished game asset, on the gaming rig. A page where you make a picture, change any
+From concept art to finished game asset, on your own computer. A page where you make a picture, change any
 part of it and make it move, on top of InvokeAI, which runs as an on/off service: it runs when you
 turn it on, and when you turn it off it leaves no VRAM, RAM or processes behind. You use it in a
-browser, on the rig or on the laptop.
+browser, on that computer or on any other one on the same network.
 
 **The Golem Studio app is the one place to run it:** start and stop, adding models, updates, verify,
 rollback and uninstall. The `golem-studio` commands underneath are the engine the app drives.
 
-> **Status: v0.9.0, not yet checked on the rig**. This tool was called local-ig up
-> to 0.5.0; nothing of the old name is used any more. The design is in [PLAN.md](PLAN.md); progress
+> **Status: v0.9.1, in active development.** The design is in [PLAN.md](PLAN.md); progress
 > is in [docs/PROGRESS.md](docs/PROGRESS.md).
+
+**What it needs:** Linux with systemd, and an NVIDIA graphics card with 24 GB of memory and driver 580
+or newer. It's tested on an RTX 4090 with KDE Plasma.
 
 ## Install
 
 Download the one file on the latest GitHub release, `golem-studio-install-<version>.sh`,
-then in a terminal on the rig:
+then in a terminal:
 
 ```bash
-bash ~/Downloads/golem-studio-install-0.9.0.sh
+bash ~/Downloads/golem-studio-install-0.9.1.sh
 ```
 
 The same command upgrades an existing install in place. Everything else — what it downloads,
@@ -27,8 +29,7 @@ updating, rollback, uninstalling, and rebuilding after a reformat — is in
 
 ## Open the app and make something
 
-Open **Golem Studio** from the app launcher, or press its Stream Deck key (Deckhand opens it like any
-other app). Launching it again while it's open brings the open window forward.
+Open **Golem Studio** from the app launcher. Launching it again while it's open brings the open window forward.
 
 1. **Start** on the Overview. It won't start while a game is using the GPU; it says so and offers
    **Start anyway**.
@@ -55,13 +56,13 @@ other app). Launching it again while it's open brings the open window forward.
 - **Nothing starts on its own.** Not InvokeAI, and not the app: it runs only from when you open it
   until you quit it. A crash of InvokeAI leaves it off, and the app shows the last error.
 
-## From the laptop
+## From another computer
 
-Turn it on at the rig, then open **http://10.10.51.45:8188/studio/** on the laptop (the rig's DHCP
-reservation). InvokeAI has no login in this setup, so anything on the home network can use it
-while it's on, including its model manager. It's off whenever you're not using it.
+Turn it on, then open **`http://<address>:8188/studio/`** in a browser on the other computer. The app
+shows the address at the bottom left; click it to copy it. InvokeAI has no login in this setup, so
+anything on the same network can use it while it's on, including its model manager. It's off whenever you're not using it.
 
-## Where your files live (rig)
+## Where your files live
 
 | What | Where | Kept by reinstall and uninstall? |
 |---|---|---|
@@ -89,7 +90,7 @@ two together when you back up.
   how they're registered, v-pred checkpoints, deleting.
 - [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): when something doesn't work.
 - [SETUP.md](SETUP.md): install, upgrade, update InvokeAI, uninstall, rebuild after a reformat,
-  and developing on the laptop.
+  and developing.
 - [docs/COMMANDS.md](docs/COMMANDS.md): the `golem-studio` commands underneath (internal reference).
 
 ## Versions

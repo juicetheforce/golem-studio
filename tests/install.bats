@@ -261,7 +261,7 @@ setup() {
   [ ! -e "$H" ]
 }
 
-@test "install accepts the rig's driver 595.99" {
+@test "install accepts driver 595.99" {
   echo 595.99 > "$STUB_DIR/driver"
   run "$REL1/install.sh"
   [ "$status" -eq 0 ]

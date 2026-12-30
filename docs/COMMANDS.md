@@ -1,12 +1,12 @@
 # The commands underneath (internal reference)
 
 The Golem Studio app runs these; you don't need them day to day. They're here for troubleshooting
-from a terminal, e.g. over SSH from the laptop, and as the reference for what the app does. Back
+from a terminal, e.g. over SSH from another computer, and as the reference for what the app does. Back
 to the [README](../README.md).
 
 | Command | What it does |
 |---|---|
-| `golem-studio app [--hidden]` | Opens the app (what the launcher and the Stream Deck run) |
+| `golem-studio app [--hidden]` | Opens the app (what the launcher runs) |
 | `golem-studio status [--json]` | `on`/`off` (exit 0/1); `--json` is everything the Overview shows |
 | `golem-studio start [--open] [--force]` | Start, and wait until Invoke answers; `--open` opens the studio page then. Refuses while a game uses the GPU, unless `--force` |
 | `golem-studio stop [--when-idle \| --cancel-queue]` | Stop, and check the VRAM was freed; optionally wait for Invoke's queue, or cancel it first |

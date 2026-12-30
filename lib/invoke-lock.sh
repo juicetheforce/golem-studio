@@ -2,7 +2,7 @@
 # Print a hashed requirements lock for InvokeAI <version>: Invoke's own frozen uv.lock for that
 # release exported with the given torch extra (cuda|cpu), plus the invokeai wheel with the sha256
 # that PyPI publishes. Also writes Invoke's pinned Python minor version to <work>/python-version.
-# Shared by scripts/lock.sh (laptop) and `golem-studio update` (rig). Needs curl and uv ($UV or PATH).
+# Shared by scripts/lock.sh (development) and `golem-studio update` (host). Needs curl and uv ($UV or PATH).
 #   lib/invoke-lock.sh <version> <extra> <work dir>
 set -euo pipefail
 version=${1:?version} extra=${2:?extra} work=${3:?work dir}

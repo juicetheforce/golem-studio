@@ -86,7 +86,7 @@ ApplicationWindow {
         Column {
             anchors.bottom: parent.bottom; anchors.bottomMargin: 18
             x: 20; spacing: 2
-            Text { text: "Laptop:"; font.family: Theme.ui; font.pixelSize: 11; color: Theme.n600 }
+            Text { text: "On your network:"; font.family: Theme.ui; font.pixelSize: 11; color: Theme.n600 }
             Text {
                 text: (win.s.lan_ip || "…") + ":" + (win.s.port || 8188)
                 font.family: Theme.mono; font.pixelSize: 11; color: Theme.n500
@@ -156,7 +156,7 @@ ApplicationWindow {
                 model: [
                     {icon: "arrow-square-out", text: "Open the studio page", key: "", act: "studio", on: true},
                     {icon: "arrow-square-out", text: "Open the engine (Invoke)", key: "", act: "open", on: true},
-                    {icon: "copy", text: "Copy laptop address", key: (win.s.lan_ip || "") + ":" + (win.s.port || ""), act: "copy", on: true},
+                    {icon: "copy", text: "Copy network address", key: (win.s.lan_ip || "") + ":" + (win.s.port || ""), act: "copy", on: true},
                     {icon: "folder-open", text: "Open images folder", key: "", act: "images", on: true},
                     {sep: true},
                     {icon: "info", text: "About Golem Studio", key: "", act: "about", on: true},
@@ -257,7 +257,7 @@ ApplicationWindow {
             width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.3
             font.family: Theme.ui; font.pixelSize: 13; color: Theme.n300
             text: "golem-studio " + (win.s.golem_studio_version || "?") + " · InvokeAI " + (win.s.invoke_version || "?")
-                + "\nInvokeAI on this rig, on and off. The app runs golem-studio's commands; "
+                + "\nInvokeAI on this computer, on and off. The app runs golem-studio's commands; "
                 + "Invoke's own settings stay in Invoke."
         }
         Item { width: parent.width; height: 34; NButton { anchors.right: parent.right; text: "Close"; onClicked: aboutDialog.close() } }

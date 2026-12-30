@@ -1,4 +1,4 @@
-// Laptop only: check the page's graphs (web/recipes.js) against a real, running InvokeAI.
+// Development only: check the page's graphs (web/recipes.js) against a real, running InvokeAI.
 //   node tests/check-graphs.mjs http://127.0.0.1:9190
 // InvokeAI validates a graph when it's queued: every node, input, link and value. The models aren't
 // needed for that; the queued items are cancelled straight away. It leaves one small test picture and

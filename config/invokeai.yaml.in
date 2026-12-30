@@ -7,7 +7,7 @@ schema_version: 4.0.3
 # port, image folder (~/Pictures/golem-studio) and Invoke's models folder (~/golem-studio-models/invoke),
 # so changing those here has no effect. The port is PORT in ~/golem-studio/config/golem-studio.conf.
 
-# Fast, parallel model hashing (the rig's models are on NVMe).
+# Fast, parallel model hashing (for models on NVMe).
 hashing_algorithm: blake3_multi
 
 # PatchMatch infill needs OpenCV installed system-wide to build; Invoke's default LaMa infill

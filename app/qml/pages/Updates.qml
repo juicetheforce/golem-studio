@@ -177,7 +177,7 @@ Item {
                 NButton { anchors.right: parent.right; kind: "ghost"; icon: "arrow-clockwise"; text: "Check again"; onClicked: page.check() }
             }
 
-            // The driver check comes first: Nobara's driver lags, and a too-old one blocks the update.
+            // The driver check comes first: a too-old one blocks the update.
             Card {
                 visible: prev.d.ok === false
                 width: parent.width
@@ -189,7 +189,7 @@ Item {
                 Text {
                     width: parent.width; wrapMode: Text.Wrap
                     font.family: Theme.ui; font.pixelSize: 13; color: Theme.n400
-                    text: prev.d.text + " Nobara ships newer drivers on its own schedule; once it has, check again. Nothing has been changed."
+                    text: prev.d.text + " Some distributions ship new drivers later than others. Once yours is updated, check again. Nothing has been changed."
                 }
             }
             Grid {

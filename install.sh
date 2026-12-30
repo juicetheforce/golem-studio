@@ -64,7 +64,7 @@ install_files() {
   app_icon=$GS_HOME/share/golem-studio-$sum.svg
   install -m 644 "$src/desktop/golem-studio.svg" "$app_icon"
   install -m 644 "$src/versions.env" "$src/README.md" "$src/SETUP.md" "$src/CHANGES.md" "$GS_HOME/"
-  # The owner's guides, linked from the README, readable on the rig without the repo.
+  # The guides, linked from the README, readable on the host without the repo.
   mkdir -p "$GS_HOME/docs"
   install -m 644 "$src"/docs/{STUDIO,FIRST-IMAGE,MODELS,TROUBLESHOOTING,COMMANDS}.md "$GS_HOME/docs/"
   echo "$GOLEM_STUDIO_VERSION" > "$GS_HOME/VERSION"
@@ -271,13 +271,14 @@ main() {
     studio start --force || true
   fi
 
+  local ip; ip=$(lan_ip || true); ip=${ip:-<address>}
   cat <<EOF
 
 Done. golem-studio $GOLEM_STUDIO_VERSION$( (( upgrading )) && echo " (upgraded)"), InvokeAI $(release_version "$(release_target current)").
 
-  Everything:   the "Golem Studio" app (app launcher, or the Stream Deck): start, stop, updates,
+  Everything:   the "Golem Studio" app (app launcher): start, stop, updates,
                 verify, models, rollback, uninstall
-  Laptop:       http://10.10.51.45:$PORT/studio/
+  Elsewhere:    http://$ip:$PORT/studio/ (from another computer, while it's on)
   Your models:  $GS_MODELS (registered with InvokeAI in place at each start)
   Images:       $GS_OUTPUT/images
 EOF

@@ -102,7 +102,7 @@ inspect_file() {
 }
 
 # GGUF: the architecture is the first metadata key ("general.architecture") in files written by
-# the gguf library. Anything else stays unknown and the owner picks the folder.
+# the gguf library. Anything else stays unknown and the user picks the folder.
 inspect_gguf() {
   local f=$1 klen key off type slen arch
   [[ $(dd if="$f" bs=4 count=1 status=none 2>/dev/null) == GGUF ]] || return 0
@@ -185,7 +185,7 @@ cmd_inspect() {
 
 # --- what's waiting in Downloads ---------------------------------------------------
 
-# sha256 of a file, cached by path, size and mtime so the owner's library isn't re-hashed each scan.
+# sha256 of a file, cached by path, size and mtime so the user's library isn't re-hashed each scan.
 file_hash() {
   local f size mtime h=""
   f=$(readlink -f -- "$1"); size=$(stat -c %s -- "$f"); mtime=$(stat -c %Y -- "$f")

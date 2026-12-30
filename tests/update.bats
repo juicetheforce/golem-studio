@@ -26,7 +26,7 @@ setup() {
   ! called "uv export"
 }
 
-@test "the rig's driver 595.99 also passes for a CUDA 13 build" {
+@test "driver 595.99 also passes for a CUDA 13 build" {
   touch "$STUB_DIR/export_cu130"
   run "$GS" update --invoke --check
   [ "$status" -eq 0 ]

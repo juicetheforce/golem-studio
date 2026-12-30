@@ -51,11 +51,11 @@ When something doesn't work. Back to the [README](../README.md).
 - **The app launcher shows an old icon:** run `kbuildsycoca6 --noincremental` in a terminal, which makes
   KDE read its launcher entries again. Installers after 0.8.4 make it notice by themselves.
 - **The app won't open:** run `golem-studio app` in a terminal to see why, and `golem-studio verify`.
-- **The laptop can't reach it:** InvokeAI must be on (the app's Overview says Running), and the
-  address is the rig's, `http://10.10.51.45:8188/studio/`. **Verify** checks that it answers on the LAN
+- **Another computer can't reach it:** InvokeAI must be on (the app's Overview says Running), and the
+  address is the one at the bottom left of the app, `http://<address>:8188/studio/`. **Verify** checks that it answers on the LAN
   address.
 
 ## From a terminal
 
 The commands the app runs are listed in [COMMANDS.md](COMMANDS.md), for troubleshooting over SSH
-from the laptop. `journalctl --user -u golem-studio -e` and `nvidia-smi` work as usual.
+from another computer. `journalctl --user -u golem-studio -e` and `nvidia-smi` work as usual.

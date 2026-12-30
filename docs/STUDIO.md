@@ -2,8 +2,8 @@
 
 One picture, and the things you can do to it: change a part, see it from another angle, make it
 move, take it to 4K, or make a new one. Press **Start** in the Golem Studio app and the page opens in
-the browser; **Open the studio page** opens it again. On another computer at home it's
-`http://10.10.51.45:8188/studio/`. Back to the [README](../README.md).
+the browser; **Open the studio page** opens it again. On another computer it's
+`http://<address>:8188/studio/`; the app shows the address at the bottom left. Back to the [README](../README.md).
 
 ## Once: get the models
 

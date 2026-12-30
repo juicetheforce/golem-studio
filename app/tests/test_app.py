@@ -1,6 +1,6 @@
 """The app's own tests: stdlib unittest, Qt offscreen, a fake `golem-studio` (fake_golem_studio.py).
 
-    scripts/test-app.sh            (laptop; builds the dev venv from lock/admin.txt if needed)
+    scripts/test-app.sh            (development; builds the dev venv from lock/admin.txt if needed)
 
 They check what the app asks golem-studio to do, not what golem-studio does (the bats tests cover that):
 the close and quit rules, graceful stops, jobs, single-instance handover, and that every screen

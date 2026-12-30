@@ -7,7 +7,7 @@ SMOKE_PORT=${GOLEM_STUDIO_SMOKE_PORT:-18188}
 MIN_FREE_GB=${GOLEM_STUDIO_MIN_FREE_GB:-20}
 # shellcheck disable=SC2034  # used by bin/golem-studio
 INVOKE_REPO=invoke-ai/InvokeAI
-# Where Golem Studio's own releases are. Public, so the rig needs no key.
+# Where Golem Studio's own releases are. Public, so the host needs no key.
 # shellcheck disable=SC2034
 GS_REPO=juicetheforce/golem-studio
 
