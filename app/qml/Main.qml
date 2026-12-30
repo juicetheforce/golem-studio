@@ -240,7 +240,7 @@ ApplicationWindow {
 
     ModalDialog {
         id: aboutDialog
-        title: "Golem Studio"; icon: "sparkle"; dialogWidth: 420
+        title: "Golem Studio"; head: true; dialogWidth: 420
         Text {
             width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.3
             font.family: Theme.ui; font.pixelSize: 13; color: Theme.n300

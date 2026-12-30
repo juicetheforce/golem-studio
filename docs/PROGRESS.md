@@ -120,6 +120,8 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   clicking the picture to zoom to a part (PLAN.md §18), then one update button for everything (0.9.0).
   This version also replaces the redraw slider with three choices, and asks for a face to keep its sex and age at the
   highest Variety (0.8.2 mostly drew men there); that needs checking on the rig.
+- **0.8.4**, built 2026-12-29: the golem in the app's title bar and About, in place of the sparkle. The launcher's
+  icon file has its checksum in its name, so the taskbar and the app launcher pick up a changed icon.
 - Open idea for the owner: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the
   plan: ultrawide wallpapers (PLAN.md §12).

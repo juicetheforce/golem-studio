@@ -56,6 +56,13 @@ install_files() {
   cp -R "$src/web" "$GS_HOME/web"
   install -m 755 "$src/lib/invoke-lock.sh" "$GS_HOME/lib/"
   install -m 644 "$src/desktop/golem-studio.svg" "$GS_HOME/share/golem-studio.svg"
+  # The launcher names a copy with the picture's checksum in its name: a desktop can keep showing the
+  # old picture for a file name it already knows, so a changed icon needs a new name.
+  local sum
+  sum=$(sha256sum "$src/desktop/golem-studio.svg" | cut -c1-8)
+  rm -f "$GS_HOME"/share/golem-studio-*.svg
+  app_icon=$GS_HOME/share/golem-studio-$sum.svg
+  install -m 644 "$src/desktop/golem-studio.svg" "$app_icon"
   install -m 644 "$src/versions.env" "$src/README.md" "$src/SETUP.md" "$GS_HOME/"
   # The owner's guides, linked from the README, readable on the rig without the repo.
   mkdir -p "$GS_HOME/docs"
@@ -114,7 +121,7 @@ install_app() {
 
 fill() {  # <template> — replace @GS_*@ placeholders with this install's paths
   sed -e "s|@GS_HOME@|$GS_HOME|g" -e "s|@GS_USER@|$GS_USER|g" -e "s|@GS_OUTPUT@|$GS_OUTPUT|g" \
-      -e "s|@GS_MODELS@|$GS_MODELS|g" "$1"
+      -e "s|@GS_MODELS@|$GS_MODELS|g" -e "s|@APP_ICON@|$app_icon|g" "$1"
 }
 
 install_integration() {

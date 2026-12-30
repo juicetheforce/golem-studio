@@ -20,7 +20,7 @@ from PySide6.QtWidgets import QApplication
 from . import instance, paths
 from .cli import Cli
 from .state import AppState
-from .tray import Tray, make_icon
+from .tray import HeadImages, Tray, make_icon
 
 UI_FONTS = ("Google Sans Flex", "Noto Sans")
 MONO_FONTS = ("Google Sans Code", "Noto Sans Mono")
@@ -250,6 +250,7 @@ def self_check():
     fams = set(QFontDatabase.families())
     engine = QQmlApplicationEngine()
     engine.addImportPath(str(paths.APP_DIR / "qml"))
+    engine.addImageProvider("golem", HeadImages())
     errors = []
     engine.warnings.connect(lambda ws: errors.extend(w.toString() for w in ws))
     engine.load(QUrl.fromLocalFile(str(paths.APP_DIR / "qml" / "SelfCheck.qml")))
@@ -311,6 +312,7 @@ def main(argv=None):
 
     engine = QQmlApplicationEngine()
     engine.addImportPath(str(paths.APP_DIR / "qml"))
+    engine.addImageProvider("golem", HeadImages())
     ctx = engine.rootContext()
     ctx.setContextProperty("app", state)
     ctx.setContextProperty("ctl", ctl)

@@ -7,6 +7,7 @@ the app runs; nothing starts at login.
 """
 from PySide6.QtCore import QByteArray, QObject, QRectF, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtQuick import QQuickImageProvider
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
@@ -67,6 +68,19 @@ def make_icon(kind):
     for size in (16, 22, 24, 32, 44, 48, 64):
         icon.addPixmap(_draw(kind, size))
     return icon
+
+
+class HeadImages(QQuickImageProvider):
+    """The same head for the app's own window: image://golem/on and image://golem/off (Head.qml)."""
+
+    def __init__(self):
+        super().__init__(QQuickImageProvider.ImageType.Pixmap)
+
+    def requestPixmap(self, kind, size, wanted):
+        side = wanted.width() if wanted.width() > 0 else 64
+        size.setWidth(side)
+        size.setHeight(side)
+        return _draw(kind, side)
 
 
 class Tray(QObject):
