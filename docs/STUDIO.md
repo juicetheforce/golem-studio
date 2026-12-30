@@ -50,7 +50,9 @@ back to it from anywhere.
 - There's one bin for all projects. A picture you take out of it goes into the project that's open.
 - **The large picture on Home** changes every ten seconds, through the pictures of all your projects. **Settings** can keep
   it on the newest one, or on one you choose, and turns the tips on or off.
-- **On disk** counts everything InvokeAI has made, the bin included.
+- **Space used** has the pictures and clips (the bin included), the models, the program itself with its earlier version for
+  Rollback, and the total. It's added up while you look, so the numbers can take a few seconds. The number of models
+  counts the parts some of them need, such as text encoders, as well.
 
 ## Getting around
 

@@ -140,7 +140,7 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   To check on the rig: picks on armour, and how near **Copy closely** stays to its reference.
 - **0.8.7**, built 2026-12-30, from a mockup the owner approved: a home page and separate projects, before 3D adds many
   more files. `web/boards.js` has the projects (each is a board of InvokeAI's), `web/home.js` draws the home page, and
-  `lib/studio_server.py` answers `/studio/size`. To check on the rig: everything from before is in the first project.
+  `lib/studio_server.py` answers `/studio/size` (from 0.9.0 also the models and the program). To check on the rig: everything from before is in the first project.
 - **0.9.0**, built 2026-12-30, from the plan agreed on 2026-12-29: one Update button (PLAN.md §8). The installer now
   builds and tests before it stops anything, which also helps upgrades by hand. To check on the rig: install it by hand
   while the app is open and InvokeAI is on; then the release after it is the first real press of the button.

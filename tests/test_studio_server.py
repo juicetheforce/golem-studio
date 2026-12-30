@@ -1,5 +1,6 @@
 """lib/studio_server.py's page server, on its own: no InvokeAI needed. Run by tests/studio.bats."""
 import asyncio
+import json
 import os
 import sys
 import tempfile
@@ -15,13 +16,13 @@ async def invoke(scope, receive, send):
     await send({"type": "http.response.body", "body": b"InvokeAI"})
 
 
-def ask(path, method="GET", web=studio_server.WEB, kind="http", pictures=None):
+def ask(path, method="GET", web=studio_server.WEB, kind="http", folders=None):
     sent = []
 
     async def send(message):
         sent.append(message)
 
-    asyncio.run(studio_server.Studio(invoke, web, pictures)({"type": kind, "path": path, "method": method}, None, send))
+    asyncio.run(studio_server.Studio(invoke, web, folders)({"type": kind, "path": path, "method": method}, None, send))
     return sent[0]["status"], dict(sent[0]["headers"]), sent[1]["body"]
 
 
@@ -64,15 +65,18 @@ class StudioServer(unittest.TestCase):
             for path in ("../secret", "/" + tmp + "/secret", "../web-secret", "link", ".", "..", "missing", "x/../../secret"):
                 self.assertEqual(ask("/studio/" + path, web=web)[0], 404, path)
 
-    def test_how_much_the_pictures_take(self):
+    def test_how_much_space_it_takes(self):
         with tempfile.TemporaryDirectory() as tmp:
             os.mkdir(os.path.join(tmp, "images"))
             for name, n in (("a", 10), ("images/b", 32)):
                 with open(os.path.join(tmp, name), "w") as f:
                     f.write("x" * n)
             self.assertEqual(studio_server.folder_size(tmp), 42)
-            self.assertEqual(ask("/studio/size", pictures=lambda: tmp)[::2], (200, b'{"bytes": 42}'))
-            self.assertEqual(ask("/studio/size", pictures=lambda: tmp + "/missing")[2], b'{"bytes": 0}')
+            kinds = {"pictures": [tmp + "/images"], "models": [tmp + "/missing"], "program": [tmp]}
+            status, _, body = ask("/studio/size", folders=lambda: kinds)
+            self.assertEqual((status, json.loads(body)), (200, {"pictures": 32, "models": 0, "program": 10}))
+            os.link(os.path.join(tmp, "a"), os.path.join(tmp, "a-again"))
+            self.assertEqual(studio_server.folder_size(tmp), 42)
         self.assertEqual(ask("/studio/size")[0], 404)
 
     def test_only_reading(self):

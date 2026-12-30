@@ -69,7 +69,7 @@ let jobs = new Map(), previews = new Map(), litter = new Set(), sending = false,
 const about = new Map();        // picture → what was saved with it
 
 let project = /^#project-([\w-]+)$/.exec(location.hash)?.[1] || null;      // the open one; none on the home page
-let projects = [], home = null, last = null, remembered = false;            // last: the project open before Home
+let projects = [], home = null, last = null, remembered = false, onDisk = null, measuring = false;            // last: the project open before Home
 let away = null;                // the reference picture, when it isn't among `pics`
 
 const save = () => {
@@ -226,16 +226,28 @@ async function loadProjects() { projects = await store.projects(S.projects); }
 
 async function loadHome() {
   await loadProjects();
-  const [cards, bytes, chosen] = await Promise.all([
+  const [cards, installed, chosen] = await Promise.all([
     Promise.all(projects.map(async (p) => ({ ...p, ...(await store.peek(p.id)) }))),
-    fetch("size", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((r) => r?.bytes ?? null).catch(() => null),
+    api("GET", "v2/models/").then((r) => r.models.length),
     S.home.picture ? find(S.home.picture) : null]);
   // One that went to the bin isn't shown.
   const shows = chosen && projects.some((p) => p.id === chosen.board) ? chosen : null;
   // The cards are in the order they were opened, so the newest picture can be in any of them.
   const newest = cards.map((p) => p.newest).filter(Boolean).reduce((a, b) => (a && a.at >= b.at ? a : b), null);
   const slides = shows || S.home.newest ? [] : (await Promise.all(projects.map((p) => store.namesOn(p.id)))).flat();
-  home = { cards, bytes, slides, picture: shows || newest };
+  home = { cards, models: installed, space: onDisk, slides, picture: shows || newest };
+  measure();
+}
+
+/** How much is on disk. Adding it all up can take a few seconds, so Home doesn't wait for it. */
+async function measure() {
+  if (measuring) return;
+  measuring = true;
+  const now = await fetch("size", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  measuring = false;
+  if (!now || JSON.stringify(now) === JSON.stringify(onDisk)) return;
+  onDisk = now;
+  if (home) { home.space = onDisk; render(); }
 }
 
 // Where you are is in the address, so the browser's own Back, a reload and a bookmark work: #project-<id>, or nothing for Home.

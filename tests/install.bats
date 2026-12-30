@@ -107,6 +107,7 @@ setup() {
   grep -q "^Environment=INVOKEAI_MULTIUSER=false$" "$unit"
   grep -q "INVOKEAI_OUTPUTS_DIR=$HOME/Pictures/golem-studio" "$unit"
   grep -q "INVOKEAI_MODELS_DIR=$HOME/golem-studio-models/invoke" "$unit"
+  grep -qx "Environment=GOLEM_STUDIO_HOME=$H GOLEM_STUDIO_USER=$HOME/golem-studio-user GOLEM_STUDIO_MODELS=$HOME/golem-studio-models" "$unit"
   grep -q "TORCHINDUCTOR_CACHE_DIR=$H/cache/torchinductor" "$unit"
   grep -q "^KillMode=control-group" "$unit"
   ! called "systemctl --user enable"

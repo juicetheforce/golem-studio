@@ -82,6 +82,7 @@ dialog select { background: var(--bg); }
 .low { display: grid; gap: 14px; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
 .low.alone { grid-template-columns: minmax(0, 1fr); }
 .totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-content: center; }
+.totals h3 { grid-column: 1 / -1; margin-top: 6px; }
 .totals strong { display: block; font-size: 30px; font-weight: 500; line-height: 1.15; }
 .tipbox { background: var(--sf); border-radius: 14px; padding: 16px 18px; display: grid; gap: 8px; }
 .tipbox p { min-height: 2.9em; }

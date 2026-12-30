@@ -9,6 +9,7 @@ newer than what's installed.
 - Rollback goes back to the whole previous version, not only InvokeAI.
 - The large picture on Home goes through all your pictures, a new one every ten seconds. Settings can
   keep it on the newest one, or on one you choose.
+- Home shows how many models are installed, and the space the pictures, the models and the program use.
 - InvokeAI keeps running while an update downloads and is tested. If that fails, nothing has changed.
 
 ## 0.8.7

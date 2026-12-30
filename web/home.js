@@ -31,6 +31,8 @@ export function size(bytes) {
   return gb >= 10 ? `${Math.round(gb)} GB` : gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`;
 }
 
+const PLACES = [["pictures", "pictures and clips"], ["models", "models"], ["program", "the program"]];
+
 function card(p, look, act) {
   const cover = el("span", { class: "cover", "aria-hidden": "true" }), golem = () => cover.replaceChildren(mark(look));
   // A cover that was chosen can be gone since; then it's the newest one, as without a choice.
@@ -76,11 +78,11 @@ function firstSlide(names) {
   return showing && address(showing);
 }
 
-/** `home`: { cards, picture, slides, bytes }, or null while it's being read. `act`: { open, options, create, tipsOff }. */
+/** `home`: { cards, picture, slides, models, space }, or null while it's being read. `space` is null until it's measured: { pictures, models, program } in bytes. `act`: { open, options, create, tipsOff }. */
 export function drawHome(home, { look, tips }, act) {
   const box = $("home");
   if (!home) { showing = null; fill(box, el("div", { class: "hero" })); return; }
-  const { cards, picture, bytes } = home, large = firstSlide(home.slides) || picture?.url, sum = (k) => cards.reduce((n, p) => n + p[k], 0);
+  const { cards, picture, models, space } = home, large = firstSlide(home.slides) || picture?.url, sum = (k) => cards.reduce((n, p) => n + p[k], 0);
   const total = (n, what) => el("div", {}, el("strong", {}, n), el("span", { class: "dim sm" }, what));
   const say = el("p", {}, TIPS[tip]);
   fill(box,
@@ -90,7 +92,9 @@ export function drawHome(home, { look, tips }, act) {
       el("section", {}, el("h2", {}, "Projects"), el("div", { class: "projects" }, cards.map((p) => card(p, look, act)), button("New project", act.create, { class: "create" }))),
       el("section", { class: "low" + (tips ? "" : " alone") },
         el("div", { class: "totals" }, total(sum("pictures"), sum("pictures") === 1 ? "picture" : "pictures"), total(sum("clips"), sum("clips") === 1 ? "clip" : "clips"),
-          total(cards.length, cards.length === 1 ? "project" : "projects"), bytes === null ? null : total(size(bytes), "on disk")),
+          total(cards.length, cards.length === 1 ? "project" : "projects"), total(models, models === 1 ? "model" : "models"),
+          el("h3", {}, "Space used"), PLACES.filter(([k]) => !space || k in space).map(([k, what]) => total(space ? size(space[k]) : "…", what)),
+          total(space ? size(Object.values(space).reduce((a, b) => a + b, 0)) : "…", "in total")),
         tips ? el("div", { class: "tipbox" }, el("h3", {}, "Tip"), say,
           el("div", { class: "row" }, button("Another tip", () => { tip = (tip + 1) % TIPS.length; say.textContent = TIPS[tip]; }), button("Turn tips off", act.tipsOff, { class: "quiet" }))) : null)));
 }
