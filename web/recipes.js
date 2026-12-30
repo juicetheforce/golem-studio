@@ -148,6 +148,10 @@ export const NEW_REQUEST = "A bored war goddess, a tall adult woman in her thirt
 // 0.8.0's, which fixed the pose and the camera. Someone who never changed it gets the new one.
 export const OLD_REQUEST = NEW_REQUEST.replace("she carries an", "she leans on an").replace("feet, plain", "feet, low camera angle, plain");
 
+// What the "Erase the painted area" button asks for.
+export const ERASE_REQUEST = "Remove what is in this area, as if it had never been there. Fill it by continuing what surrounds it: "
+  + "the same surfaces, folds, background, colours, light and brushwork, with no visible seam. Add nothing new.";
+
 export const MOVE_REQUEST = "The woman, an adult in her early thirties, walks slowly forward with steady, confident steps. "
   + "Her long hair and cloth train move gently behind her. Her face, armour and weapon stay the same. The camera stays still.";
 

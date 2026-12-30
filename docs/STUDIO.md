@@ -63,6 +63,10 @@ stops them; after the next start they carry on, or press **Download** again. The
    **100%** shows one pixel of the picture as one pixel of the screen.
 4. Open one. **Before and after** puts a slider on it; **Hold to see before** switches.
 
+**To take something out**, paint over it, a little past its edges and with its shadow, and press **Erase
+the painted area**. It fills the area in to match what's around it, and ignores what's in the text box.
+To put something particular there instead, say so in the box and use the main button.
+
 Only the painted area changes. The rest stays exactly as it was, at the same size.
 
 - **Going on from a result:** **Keep changing the same area** brings your painted area along to the try
@@ -71,7 +75,8 @@ Only the painted area changes. The rest stays exactly as it was, at the same siz
   adds about 40 seconds. You can read and edit what it wrote beside the tries, or turn it off.
 - **A face:** choose that it's a face, and Qwen draws it instead: **Quick**, or **Best quality** at
   about 2½ minutes a try. **Choose an area to copy from** takes a face, or a material, from any picture.
-- **How much to change:** 100% draws the area new. Lower keeps more of what's there.
+- **How to redraw it:** **Draw it new** can look completely different. **Keep its shape** holds the outline and
+  pose, for another colour, material or detail. **Touch it up** makes small fixes only.
 
 ## Variety
 
@@ -87,7 +92,8 @@ Every step to the right adds one more thing, and the words beside the slider say
 
 - All the way left, only the seed differs. Use that when your request already says exactly what you want.
 - A request that names a pose or a camera angle pulls every try towards it. Leave it out for more variety.
-- For a face, **How much to change** matters too: well below 100% the old face holds the new one in place.
+- For a face, **How to redraw it** matters too: with anything but **Draw it new** the old face holds the new one in place.
+  The third step keeps the sex, age and skin tone the face had, unless your request says otherwise.
   When you copy from another picture, the third step isn't there, so it stays that face.
 - Open a try and click **Prompt used** to see what was different for it. Put that in your own request
   to get more like it.
@@ -118,6 +124,12 @@ one changes only what you change, which is how to compare two settings.
 
 ## Your pictures
 
+- **The top row** has the pictures you kept or added, each with how many edits were made from it. After the
+  line comes a stack for each set of new pictures, named after the start of its prompt. Click a stack to see all of its tries.
+- **This picture's family**, under it, is about the picture on screen: what it was made from, and a stack for
+  every time you made something from it. Edits are only here, so they don't fill the top row.
+- **Keep** one from a stack and it gets its own place in the top row, with its own family.
+- Ticking a stack selects all of it except the ones you kept.
 - **Download** saves to the computer you're sitting at, full size. It's at the top of
   the right side, next to **Make it 4K** and **Keep**.
   Several at once: **Download all of them** beside a set of tries, or tick pictures in the strip.

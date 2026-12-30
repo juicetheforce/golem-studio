@@ -62,13 +62,15 @@ const HEAD = [
   "chin lowered, looking up from under the brows",
   "face turned away, looking past the viewer",
 ];
+/** Without this the models turn a woman into a man, or the other way round, when they change the features. */
+const SAME_PERSON = "Unless the request says otherwise, still the same sex, age and skin tone as the face in picture 1";
 const FEATURES = [
   "a long, narrow adult face with high cheekbones",
-  "an adult face with a strong jaw and a straight nose",
+  "an oval adult face with a straight nose and level brows",
   "an adult face with full lips and heavy eyelids",
-  "an adult face with sharp, angular features and thin brows",
-  "an adult face with wide-set eyes and a broad nose",
-];
+  "an adult face with sharp cheekbones and thin, angled brows",
+  "an adult face with wide-set eyes and a slightly hooked nose",
+].map((face) => `${face}. ${SAME_PERSON}`);
 const DETAIL = [
   "almost no ornament",
   "fine engraved lines",
