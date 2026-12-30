@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Laptop only: write app/qml/GolemStudio/Ph.js, the Phosphor codepoints for the icons the app uses.
+"""Development only: write app/qml/GolemStudio/Ph.js, the Phosphor codepoints for the icons the app uses.
 
 The app draws icons as glyphs of the Phosphor font that install.sh downloads (versions.env pins
 it). Codepoints are fixed for a pinned version, so the map is generated once and committed.

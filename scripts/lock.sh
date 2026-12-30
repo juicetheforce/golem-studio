@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Laptop only.
+# Development only.
 #   scripts/lock.sh [--out <file>]   lock/invokeai-<version>.txt: InvokeAI's own frozen uv.lock for
 #                                    the release (the set Invoke's launcher installs), plus the
 #                                    invokeai wheel with the sha256 PyPI publishes

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Laptop end-to-end test with the real systemd user manager, the real installer and real InvokeAI,
+# The end-to-end test with the real systemd user manager, the real installer and real InvokeAI,
 # using CPU PyTorch:
 #   1. install this working copy, pinned to the second-newest InvokeAI, and start it;
 #   2. run the same installer again while it's running: an upgrade in place;
@@ -105,7 +105,7 @@ grep -q "Registered 0 new model(s) in place; 1 already known" "$work/sync.log" |
 [[ -z $(find "$HOME/golem-studio-models/invoke" -name '*.safetensors') ]] || fail "model was copied into Invoke's folder"
 pass "models sync: real SDXL LoRA registered in place (not copied); a second sync finds nothing new"
 
-# Import from a Downloads folder on another filesystem (/tmp is tmpfs on the laptop), as the app
+# Import from a Downloads folder on another filesystem (/tmp is tmpfs on the development machine), as the app
 # does it: a job. The file is the real LoRA with one metadata key added, so it isn't a duplicate.
 dl=$(mktemp -d /tmp/gs-e2e-dl.XXXXXX)
 [[ $(stat -c %d "$dl") != "$(stat -c %d "$HOME/golem-studio-models")" ]] || fail "$dl is on the same filesystem as the models"

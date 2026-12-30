@@ -2,7 +2,7 @@
 # Read by the control script (bash) and by systemd (EnvironmentFile): plain KEY=value only.
 # InvokeAI's own settings live in ~/golem-studio-user/invokeai/invokeai.yaml.
 
-# Port InvokeAI listens on (all interfaces). Laptop: http://10.10.51.45:<PORT>
+# Port InvokeAI listens on (all interfaces). From another computer: http://<address>:<PORT>/studio/
 PORT=8188
 
 # `golem-studio start` refuses (unless --force) when the GPU is busier than this, e.g. a game is running.

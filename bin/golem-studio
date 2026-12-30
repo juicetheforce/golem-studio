@@ -32,7 +32,7 @@ usage: golem-studio <command>     (the Golem Studio app runs these; add --events
                              --cancel-queue  cancel the image in progress and everything queued
                              --abort-wait    withdraw a stop that is waiting for the queue
   status [--json]            print "on" or "off"; exit 0 if on, 1 if off
-  app [--hidden]             open the Golem Studio app (the launcher and the Stream Deck run this)
+  app [--hidden]             open the Golem Studio app (the launcher runs this)
   queue [--json]             Invoke's queue: images in progress and waiting
   models sync [--json]       register model files in ~/golem-studio-models with InvokeAI, in place
                              (needs InvokeAI running; never copies, moves or deletes files)
@@ -351,11 +351,6 @@ cmd_stop() {
 last_error_line() {
   journalctl --user -u "$GS_UNIT" -n 80 -o cat --no-pager 2>/dev/null \
     | grep -E 'Error|ERROR|Exception|Traceback|CRITICAL' | tail -1 || true
-}
-
-lan_ip() {
-  command -v ip >/dev/null 2>&1 || return 0
-  ip -4 route get 1.1.1.1 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }'
 }
 
 # Everything the app shows, in one call it can poll. State is off, starting, on, stopping or failed.
@@ -699,7 +694,7 @@ cmd_update_invoke() {
     || die "could not get InvokeAI $latest's package lock; nothing was changed"
   local python; python=$(cat "$work/python-version")
 
-  # The driver check: Nobara's NVIDIA driver lags upstream, so a newer CUDA build may not run on it.
+  # The driver check: distributions can ship NVIDIA drivers late, so a newer CUDA build may not run yet.
   local cuda need drv driver_ok=1 driver_line
   cuda=$(lock_cuda_tag "$work/requirements.lock")
   need=$(min_driver_for "$cuda")

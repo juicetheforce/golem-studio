@@ -122,7 +122,7 @@ and never copies or moves it.
    start InvokeAI. If it's already running: **Maintenance → Models → Sync now**.
 2. **Use Invoke's Model Manager** (the **Models** tab):
    - **Add Model → URL or Local Path.**
-     - For a file on the rig, paste its **full path** and tick **In-place install**, so it stays
+     - For a file on the computer that runs it, paste its **full path** and tick **In-place install**, so it stays
        where it is. Without the tick, Invoke copies it into its own folder. Invoke doesn't
        understand `~`, so write `/home/<user>/golem-studio-models/checkpoints/<file>.safetensors`,
        not `~/golem-studio-models/…`.

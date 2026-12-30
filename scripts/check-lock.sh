@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Laptop only, run by release.sh: really download and install what the installer ships, with every
-# hash checked, into a throwaway folder: InvokeAI with the rig's CUDA packages, and the app's. The
+# Development only, run by release.sh: really download and install what the installer ships, with every
+# hash checked, into a throwaway folder: InvokeAI with the host's CUDA packages, and the app's. The
 # CPU end-to-end test can't see a package that only the CUDA set has. Needs no graphics card;
 # about 10 GB of disk while it runs.
 #   scripts/check-lock.sh

@@ -1,4 +1,4 @@
-// The golem's head from Ryan's logo, lit differently in each colour set: ground, top, front and side.
+// The golem's head from the logo, lit differently in each colour set: ground, top, front and side.
 const COLOURS = {
   lagoon: ["#0b1a26", "#c4f4ee", "#45c4c6", "#5b62c9"],
   dusk: ["#171029", "#dcc9ff", "#7fb2ff", "#8a55c4"],

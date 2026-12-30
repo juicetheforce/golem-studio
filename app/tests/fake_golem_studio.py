@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A stand-in `golem-studio` for the app's tests and for looking at every screen on the laptop.
+"""A stand-in `golem-studio` for the app's tests and for looking at every screen on the development machine.
 
 Answers the commands the app runs from a scenario (JSON): what `status --json` and the other
 queries print, and how jobs behave. GOLEM_STUDIO_CLI points the app at this file;
@@ -18,7 +18,7 @@ RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "golem-studio" / "jobs
 GPU = {"name": "NVIDIA GeForce RTX 4090", "vram_used_mb": 9728, "vram_total_mb": 24564, "util": 2,
        "temp_c": 43, "invoke_vram_mb": 7676, "busy": False, "max_vram_mb": 8192, "max_util": 50}
 BASE = {"state": "on", "operation": None, "stop_waiting": False, "since": int(time.time()) - 8040,
-        "uptime_s": 8040, "port": 8188, "lan_ip": "10.10.51.45", "invoke_version": "6.14.2",
+        "uptime_s": 8040, "port": 8188, "lan_ip": "192.0.2.10", "invoke_version": "6.14.2",
         "golem_studio_version": "0.3.0", "gpu": GPU,
         "queue": {"pending": 0, "in_progress": 0, "waiting": 0, "item_id": None, "started_at": None},
         "failure": None}
@@ -66,7 +66,7 @@ RELEASES = {
 }
 VERIFY = {"at": "2026-10-12T14:10:00+02:00", "checks": [
     {"id": "service", "status": "ok", "label": "Service installed, never starts on its own", "detail": "static · active"},
-    {"id": "invoke", "status": "ok", "label": "InvokeAI 6.14.2 answers on port 8188", "detail": "local and 10.10.51.45"},
+    {"id": "invoke", "status": "ok", "label": "InvokeAI 6.14.2 answers on port 8188", "detail": "local and 192.0.2.10"},
     {"id": "models", "status": "ok", "label": "Models registered with InvokeAI", "detail": "23"},
     {"id": "torch", "status": "ok", "label": "PyTorch sees the GPU", "detail": "2.7.1+cu128 · RTX 4090"},
     {"id": "driver", "status": "ok", "label": "NVIDIA driver", "detail": "595.99 · PyTorch cu128 needs >= 525"},

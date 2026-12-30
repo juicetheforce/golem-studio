@@ -1,7 +1,7 @@
 pragma Singleton
 import QtQuick
 
-// Nocturne, from the Claude Design export (design/admin/TOKENS.md). Fonts are the owner's:
+// Nocturne, from the Claude Design export (design/admin/TOKENS.md). Fonts:
 // Google Sans Flex for UI text and Google Sans Code for logs and numbers, with Noto fallbacks
 // (main.py picks whichever is installed).
 QtObject {

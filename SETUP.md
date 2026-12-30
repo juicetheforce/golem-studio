@@ -1,26 +1,24 @@
 # SETUP — install, upgrade, uninstall, rebuilding
 
-For future me, after a reformat of the rig or the laptop, and for installing, upgrading and
-removing golem-studio. Keep this in step with README.md and the guides in docs/. Using it is in the
+Installing, upgrading and removing golem-studio, setting it up again after a reformat, and developing
+it. Keep this in step with README.md and the guides in docs/. Using it is in the
 [README](README.md); models in [docs/MODELS.md](docs/MODELS.md).
 
-> **Status: v0.9.0 (InvokeAI 7), not yet checked on the rig**. Up to 0.5.0 this tool was called
-> local-ig. The installer doesn't upgrade local-ig: uninstall that first.
+> **Status: v0.9.1 (InvokeAI 7), in active development.**
 
-## Rig (Nobara)
+## Installing
 
-Prerequisites: the NVIDIA driver is installed and `nvidia-smi` works. Driver 580 or newer is
-required, and the rig has 620.85.02; Nobara's packaged driver lags upstream a little on purpose, for
-stability. Nothing else is needed; don't install dev tools, and don't use Invoke's own launcher
+Prerequisites: Linux with systemd, a 24 GB NVIDIA graphics card, and its driver, 580 or newer
+(`nvidia-smi` shows the version). Nothing else is needed; don't install dev tools, and don't use Invoke's own launcher
 app. The **Golem Studio** app is the launcher and runs everything else too. It brings its own Qt; for
-its text it uses Google Sans Flex and Google Sans Code if they're installed (they are on the rig),
+its text it uses Google Sans Flex and Google Sans Code if they're installed,
 and Noto Sans otherwise.
 
 1. **Download** the one file on the latest GitHub release, `golem-studio-install-<version>.sh`,
    from the repo's Releases page.
 2. **Run it.** The release notes show the exact command next to the download:
    ```bash
-   bash ~/Downloads/golem-studio-install-0.9.0.sh
+   bash ~/Downloads/golem-studio-install-0.9.1.sh
    ```
    That's all there is to it: nothing to extract.
    - It verifies its own contents by checksum first, and refuses if the file is damaged.
@@ -39,9 +37,9 @@ and Noto Sans otherwise.
    get its models and make something by following [docs/STUDIO.md](docs/STUDIO.md). Then press **Stop**: the
    VRAM gauge drops back to what the desktop uses. **Maintenance → Verify** checks everything,
    including that the tray icon and the app's fonts are found.
-4. **Rig address:** the router has a DHCP reservation giving the rig **10.10.51.45**. If you
-   replace the router or the rig's network card, recreate it. InvokeAI listens on the network
-   (port 8188) as soon as it starts, and no firewall changes are needed or made.
+4. **Its address on the network:** the app shows it at the bottom left. To keep it the same, reserve it
+   for this computer in the router. InvokeAI listens on the network (port 8188) as soon as it starts,
+   and the installer changes nothing in any firewall.
 5. **Models for the engine (optional):** Illustrious and NoobAI checkpoints and LoRAs from Civitai.
    - Download them into `~/Downloads`, then add them in the app: the Overview offers them, or
      **Maintenance → Models → Add models**. It suggests each file's folder under
@@ -67,25 +65,21 @@ and Noto Sans otherwise.
    ([docs/FIRST-IMAGE.md](docs/FIRST-IMAGE.md#save-your-standard-negative-as-a-style-preset)).
 8. **Reference images (optional):** in Invoke, open **Models → Starter Models** and install
    **Standard Reference (IP Adapter ViT-H)**.
-9. **Stream Deck (Deckhand):** add an "Open app" key for **Golem Studio**, as for any other app.
-   Nothing golem-studio-specific goes into Deckhand. Pressing it while the app is open brings the
-   open window forward instead of starting a second copy.
 
 ## What the installer does
 
 Each GitHub release has exactly one file, **`golem-studio-install-<version>.sh`**: a small
-self-extracting installer containing this repo's files. Download it from the release page in the
-browser on the rig. The same commands are in
+self-extracting installer containing this repo's files. The same commands are in
 the release notes, next to the download.
 
 | To… | Do |
 |---|---|
-| **Install**, or **upgrade** by hand | In a terminal: `bash ~/Downloads/golem-studio-install-0.9.0.sh` |
+| **Install**, or **upgrade** by hand | In a terminal: `bash ~/Downloads/golem-studio-install-0.9.1.sh` |
 | **Update** Golem Studio and everything under it | **Maintenance → Updates** |
 | Go back to the version before the last update | **Maintenance → Rollback** |
-| **Uninstall** (keeps models, images, and Invoke's settings and database) | **Maintenance → Uninstall**, or `bash ~/Downloads/golem-studio-install-0.9.0.sh --uninstall` |
+| **Uninstall** (keeps models, images, and Invoke's settings and database) | **Maintenance → Uninstall**, or `bash ~/Downloads/golem-studio-install-0.9.1.sh --uninstall` |
 | Also delete models / images / settings | In the Uninstall dialog, untick what to delete and type the phrase it asks for |
-| Check a downloaded installer isn't damaged | `bash ~/Downloads/golem-studio-install-0.9.0.sh --check` |
+| Check a downloaded installer isn't damaged | `bash ~/Downloads/golem-studio-install-0.9.1.sh --check` |
 
 **Installing** sets up the InvokeAI version this release was tested with (7.0.1), and the Golem
 Studio app. It downloads:
@@ -97,14 +91,14 @@ Studio app. It downloads:
   CUDA 13.0), and every package is checked against its hash. As Invoke's lock expects, everything
   comes from PyPI except the CUDA builds of torch and torchvision, which come from PyTorch's own
   site. The InvokeAI package's hash is the one PyPI publishes.
-- The app's packages: PySide6 (Qt for Python), about 80 MB, with its own Qt, so a Nobara Qt update
+- The app's packages: PySide6 (Qt for Python), about 80 MB, with its own Qt, so a system Qt update
   can't break the app. Hashes are checked against `lock/admin.txt`.
 - The Phosphor icon font, from npm, checked against its checksum. The app's text uses Google Sans
   Flex and Google Sans Code if they're installed, and Noto Sans otherwise.
 
 It's safe to re-run, and it removes its temporary files afterwards. It checks its own contents
 against a SHA-256 checksum first, and refuses if the download is damaged. It needs NVIDIA driver
-580 or newer; the rig has 620.85.02.
+580 or newer.
 
 ## Upgrading
 
@@ -121,18 +115,15 @@ does the same.
   settings.
 - The installers of this version and the one before are kept in `~/golem-studio/installers`, for Rollback.
 - It never downgrades a newer InvokeAI that an update installed.
-- **From local-ig (0.5.0 or older):** there's no upgrade. Uninstall it first with its own installer,
-  then install Golem Studio. It uses new folders and doesn't look at the old ones. A Stream Deck
-  key or taskbar pin for the old app has to be made again (step 9 under Rig, above).
 
 ## Updating and rolling back
 
 **Updating** (Maintenance → Updates) brings everything to the newest set that was tested together:
 Golem Studio itself, InvokeAI and its packages, and the tools under them. The app checks when it starts
-and shows a badge; it never applies anything by itself. The NVIDIA driver, Nobara and your models
+and shows a badge; it never applies anything by itself. The NVIDIA driver, the system and your models
 aren't part of it.
 1. The page shows what's new since your version, whether InvokeAI changes, and whether the NVIDIA
-   driver is new enough. Nobara's drivers lag a little behind; if the driver is too old, **Update**
+   driver is new enough. Some distributions ship new drivers later than others; if the driver is too old, **Update**
    can't be pressed and the page says why.
 2. **Update** downloads the installer from this repo's GitHub releases, compares it with the checksum
    GitHub lists, and runs it: see [Upgrading](#upgrading). It waits for running pictures before it stops
@@ -168,11 +159,9 @@ Each one asks you to type a confirmation phrase.
 (gallery, boards, model list, workflows). Your image files and model files are separate and stay unless
 you delete those too.
 
-## Laptop (Fedora)
+## Developing
 
-Nothing is needed just to *use* it: a browser pointed at `http://10.10.51.45:8188/studio/`.
-
-To *develop* this repo (user-local tools only, no sudo):
+Using it from another computer needs only a browser. To *develop* this repo (user-local tools only, no sudo):
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh    # uv → ~/.local/bin
 uv tool install shellcheck-py
@@ -189,7 +178,7 @@ scripts/e2e-cpu.sh ~/.cache/golem-studio-e2e   # real install, models sync and i
                                            # torch (~20 min, ~8 GB, real disk)
 node tests/check-graphs.mjs <address>      # the page's jobs against a running InvokeAI (needs node)
 node tests/check-page.mjs <address> <dir>  # the page in a real browser (needs Playwright; cloud sessions have it)
-scripts/check-lock.sh                      # really install the rig's CUDA packages in a temp folder,
+scripts/check-lock.sh                      # really install the CUDA packages in a temp folder,
                                            # hashes checked (~5 GB download, no graphics card needed)
 scripts/audit.py                           # known vulnerabilities in every package we ship
 scripts/lock.sh                            # after changing INVOKE_VERSION or TORCH_EXTRA in versions.env
@@ -198,7 +187,7 @@ scripts/phosphor-map.py <npm package dir>  # after adding an icon to the app (ap
 scripts/release.sh [--prerelease]          # bump GOLEM_STUDIO_VERSION in versions.env first
 ```
 
-To look at the app on the laptop without a rig, run it against the fake golem-studio and a scenario
+To look at the app without installing it, run it against the fake golem-studio and a scenario
 (running, generating, waiting, off, busy, starting, stopping, failed, driver-old, up-to-date,
 no-notes, and downloads and downloads-off for Add models):
 ```bash
@@ -208,9 +197,10 @@ cd app && FAKE_GS_SCENARIO=/tmp/gs-scenarios/generating.json GOLEM_STUDIO_CLI=$P
   ../.venv-admin/bin/python -m golem_studio_admin
 ```
 
-Give the end-to-end test a work dir on a real disk, not `/tmp`, which is RAM on Fedora.
+Give the end-to-end test a work dir on a real disk, not `/tmp`, which is RAM on many
+distributions.
 
-A newer InvokeAI reaches the rig with the next Golem Studio release, tested with it. The Updates page also offers it
+A newer InvokeAI arrives with the next Golem Studio release, tested with it. The Updates page also offers it
 by itself, marked as not tested yet.
 
 Changing the *tested* versions the installer sets up:
@@ -219,7 +209,7 @@ Changing the *tested* versions the installer sets up:
 2. Update `versions.env`:
    - `INVOKE_VERSION` and `PYTHON_VERSION`.
    - `TORCH_BACKEND` and `MIN_DRIVER_MAJOR`, if Invoke's lock moves to a different CUDA build.
-     Check that build's minimum driver against the rig's; Nobara lags. (The build itself follows
+     Check that build's minimum driver: some distributions ship new ones late. (The build itself follows
      the lock; these are for the installer's driver check and the release notes.)
    - `UV_SHA256` comes from the `.sha256` file on uv's release.
    - `ADMIN_PYTHON_VERSION`: the newest Python that PySide6 supports. PySide6 itself is in
@@ -232,5 +222,5 @@ Changing the *tested* versions the installer sets up:
    `scripts/release.sh`. It packs this repo's files into `golem-studio-install-<version>.sh`
    (`scripts/build-installer.sh`) and publishes that one file, with the install, update and
    uninstall commands in the release notes.
-6. On the rig, download the new installer and run it with the command from the release notes.
-   It upgrades in place.
+6. Install it from the app's Updates page, or download the new installer and run it. Either way it
+   upgrades in place.

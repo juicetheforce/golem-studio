@@ -1,18 +1,17 @@
 # Admin app: detailed plan
 
-Status: **approved 2026-09-28, with the owner's answers and changes (§11). Built on the laptop,
-title bar included (§12); released as 0.3.0, which passed the §9 checklist on the rig on
+Status: **approved 2026-09-28, with the maintainer's answers and changes (§11). Built,
+title bar included (§12); released as 0.3.0, which passed the §9 checklist on the host on
 2026-09-28.** It expands
 PLAN.md §16. The design is in [design/admin/MOCKUPS.md](../design/admin/MOCKUPS.md): the export's
 artboards 1a–1l, and the states it doesn't draw, s1–s19.
 
 ## 1. What it is
 
-**Golem Studio** is the desktop app on the rig, and **the one interface for golem-studio**. It covers
+**Golem Studio** is the desktop app on the host, and **the one interface for golem-studio**. It covers
 starting, stopping, opening Invoke, logs, updates, verify, model sync, rollback and uninstall. The
-owner opens it when about to generate and quits it when done.
-- The Stream Deck launches it like any other registered desktop app, so nothing golem-studio-specific
-  goes into Deckhand.
+user opens it when about to generate and quits it when done.
+- It's an ordinary registered desktop app, so anything that can launch apps can open it.
 - The old toggle launcher and `golem-studio toggle` are removed.
 - The `golem-studio` commands stay, but only as the engine the app drives. docs/COMMANDS.md documents
   them as an internal and troubleshooting reference.
@@ -27,29 +26,29 @@ process. Anything it needs becomes a `golem-studio` feature first, with bats tes
 
 | | Choice | Why |
 |---|---|---|
-| UI | **PySide6 6.11.2, Qt Quick (QML)**, `pyside6-essentials` + `shiboken6` only (80 MB wheel, ~240 MB installed) | Essentials already has QtQuick, QtQuick.Shapes (the arc gauges), Controls (Basic), QtDBus (tray), QtSvg and the Wayland and xcb platform plugins, so Addons isn't needed. Checked in the wheel 2026-09-28. The wheel needs glibc 2.34; Nobara 44 has 2.43. |
+| UI | **PySide6 6.11.2, Qt Quick (QML)**, `pyside6-essentials` + `shiboken6` only (80 MB wheel, ~240 MB installed) | Essentials already has QtQuick, QtQuick.Shapes (the arc gauges), Controls (Basic), QtDBus (tray), QtSvg and the Wayland and xcb platform plugins, so Addons isn't needed. Checked in the wheel 2026-09-28. The wheel needs glibc 2.34. |
 | Look | Nocturne from the export as a `Theme.qml` singleton: tokens from `design/admin/TOKENS.md` plus our own components (rail item, outlined button, arc gauge, card, dialog, step list) | Matches the design. The stock Controls styles don't. |
-| Fonts | **Google Sans Flex** for UI text and **Google Sans Code** for the log and numbers. Both are installed on the rig (and the laptop), and Qt finds them through fontconfig. Fallbacks: **Noto Sans** and **Noto Sans Mono**. | Owner's choice. Nothing downloaded for text. |
+| Fonts | **Google Sans Flex** for UI text and **Google Sans Code** for the log and numbers. If they're installed, Qt finds them through fontconfig. Fallbacks: **Noto Sans** and **Noto Sans Mono**. | The maintainer's choice. Nothing downloaded for text. |
 | Icons | **Phosphor** regular (`Phosphor.ttf` from the `@phosphor-icons/web` 2.1.2 npm tarball), downloaded at install time and checked against npm's published sha512 and our pinned sha256. It goes in `~/golem-studio/admin/fonts/` and is loaded with `QFontDatabase.addApplicationFont`; icons are drawn as glyphs. | The design's icon set. Committing it would roughly quadruple the installer, which is 87 KB today. |
 | Python | uv-managed **3.12.14**, as its own pin (`ADMIN_PYTHON_VERSION` in `versions.env`) | Invoke updates can move the engine's Python (pins.json) without touching the app. |
-| Venv | `~/golem-studio/admin/.venv`, installed with `uv pip sync --require-hashes` from **`lock/admin.txt`** | Brings its own Qt, so a Nobara Qt update can't break it. Engine updates and rollbacks don't touch it. |
-| Lock | `scripts/lock.sh --admin`: `uv pip compile --generate-hashes` for Python 3.12 and `x86_64-manylinux_2_34`, from `app/requirements.in` | Hashed, reproducible, never resolved on the rig. |
+| Venv | `~/golem-studio/admin/.venv`, installed with `uv pip sync --require-hashes` from **`lock/admin.txt`** | Brings its own Qt, so a system Qt update can't break it. Engine updates and rollbacks don't touch it. |
+| Lock | `scripts/lock.sh --admin`: `uv pip compile --generate-hashes` for Python 3.12 and `x86_64-manylinux_2_34`, from `app/requirements.in` | Hashed, reproducible, never resolved on the host. |
 | Tray | `QSystemTrayIcon` + `QMenu`. On Plasma, Qt exports it over D-Bus as a StatusNotifierItem, and **Plasma draws the menu and tooltip** in Breeze (s18). | That's how Plasma trays work. Only the icon is ours. |
 | Notifications | `QSystemTrayIcon.showMessage` → freedesktop notifications, drawn by Plasma (s19) | No `notify-send` from the app. |
-| Single instance | A `QLocalServer` socket at `$XDG_RUNTIME_DIR/golem-studio-admin.sock`, plus a pid file. A second launch passes its `XDG_ACTIVATION_TOKEN` to the running app, which brings its window forward, and then exits. | The Stream Deck or the launcher pressed twice must not open a second copy. On Wayland, raising another process's window needs the launch's activation token. Verified on the laptop (KDE Wayland) first; if KWin still refuses focus, the taskbar entry asks for attention instead. |
+| Single instance | A `QLocalServer` socket at `$XDG_RUNTIME_DIR/golem-studio-admin.sock`, plus a pid file. A second launch passes its `XDG_ACTIVATION_TOKEN` to the running app, which brings its window forward, and then exits. | The launcher pressed twice must not open a second copy. On Wayland, raising another process's window needs the launch's activation token. Verified on the development machine (KDE Wayland) first; if KWin still refuses focus, the taskbar entry asks for attention instead. |
 
-## 3. The title bar (the design's own, Deckhand's and Fleuron's approach)
+## 3. The title bar (the design's own, as Electron apps do it)
 
-> **Approved by the owner 2026-09-28** as below: no right-click window menu (Alt+F3 works), close
-> hovers to the text colour. **Shadow, checked on the laptop's KWin (Wayland) 2026-09-28:** a
+> **Approved by the maintainer 2026-09-28** as below: no right-click window menu (Alt+F3 works), close
+> hovers to the text colour. **Shadow, checked in KWin (Wayland) 2026-09-28:** a
 > capture of the frameless window with and without shadows is the same size, so KWin draws none,
 > and the window has the 1px outline (neutral-700). `GOLEM_STUDIO_NATIVE_FRAME=1` falls back to KWin's
 > frame.
 
-Deckhand's editor and Fleuron are **Electron**, so their approach carries over but not their code.
+Such apps are **Electron**, so their approach carries over but not their code.
 What carries over, and what has to be written for Qt Quick:
 
-| Deckhand/Fleuron | Carries over? | In Qt Quick |
+| Electron | Carries over? | In Qt Quick |
 |---|---|---|
 | Frameless (`frame: false`), opaque, never transparent: a transparent frameless window loses its resize boundaries | Yes, the decision | `Qt.FramelessWindowHint`, opaque `color` |
 | Buttons on the right, in Breeze order: minimise, maximise, close; the maximise mark switches to restore while maximised | Yes | The same 14 px glyphs. The SVG paths port unchanged into `Shape`/`PathSvg`. Maximise state comes from `Window.visibility`. |
@@ -84,7 +83,7 @@ s1–s19 in `design/admin/states/` define the screens. Behaviour behind them:
   - the installed Invoke version;
   - uptime;
   - port 8188 from `golem-studio.conf`;
-  - the laptop address.
+  - the network address.
 - **The app never starts Invoke by itself.** Opening the app shows its state; Start is a button.
 - **Starting:** there's no Stop while starting. `golem-studio start` holds the lock until Invoke
   answers, or it times out after 180 s and stops Invoke again.
@@ -93,7 +92,7 @@ s1–s19 in `design/admin/states/` define the screens. Behaviour behind them:
 - **Updates (s11–s13)** (since 0.9.0 the page updates Golem Studio as a whole, and offers InvokeAI alone apart; PLAN.md §8):
   - **Checking:** once each time the app starts, for the rail badge only (`update --check --quick
     --json`, a single GitHub API call). The full preview is fetched when the Updates page opens or
-    Check again is pressed. **Nothing is applied without the owner pressing Update now.**
+    Check again is pressed. **Nothing is applied without the user pressing Update now.**
   - **The preview** shows the driver check line from `golem-studio update`, then Python, then the
     package changes, key packages first.
   - **Release notes:** GitHub's `releases/latest` API, which `update` already calls, returns them.
@@ -165,7 +164,7 @@ passes the driver check. An unknown CUDA major becomes "can't tell", and `update
 
 ## 7. Tray and notifications
 
-- **Tray icon** (s18), the golem's head, drawn from the app icon's own shapes (up to 0.7: the owner
+- **Tray icon** (s18), the golem's head, drawn from the app icon's own shapes (up to 0.7: the maintainer
   chose variant A, the accent sparkle on Nocturne's dark tile, for the launcher; the tray uses
   the sparkle alone. The golem replaced both in 0.8.0, and the sparkle in the window's title bar and About in 0.8.4):
   - off: grey;
@@ -223,7 +222,7 @@ passes the driver check. An unknown CUDA major becomes "can't tell", and `update
     replaced;
   - the pid-file signalling.
 - **App tests:**
-  - **Framework:** stdlib `unittest`, run on the laptop in a dev copy of the admin venv. No new
+  - **Framework:** stdlib `unittest`, run on the development machine in a dev copy of the admin venv. No new
     dev tools.
   - **What they cover:**
     - mapping `status --json` onto the screen states;
@@ -238,13 +237,13 @@ passes the driver check. An unknown CUDA major becomes "can't tell", and `update
   - `kill -9` on the app during a job, after which the job finishes;
   - an upgrade while the app is running, after which it's relaunched;
   - uninstall removing it and keeping the data.
-- **Laptop, by hand (KDE Wayland):** the tray registering (checked), the frameless window drawing
+- **By hand, on KDE Wayland:** the tray registering (checked), the frameless window drawing
   without a shadow (checked, so it has the outline).
-- **Rig checklist**, for the owner to run and report back:
+- **Host checklist**, for the maintainer to run and report back:
   - `golem-studio verify`;
   - the title bar: drag the window, snap it to a screen edge, resize it from an edge and a corner,
     double-click to maximise and back, minimise, and see it dim behind another window;
-  - the Stream Deck launching the app, and launching it again (it comes forward);
+  - launching the app, and launching it again (it comes forward);
   - the tray and its menu;
   - X closing to the tray, with the notice once;
   - both paths through the quit dialog;
@@ -269,19 +268,18 @@ passes the driver check. An unknown CUDA major becomes "can't tell", and `update
      short reference;
    - CLAUDE.md follows the new rules;
    - PLAN.md §16 becomes a summary of this file.
-6. **Release golem-studio 0.3.0** as a pre-release, test it on the rig with the checklist, then make
+6. **Release golem-studio 0.3.0** as a pre-release, test it on the host with the checklist, then make
    it a full release.
 
 ## 11. Decisions (2026-09-28)
 
-- **Tray only while the app is open.** The owner opens the app to generate and quits it when
+- **Tray only while the app is open.** The user opens the app to generate and quits it when
   done. Nothing starts at login.
 - **Cancel means the whole queue:** the image in progress and the queued ones.
-- **The design's custom title bar**, built the way Deckhand and Fleuron build theirs. They're
+- **The design's custom title bar**, built the way custom-framed Electron apps build theirs. They're
   Electron, and what carries over is listed in §3.
-- **No toggle.** The toggle launcher and `golem-studio toggle` are removed. The Stream Deck launches
-  the app.
-- **Updates:** checked once when the app starts, for the badge. Never applied without the owner.
+- **No toggle.** The toggle launcher and `golem-studio toggle` are removed.
+- **Updates:** checked once when the app starts, for the badge. Never applied without the user.
 - **The app is the one interface.** The commands are the engine, documented briefly for
   troubleshooting.
 - **Single instance.** A second launch brings the running window forward.
@@ -290,21 +288,21 @@ passes the driver check. An unknown CUDA major becomes "can't tell", and `update
 
 ## 12. Build status and deviations (2026-09-28)
 
-Built on the laptop, steps 1–5 of §10: the engine commands (§5), the app with every screen, the
+Built steps 1–5 of §10: the engine commands (§5), the app with every screen, the
 tray, single instance and the close/quit rules, and the installer, verify and docs. Tests: 134 bats
 tests, 15 app tests (`scripts/test-app.sh`), and the end-to-end test with the app's steps.
 
 Where the build differs from the plan above:
 - **The title bar** is built as §3 says: frameless, dragged with startSystemMove() (KWin snaps
   and tiles), double-click maximises, resize edges with startSystemResize(), the 1px outline in
-  place of a shadow. Dragging, resizing and snapping are on the rig checklist; they need a person
+  place of a shadow. Dragging, resizing and snapping are on the host checklist; they need a person
   at the mouse.
 - **"Invoke stopped unexpectedly" has no Start button.** PySide6 can't send the notification
   server's unsigned id over D-Bus (checked 2026-09-28), so notifications go through
   `QSystemTrayIcon.showMessage`: clicking one opens the window, where Start is.
 - **Release notes:** sections of GitHub's generated "What's Changed" PR lists are left out of the
   highlights; security sections come first.
-- **The laptop address** in the rail footer comes from `ip route` in `status --json`, as `verify`
+- **The network address** in the rail footer comes from `ip route` in `status --json`, as `verify`
   already did.
 - **The design export gained turn 2** ("Adding models from Downloads"). It's planned separately,
   for the next release: [IMPORT-PLAN.md](IMPORT-PLAN.md).

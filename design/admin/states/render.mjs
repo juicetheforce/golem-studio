@@ -1,5 +1,5 @@
 // Render each artboard in states.html to states/<id>.png at 2x, with headless Chromium over the
-// DevTools protocol (Node's built-in WebSocket; no npm packages). Laptop only; needs network for
+// DevTools protocol (Node's built-in WebSocket; no npm packages). Development only; needs network for
 // the Inter and Phosphor fonts.
 //   node design/admin/states/render.mjs
 import { spawn } from 'node:child_process';

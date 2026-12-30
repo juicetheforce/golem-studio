@@ -106,6 +106,12 @@ notify() {
   notify-send --app-name=golem-studio --urgency="$urgency" --icon="$icon" "$summary" "$body" >/dev/null 2>&1 || true
 }
 
+# This computer's address on the network, or nothing. Only looks up the route; sends no traffic.
+lan_ip() {
+  command -v ip >/dev/null 2>&1 || return 0
+  ip -4 route get 1.1.1.1 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }'
+}
+
 http_ok() { curl -fsS -o /dev/null -m 2 "http://127.0.0.1:$1/api/v1/app/version" 2>/dev/null; }
 # Golem Studio's own page, added to InvokeAI by lib/studio_server.py. InvokeAI's UI answers any address
 # with its own page, so look at what came back.

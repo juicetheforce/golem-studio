@@ -15,7 +15,7 @@ ModalDialog {
     dialogWidth: Math.min(parent ? parent.width - 64 : 700, 700)
 
     property bool fromDownloads: true
-    property var choices: ({})          // path → {folder, on}: the owner's changes to the suggestions
+    property var choices: ({})          // path → {folder, on}: the user's changes to the suggestions
     property bool copyMode: false
     property bool started: false        // Import was pressed: show the job
     property var importing: []          // the file names the job was started with

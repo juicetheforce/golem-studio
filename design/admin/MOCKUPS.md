@@ -1,12 +1,12 @@
 # Mockup index
 
-Screenshots are in `mockups/<id>.png` (2x scale). The rendered HTML for each artboard is in `markup/<id>.html`, the component CSS is in `mockup.css`, and the design values are in `TOKENS.md`. The original Claude Design export lives on the laptop in `~/local-ai-generator-admin-ui/`; the design itself is `project/Golem Studio Admin.dc.html`, and `project/Golem Studio Admin.html` is the self-contained bundle to open in a browser. The export isn't copied into this repo.
+Screenshots are in `mockups/<id>.png` (2x scale). The rendered HTML for each artboard is in `markup/<id>.html`, the component CSS is in `mockup.css`, and the design values are in `TOKENS.md`. The original Claude Design export isn't copied into this repo.
 
 Quoted text is the designer's own description of each artboard. The icons are Phosphor (regular weight), the design's icon set.
 
 ## Turn 1: Golem Studio — service admin, four main-screen directions + maintenance states
 
-> Assumptions: Linux desktop window (KDE Plasma, client-side decorations), resizable; cards shown at 860×560. Household user, so the opening view answers only "is it on, is it busy, take me to Invoke". Maintenance is its own page, never on the front. Live numbers are placeholders (RTX 4070, 12 GB). Codebase folder wasn't readable from here — copy and naming follow the brief.
+> Assumptions: Linux desktop window (KDE Plasma, client-side decorations), resizable; cards shown at 860×560. Home user, so the opening view answers only "is it on, is it busy, take me to Invoke". Maintenance is its own page, never on the front. Live numbers are placeholders (RTX 4070, 12 GB). Codebase folder wasn't readable from here — copy and naming follow the brief.
 
 ### 1a — Status card
 
@@ -109,7 +109,7 @@ The export ends turn 2 with the designer's suggestions:
 
 > Try next: "show the copy-in-progress state of 2b" · "make Add models a split button with Checkpoint / LoRA / VAE choices" · "add a per-folder view listing all 14 models"
 
-## How the owner chose to use these (2026-09-28)
+## How the maintainer chose to use these (2026-09-28)
 
 - **1b (side rail) is the home screen**, borrowing 1d's status line (Invoke version, GPU, uptime).
 - **Maintenance is a page inside 1b's rail**, with Updates, Verify, Models and Rollback inside it (and Uninstall), instead of 1e's top tabs.
@@ -120,19 +120,19 @@ The export ends turn 2 with the designer's suggestions:
   layout, hierarchy, spacing, colour and feel; every value in them is a placeholder, and the app
   always shows real ones; where Qt Quick can't match something exactly, the nearest good
   equivalent, noted.
-- **Fonts:** Google Sans Flex for UI text and Google Sans Code for the log and numbers (both installed on the rig), falling back to Noto Sans and Noto Sans Mono. The mockups are drawn in Inter, the export's font; the sizes and weights in `TOKENS.md` still apply.
-- **Title bar:** the design's own, built the way Deckhand and Fleuron build theirs (see `docs/ADMIN-PLAN.md` §3).
-- **The app is the one interface.** The toggle launcher and `golem-studio toggle` are gone; the Stream Deck launches the app like any other desktop app.
+- **Fonts:** Google Sans Flex for UI text and Google Sans Code for the log and numbers if they're installed, falling back to Noto Sans and Noto Sans Mono. The mockups are drawn in Inter, the export's font; the sizes and weights in `TOKENS.md` still apply.
+- **Title bar:** the design's own, built the way custom-framed Electron apps build theirs (see `docs/ADMIN-PLAN.md` §3).
+- **The app is the one interface.** The toggle launcher and `golem-studio toggle` are gone.
 
 ## Derived states (drawn 2026-09-28, for review)
 
-Drawn from 1b in the export's Nocturne style: `states/<id>.png` (2x), source `states/states.html`, rendered with `node design/admin/states/render.mjs`. Values are real where known: RTX 4090, 24 GB, Invoke 6.14.2, port 8188, and the VRAM figures from the rig test. Log lines and future versions are illustrative.
+Drawn from 1b in the export's Nocturne style: `states/<id>.png` (2x), source `states/states.html`, rendered with `node design/admin/states/render.mjs`. Values are real where known: RTX 4090, 24 GB, Invoke 6.14.2, port 8188, and the VRAM figures from the host test. Log lines and future versions are illustrative.
 
 ### s1 — Home · running
 
 ![s1](states/s1.png)
 
-1b with 1d's status line (Invoke version, GPU, uptime) and real values. The rail footer carries the laptop address instead of the GPU, which moved into the status line.
+1b with 1d's status line (Invoke version, GPU, uptime) and real values. The rail footer carries the network address instead of the GPU, which moved into the status line.
 
 ### s2 — Home · off
 
@@ -198,7 +198,7 @@ Maintenance expands in the rail (no top tabs). The driver check from `golem-stud
 
 ![s12](states/s12.png)
 
-Update is disabled and the page says why. The driver numbers are hypothetical; the rig's 595.99 passes every current CUDA build.
+Update is disabled and the page says why. The driver numbers are hypothetical; the host's 595.99 passes every current CUDA build.
 
 ### s13 — Maintenance → Updates: applying
 

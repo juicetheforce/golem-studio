@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Laptop only: build the self-extracting installer from HEAD and publish it as a GitHub release.
+# Development only: build the self-extracting installer from HEAD and publish it as a GitHub release.
 #   scripts/release.sh               lint + test + build + publish (tag v$GOLEM_STUDIO_VERSION)
-#   scripts/release.sh --prerelease  same, marked as a pre-release (not yet verified on the rig)
+#   scripts/release.sh --prerelease  same, marked as a pre-release (not yet verified on the host)
 #   scripts/release.sh --build       lint + test + build only → dist/golem-studio-install-<version>.sh
 # The release has exactly one asset, the installer, and its notes carry the command to run it.
 set -euo pipefail
@@ -38,12 +38,12 @@ sha=$(sha256sum "dist/$file" | cut -d' ' -f1)
 notes=$(cat <<EOF
 Download \`$file\` below. It's the only file you need.
 
-**Install, or upgrade an existing install** (a terminal on the rig):
+**Install, or upgrade an existing install** (in a terminal):
 \`\`\`
 bash ~/Downloads/$file
 \`\`\`
 
-After that, everything is in the **Golem Studio** app (app launcher or Stream Deck): start and stop,
+After that, everything is in the **Golem Studio** app (app launcher): start and stop,
 updates, verify, models, rollback and uninstall. The same as commands, for troubleshooting:
 
 **Update to the newest version** (app: Maintenance → Updates; shows what changes and asks first; no download by hand):
@@ -60,8 +60,7 @@ or \`bash ~/Downloads/$file --uninstall\`
 
 The installer checks its own contents before touching anything and is safe to re-run. An upgrade
 builds and tests what's new first, then stops InvokeAI and closes the app if they're running, starts them again, and
-never touches your config, models, images, workflows or settings. It doesn't upgrade local-ig, this tool's name up to 0.5.0: uninstall that
-first. Details: README.md, SETUP.md and the guides in docs/.
+never touches your config, models, images, workflows or settings. Details: README.md, SETUP.md and the guides in docs/.
 
 InvokeAI $INVOKE_VERSION · PyTorch from Invoke's lock ($TORCH_EXTRA, $TORCH_BACKEND; needs NVIDIA driver ≥ $MIN_DRIVER_MAJOR) · Python $PYTHON_VERSION · uv $UV_VERSION · app: PySide6 from lock/admin.txt, Phosphor $PHOSPHOR_VERSION
 

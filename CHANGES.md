@@ -3,6 +3,11 @@
 One section per version, newest first, in plain words. The app's Updates page shows the sections
 newer than what's installed.
 
+## 0.9.1
+- The guides and the app now describe any computer Golem Studio runs on, not one particular setup.
+- The installer's last lines show this computer's real network address. Before, it was a fixed one.
+- At the bottom left of the app, the address is labelled "On your network".
+
 ## 0.9.0
 - One Update button: Maintenance → Updates now brings Golem Studio itself, InvokeAI and everything
   under them to the newest set that was tested together. No more installer by hand.

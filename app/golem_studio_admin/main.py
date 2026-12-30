@@ -5,7 +5,7 @@
 - Quit is only in the tray menu and the app menu (and Ctrl+Q). If Invoke is running it asks: stop
   Invoke and quit, quit and leave it running, or cancel.
 - Quitting, a crash, or SIGTERM from the installer never stops the service: nothing here stops it
-  except the owner's explicit choice, and that runs as a detached job.
+  except the user's explicit choice, and that runs as a detached job.
 """
 import os
 import signal
@@ -186,7 +186,7 @@ class Controller(QObject):
 
     @Slot(str)
     def stopChosen(self, mode):
-        """The owner's answer to the stop-while-generating dialog (idle or cancel)."""
+        """The user's answer to the stop-while-generating dialog (idle or cancel)."""
         if self._quit_after_choice:
             self._quit_after_choice = False
             self.state.stop_then(mode, self._quit)

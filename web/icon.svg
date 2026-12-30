@@ -1,5 +1,5 @@
 <svg viewBox="618 619 812 812" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Golem Studio logo">
-  <!-- Golem Studio: the golem head from Ryan's logo, in the Lagoon colours. The page draws the same shapes in each
+  <!-- Golem Studio: the golem head from the logo, in the Lagoon colours. The page draws the same shapes in each
        colour set (web/logo.js), and the tray draws a one-colour version (HEAD in app/golem_studio_admin/tray.py;
        a test keeps them equal). -->
   <defs><clipPath id="r"><rect x="618" y="619" width="812" height="812" rx="178"/></clipPath></defs><g clip-path="url(#r)">

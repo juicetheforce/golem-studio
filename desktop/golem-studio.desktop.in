@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Golem Studio
-GenericName=InvokeAI on this rig
+GenericName=InvokeAI on this computer
 Comment=Start, stop, update and check InvokeAI
 Exec=@GS_HOME@/bin/golem-studio app
 Icon=@APP_ICON@

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Laptop only, run by release.sh: list known vulnerabilities in the packages the installer ships.
+"""Development only, run by release.sh: list known vulnerabilities in the packages the installer ships.
 
 Reads the lock files, keeps what Linux x86_64 installs, and asks PyPI about each version; PyPI
 passes on the OSV database's entries. It prints a report and never blocks a release by itself: read
-it, and tell the owner about the findings that matter for how the tool is used.
+it, and report the findings that matter for how the tool is used.
 Exit status: 0 the check ran (with or without findings), 1 a package couldn't be checked.
   scripts/audit.py [lock file…]        default: every file in lock/
 """

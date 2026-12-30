@@ -245,7 +245,7 @@ class Graph {
 
 /**
  * A start as FLUX.3 wants it. It counts in noise and spends most of its steps near full noise, so 0.35 there is not
- * the last 65% of the work but the last fifth: too little to change even a colour (seen on the rig with 0.8.3). This
+ * the last 65% of the work but the last fifth: too little to change even a colour (seen on the host with 0.8.3). This
  * turns a share of the work into its number, with FLUX3_SCHEDULE_SHIFT from Invoke 7.0.1. Qwen counts in steps already.
  */
 const fluxStart = (start) => (start ? 1 - (6.93 * (1 - start)) / (1 + 5.93 * (1 - start)) : 0);
