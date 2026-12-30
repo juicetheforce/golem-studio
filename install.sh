@@ -51,7 +51,7 @@ install_files() {
   install -m 755 "$src/bin/golem-studio" "$GS_HOME/bin/golem-studio"
   install -m 755 "$src/uninstall.sh" "$GS_HOME/uninstall.sh"
   install -m 644 "$src/lib/common.sh" "$src/lib/release.sh" "$src/lib/models.sh" "$src/lib/models_sync.py" \
-    "$src/lib/update_preview.py" "$src/lib/studio_server.py" "$GS_HOME/lib/"
+    "$src/lib/update_preview.py" "$src/lib/studio_server.py" "$src/lib/studio_pick.py" "$GS_HOME/lib/"
   rm -rf "${GS_HOME:?}/web"                 # our own page; only this repo's files
   cp -R "$src/web" "$GS_HOME/web"
   install -m 755 "$src/lib/invoke-lock.sh" "$GS_HOME/lib/"

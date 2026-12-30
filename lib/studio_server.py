@@ -62,6 +62,21 @@ class Studio:
         await send({"type": "http.response.body", "body": b"" if head else body})
 
 
+def add_steps():
+    """Register our own step for "Pick a piece". Without it everything else still works, so a failure is only logged."""
+    import importlib.util
+    import logging
+
+    try:
+        file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "studio_pick.py")
+        spec = importlib.util.spec_from_file_location("golem_studio_pick", file)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+    except Exception:
+        logging.getLogger("InvokeAI").exception("Golem Studio's step for picking a piece didn't load")
+
+
 def main():
     # InvokeAI builds its server with uvicorn.Config(app=…); wrap the app it passes.
     import uvicorn
@@ -69,6 +84,7 @@ def main():
     class Config(uvicorn.Config):
         def __init__(self, app, *args, **kwargs):
             super().__init__(Studio(app), *args, **kwargs)
+            add_steps()          # by now InvokeAI has set itself up and loaded its own steps
 
     uvicorn.Config = Config
 

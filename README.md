@@ -8,7 +8,7 @@ browser, on the rig or on the laptop.
 **The Golem Studio app is the one place to run it:** start and stop, adding models, updates, verify,
 rollback and uninstall. The `golem-studio` commands underneath are the engine the app drives.
 
-> **Status: v0.8.5, not yet checked on the rig** (0.8.4 was, on 2026-12-30). This tool was called local-ig up
+> **Status: v0.8.6, not yet checked on the rig** (0.8.5 is there now). This tool was called local-ig up
 > to 0.5.0; nothing of the old name is used any more. The design is in [PLAN.md](PLAN.md); progress
 > is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
@@ -18,7 +18,7 @@ Download the one file on the latest GitHub release, `golem-studio-install-<versi
 then in a terminal on the rig:
 
 ```bash
-bash ~/Downloads/golem-studio-install-0.8.5.sh
+bash ~/Downloads/golem-studio-install-0.8.6.sh
 ```
 
 The same command upgrades an existing install in place. Everything else — what it downloads,

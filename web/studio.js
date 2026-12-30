@@ -6,7 +6,7 @@ import {
   RECIPES, SETS, SHAPES, STYLES, ANGLES, NEW_REQUEST, MOVE_REQUEST, MAX_REFS, MAX_TRIES, MAX_SEED, BIG,
   batchFor, seedsFrom, bigSize, cutFor, newEngine, OLD_REQUEST, ERASE_REQUEST, PICKER, pickFor,
 } from "./recipes.js";
-import { $, api, el, fill, gb, words, upload, recall, remember } from "./base.js";
+import { $, api, el, fill, gb, words, upload, recall, remember, downloads } from "./base.js";
 import * as models from "./models.js";
 import * as eye from "./view.js";
 import { VARIETY, THIS_ONE, varies } from "./variety.js";
@@ -30,12 +30,12 @@ const TOOLS = {
 // --- what lasts (S) and where you are (V) ------------------------------------------------------------
 
 const fresh = () => ({
-  look: "lagoon", current: null, batches: [],
+  look: "lagoon", current: null, ref: null, batches: [],
   style: "semi-realistic", words: {},
-  ask: { change: "", new: NEW_REQUEST, move: MOVE_REQUEST, angle: {} },
+  ask: { change: "", new: NEW_REQUEST, like: "", move: MOVE_REQUEST, angle: {} },
   opt: {
-    amount: 100, helper: true, face: false, best: false, big: true, engine: "moss", shape: "portrait", take: "design", strength: 1,
-    angle: "behind", angleShape: "same", angleHelper: false, clip: "480", tries: 4, vary: { new: 2, face: 1, part: 0 }, keepSeed: false, seed: Math.floor(Math.random() * MAX_SEED),
+    amount: 100, helper: true, face: false, best: false, big: true, engine: "moss", shape: "portrait", take: "close", strength: 1,
+    angle: "behind", angleShape: "same", angleHelper: false, clip: "480", tries: 4, vary: { new: 2, close: 0, face: 1, part: 0 }, keepSeed: false, seed: Math.floor(Math.random() * MAX_SEED),
   },
 });
 let S = fresh();
@@ -45,12 +45,20 @@ const REDRAW = [
   [70, "Keep its shape", "Same outline and pose. Colours, material and detail can change."],
   [40, "Touch it up", "Small fixes only. It stays nearly the same."],
 ];
+/** What a new picture takes from its reference picture. */
+const TAKE = [
+  ["close", "Copy closely", "the same picture, with only the changes you ask for."],
+  ["design", "Same character", "the same design and gear, in a new picture."],
+  ["style", "Style only", "the colours and finish, for anything you ask for. Uses the Krea model."],
+];
+const reference = () => { const p = byName(S.ref); return isImage(p) ? p : null; };
+const copying = () => !!reference() && S.opt.take === "close";
 const redrawn = () => REDRAW.reduce((a, b) => (Math.abs(b[0] - S.opt.amount) < Math.abs(a[0] - S.opt.amount) ? b : a));
 const V = { tool: "change", batch: null, one: null };
 let trail = [], view = null, brush = 16, mode = "paint", finding = 0, cut = 50, compare = false, full = false, showAll = false;
 let marks = [];                 // what's painted on S.current
 const painted = new Map();      // what was painted on the others, for when they come back
-let extra = { like: null, by: null, more: [], caption: "", captionOf: null };   // pictures added to a request, and the helper's words once edited, with the batch they were edited beside
+let extra = { like: null, more: [], caption: "", captionOf: null };   // pictures added to a request, and the helper's words once edited, with the batch they were edited beside
 let pics = [], total = 0, bin = [], loaded = false, limit = PAGE;
 let selected = [], lastPicked = null, past = [], future = [];
 let jobs = new Map(), previews = new Map(), litter = new Set(), sending = false, message = "";
@@ -217,12 +225,13 @@ async function loadPictures() {
   pics = work.list;
   total = work.total;
   bin = thrown.list;
-  // The current picture can be older than the ones shown.
-  if (S.current && !byName(S.current)) {
+  // The current picture and the reference picture can be older than the ones shown.
+  for (const key of ["current", "ref"]) {
+    if (!S[key] || byName(S[key])) continue;
     try {
-      const p = known(await api("GET", "v1/images/i/" + encodeURIComponent(S.current)));
-      if (bin.some((b) => b.name === p.name)) S.current = null; else pics.push(p);
-    } catch (e) { if (e.status !== 404) throw e; S.current = null; }
+      const p = known(await api("GET", "v1/images/i/" + encodeURIComponent(S[key])));
+      if (bin.some((b) => b.name === p.name)) S[key] = null; else pics.push(p);
+    } catch (e) { if (e.status !== 404) throw e; S[key] = null; }
   }
   if (!S.current) { S.current = pics.find(isImage)?.name || null; marks = painted.get(S.current) || []; }
   selected = selected.filter(byName);
@@ -323,7 +332,8 @@ function settings(tool = V.tool) {
     return { kind, vary: Math.min(opt.vary[kind], mostVariety(kind)), picture: p, prompt: S.ask.change, face: opt.face, best: opt.best, amount: redrawn()[0] / 100, helper: opt.helper, caption: opt.face ? "" : caption, like: extra.like, bigger: !!p && opt.big && small(p) };
   }
   if (tool === "new") {
-    return { kind: "new", vary: opt.vary.new, words: S.words[S.style] ?? STYLES[S.style].words, prompt: S.ask.new, engine: opt.engine, shape: opt.shape, helper: opt.helper, caption, picture: extra.by, take: opt.take, strength: opt.strength };
+    const kind = copying() ? "close" : "new";
+    return { kind, vary: opt.vary[kind], words: S.words[S.style] ?? STYLES[S.style].words, prompt: copying() ? S.ask.like : S.ask.new, engine: opt.engine, shape: opt.shape, helper: opt.helper, caption, picture: reference(), take: opt.take, strength: opt.strength };
   }
   if (tool === "angle") {
     return { prompt: S.ask.angle[opt.angle] ?? ANGLES[opt.angle].request, shape: opt.angleShape, helper: opt.angleHelper, caption, pictures: [p, ...extra.more].filter(Boolean) };
@@ -343,7 +353,7 @@ async function start(tool, over = {}) {
     area = eye.covered(marks, ratioOf(from));
     if (!area) message = "Paint over what you want to change first.";
     else if (!s.prompt.trim()) message = "Say what should change first.";
-  } else if ("prompt" in s && tool !== "big" && !s.prompt.trim()) message = "Say what you want first.";
+  } else if ("prompt" in s && tool !== "big" && s.kind !== "close" && !s.prompt.trim()) message = "Say what you want first.";
   if (message) { drawSide(); $("want")?.focus(); return; }
   if (models.missing(r.needs(s)).length) { models.open(); return; }
   sending = true;
@@ -366,7 +376,7 @@ async function start(tool, over = {}) {
     const installed = Object.fromEntries(r.needs(s).map((k) => [k, models.have(k)]));
     const queued = await api("POST", "v1/queue/default/enqueue_batch", batchFor(tool, s, installed, await board(BOARD), seeds, {
       batch: id, source, ...(keepsShape ? { root: rootOf(source) } : {}), ...(near ? { near } : {}), ask: s.prompt,
-      ...(tool === "new" ? { style: S.style, words: s.words, shape: s.shape, engine: s.engine, vary: s.vary } : {}),
+      ...(tool === "new" ? { style: S.style, words: s.words, shape: s.shape, engine: s.engine, vary: s.vary, ...(s.picture ? { ref: s.picture.name, take: s.take } : {}) } : {}),
     }));
     S.batches.unshift({ id, recipe: tool, source, near, mask, ask: s.prompt, invoke: queued.batch.batch_id, items: queued.item_ids.sort((a, b) => a - b).map((n) => ({ id: n })) });
     S.batches.length = Math.min(S.batches.length, 40);
@@ -391,7 +401,9 @@ const waiting = () => S.batches.flatMap((b) => b.items.filter((i) => !i.name && 
 function whyItFailed(item) {
   const text = `${item.error_type || ""} ${item.error_message || ""}`;
   if (/out ?of ?memory/i.test(text)) return "The graphics card ran out of memory. Close other programs that use it, then try again.";
-  return item.error_message || item.error_type || "The engine gave no reason. The log in the Golem Studio app may say more.";
+  if (/ConnectionError|Max retries|Failed to resolve|Read timed out|Download interrupted/i.test(text)) return "The download didn't work. Check that the machine is online, then try again.";
+  // The engine can answer with a whole trace; its last line says what went wrong.
+  return item.error_message?.trim().split("\n").at(-1).slice(0, 300) || item.error_type || "The engine gave no reason. The log in the Golem Studio app may say more.";
 }
 
 /** Read what became of things in the queue. True if something finished. */
@@ -548,7 +560,8 @@ function drawStage() {
     fill(stage, el("div", { class: "tries", style: `grid-template-columns:repeat(${Math.ceil(Math.sqrt(b.items.length))},minmax(0,1fr))` }, b.items.map((i, n) => tryTile(b, i, n))), b.items.some((i) => byName(i.name)) ? zoomer() : null);
   } else if (V.tool === "new" && !V.one) {
     const style = STYLES[S.style];
-    fill(stage, el("div", { class: "empty" }, example(S.style, "big"), el("p", {}, `${style.label}: ${style.note.toLowerCase()}`)));
+    fill(stage, reference() ? el("img", { class: "whole", src: reference().url, alt: "The reference picture" })
+      : el("div", { class: "empty" }, example(S.style, "big"), el("p", {}, `${style.label}: ${style.note.toLowerCase()}`)));
   } else if (!p) {
     fill(stage, el("div", { class: "empty" }, el("h2", {}, "Start with a picture"), el("p", { class: "dim" }, "Add one from this computer, or drop it here. Or have one drawn."),
       el("div", { class: "row" }, filePicker("Add a picture", addFiles, true), button("Draw a new one", () => go({ tool: "new" }), { class: "main" }))));
@@ -602,7 +615,10 @@ function drawUnder() {
   if (painting()) {
     const set = (m) => () => { if (m === "pick" && !S.picker) { askForPicker(); return; } mode = m; drawStage(); };
     fill(under, [["pick", "Pick a piece"], ["paint", "Paint"], ["unpaint", "Unpaint"], ["hand", "Move around"]].map(([m, name]) => button(name, set(m), { "aria-pressed": String(mode === m) })),
-      el("label", { class: "row" }, "Size", el("input", { type: "range", min: 3, max: 90, value: brush, oninput: (e) => { brush = +e.target.value; } })),
+      mode === "pick" ? [button("Smaller", () => otherGuess(-1), { disabled: !!finding || !(lastPick()?.at > 0), title: "A smaller part of what you picked" }),
+        button("Bigger", () => otherGuess(1), { disabled: !!finding || !(lastPick()?.at < lastPick()?.guesses.length - 1), title: "More of what you picked" }),
+        tip("Drag a loose box around something, or click it. If it took too much, click a painted spot to leave that out, or press Smaller. Paint and Unpaint work on it too.")]
+        : el("label", { class: "row" }, "Size", el("input", { type: "range", min: 3, max: 90, value: brush, oninput: (e) => { brush = +e.target.value; } })),
       button("Clear", () => paint([]), { disabled: !marks.length }));
   } else if (V.one && isImage(p)) {
     const all = tries();
@@ -669,7 +685,7 @@ function paint(next) {
 
 // Picking a piece: the engine finds its edges from a loose box around it, or from a click on it.
 
-/** Run the step that finds a piece and give its mask as a picture. */
+/** Run the step that finds a piece. Gives { img, best }: its guesses, one in each colour, and the one to start with. */
 async function findPiece(name, cut, where) {
   const { item_ids: [id] } = await api("POST", "v1/queue/default/enqueue_batch", pickFor(name, cut, where));
   for (;;) {
@@ -677,80 +693,157 @@ async function findPiece(name, cut, where) {
     const [now] = await api("POST", "v1/queue/default/item_summaries_by_ids", { item_ids: [id] });
     if (now && (now.status === "pending" || now.status === "in_progress")) continue;
     const done = await api("GET", `v1/queue/default/i/${id}`), names = {};
-    for (const [node, out] of Object.entries(done.session.results || {})) if (out.image) names[done.session.prepared_source_mapping[node]] = out.image.image_name;
+    let best = 0;
+    for (const [node, out] of Object.entries(done.session.results || {})) {
+      const id = done.session.prepared_source_mapping[node];
+      if (out.image) names[id] = out.image.image_name;
+      if (id === "find") best = out.best ?? 0;
+    }
     try {
       if (done.status === "failed") throw new Error(whyItFailed(done));
-      if (!names.found) throw new Error("Looking for the piece was cancelled.");
+      if (!names.find) throw new Error("Looking for the piece was cancelled.");
       const img = new Image();
-      img.src = `/api/v1/images/i/${encodeURIComponent(names.found)}/full`;
+      img.src = `/api/v1/images/i/${encodeURIComponent(names.find)}/full`;
       await img.decode();
-      return img;
+      return { img, best };
     } finally { for (const n of Object.values(names)) litter.add(n); }      // only now: tidy() may run while the mask is loading
   }
 }
 
+/** The last thing painted, if that's a picked piece: the one that Smaller, Bigger and "leave this out" work on. */
+const lastPick = () => (marks.at(-1)?.guesses ? marks.at(-1) : null);
+
 /** Paint the piece in `area` ([left, top, right, bottom]), or the one at `area` ([x, y]) as far as it can be seen now. */
-async function pickPiece(area) {
-  const p = current(), on = S.current, W = p.width, H = p.height, cv = $("cv"), whole = area.length === 4;
+function pickPiece(area) {
+  const { width: W, height: H } = current(), cv = $("cv"), whole = area.length === 4, last = lastPick();
   const inside = (v, most) => Math.max(0, Math.min(most, Math.round(v)));
+  // A click on the piece that was just picked: the same again, without that spot.
+  if (!whole && last && eye.covers(last, area)) {
+    const { cut, box, points } = last.asked;
+    return seek(cut, { box, points: [...points, { x: inside(area[0] * W, W) - cut.x_min, y: inside(area[1] * W, H) - cut.y_min, keep: false }] }, last);
+  }
   const [l, t, r, b] = whole ? area : [cv.at.x, cv.at.y, cv.at.x + cv.clientWidth / cv.at.k, cv.at.y + cv.clientHeight / cv.at.k];
   // Some of what's around a box helps to tell the piece from it.
   const room = whole ? Math.max(r - l, b - t) * 0.3 : 0;
   const cut = { x_min: inside((l - room) * W, W), y_min: inside((t - room) * W, H), x_max: inside((r + room) * W, W), y_max: inside((b + room) * W, H) };
   const x = (v) => inside(v * W, W) - cut.x_min, y = (v) => inside(v * W, H) - cut.y_min;
-  if (cut.x_max - cut.x_min < 8 || cut.y_max - cut.y_min < 8) return;
+  if (cut.x_max - cut.x_min < 8 || cut.y_max - cut.y_min < 8) return null;
+  return seek(cut, whole ? { box: { x_min: x(l), y_min: y(t), x_max: x(r), y_max: y(b) }, points: [] } : { box: null, points: [{ x: x(area[0]), y: y(area[1]), keep: true }] });
+}
+
+/** Look for a piece and paint it, in the place of `old` if it's another go at that one. */
+async function seek(cut, asked, old = null) {
+  const on = S.current, W = current().width;
   finding += 1;
   drawStage();
   try {
-    const img = await findPiece(on, cut, whole ? { box: { x_min: x(l), y_min: y(t), x_max: x(r), y_max: y(b) } } : { point: { x: x(area[0]), y: y(area[1]) } });
-    const found = eye.piece(img, cut, W);
-    if (found) { const before = strokesOn(on), after = [...before, found]; perform(async () => { setMarks(on, after); }, async () => { setMarks(on, before); }); }
-    else toast("Couldn't find a piece there. Try a box around it.");
+    const { img, best } = await findPiece(on, cut, asked), guesses = [];
+    let at = 0;
+    for (const i of [0, 1, 2]) {
+      const one = eye.piece(img, cut, W, i);
+      // Two that are nearly the same count as one, so each press of Smaller or Bigger shows something else.
+      if (one && !(guesses.length && one.n < guesses.at(-1).n * 1.05)) guesses.push(one);
+      if (i <= best) at = Math.max(0, guesses.length - 1);
+    }
+    const before = strokesOn(on);
+    if (!guesses.length) toast(old ? "Nothing is left without that spot." : "Couldn't find a piece there. Try a box around it.");
+    else {
+      const found = { ...guesses[at], guesses, at, asked: { cut, ...asked } }, after = old && before.includes(old) ? before.map((s) => (s === old ? found : s)) : [...before, found];
+      perform(async () => { setMarks(on, after); }, async () => { setMarks(on, before); });
+    }
   } catch (e) { fail(e); }
   finding -= 1;
   drawStage();
   look();
 }
 
+/** Another of the guesses for the last pick: `by` is -1 for a smaller one, 1 for a bigger one. */
+function otherGuess(by) {
+  const p = lastPick(), at = p.at + by;
+  paint([...marks.slice(0, -1), { ...p, ...p.guesses[at], at }]);
+}
+
+/** The picker's download while it runs: { files: bytes and size of each file }. */
+let fetching = null;
+
+/** Get the picker's model by looking for a piece once. It goes on when its window is closed. */
+async function fetchPicker(p) {
+  const files = new Map(), side = Math.min(64, p.width, p.height);
+  fetching = { files };
+  showFetching();
+  const stop = downloads((d) => {
+    if (!d.source.includes(PICKER.repo)) return;
+    files.set(d.source, [Math.min(d.current_bytes, d.total_bytes || d.current_bytes), d.total_bytes]);      // small text files arrive packed, so they can go past their size
+    showFetching();
+  });
+  try {
+    await findPiece(p.name, { x_min: 0, y_min: 0, x_max: side, y_max: side }, { points: [{ x: side >> 1, y: side >> 1, keep: true }] });
+    fetching = null;
+    S.picker = true;
+    save();
+    mode = "pick";
+    if ($("dialog").open && $("fetching")) $("dialog").close();
+    toast("Pick a piece is ready");
+    render();
+  } catch (e) {
+    fetching = null;
+    if ($("dialog").open && $("fetching")) askForPicker(e.message); else fail(e);
+  } finally { stop(); }
+}
+
+/** How far that download is, in its window if that's open. */
+function showFetching() {
+  const at = $("fetching");
+  if (!at || !fetching) return;
+  const sum = (i) => [...fetching.files.values()].reduce((n, f) => n + f[i], 0);
+  const have = sum(0), all = Math.max(sum(1), PICKER.gb * 1e9), whole = have && sum(1) >= PICKER.gb * 0.9e9 && have >= sum(1);
+  fill(at, el("progress", { max: 1, value: have ? have / all : undefined, "aria-label": PICKER.name }),
+    el("p", {}, whole ? "Downloaded. Getting it ready…" : have ? `${gb(have / 1e9)} of ${gb(all / 1e9)}` : "Starting. If a picture is being drawn, that finishes first."),
+    el("p", { class: "dim" }, "You can close this; it carries on. New pictures wait until it's done."));
+}
+
 /** The first time: say what it downloads, and get it only after a yes. */
-function askForPicker() {
-  const p = current(), told = el("p", { role: "status" }, "");
-  const get = button(`Download it (${gb(PICKER.gb)})`, async () => {
-    get.disabled = true;
-    told.textContent = "Downloading. This can take a few minutes, and new pictures wait until it's done.";
-    try {
-      const side = Math.min(64, p.width, p.height);
-      await findPiece(p.name, { x_min: 0, y_min: 0, x_max: side, y_max: side }, { point: { x: side >> 1, y: side >> 1 } });
-      S.picker = true;
-      save();
-      mode = "pick";
-      if ($("dialog").open && told.isConnected) $("dialog").close();
-      toast("Pick a piece is ready");
-      render();
-    } catch (e) { told.textContent = e.message; get.disabled = false; }
-  }, { class: "main" });
+function askForPicker(trouble = "") {
+  const p = current();
   dialog("Pick a piece", el("p", {}, "Drag a loose box around something, or click on it, and it gets painted along its own edges. No steady hand needed."),
-    el("p", { class: "dim" }, `It needs one more model, ${PICKER.name}. It's downloaded once and stays on the machine Golem Studio runs on.`), told, el("div", { class: "row" }, get));
+    el("p", { class: "dim" }, `It needs one more model, ${PICKER.name}. It's downloaded once and stays on the machine Golem Studio runs on.`),
+    trouble ? el("p", { role: "alert" }, trouble) : null,
+    fetching ? el("div", { class: "stack", id: "fetching" })
+      : el("div", { class: "row" }, button(`Download it (${gb(PICKER.gb)})`, () => { const going = fetchPicker(p); askForPicker(); return going; }, { class: "main" })));
+  showFetching();
 }
 
 // --- the panel on the right -----------------------------------------------------------------------------
 
-function choices(name, title, options, value, onpick) {
-  return el("fieldset", {}, el("legend", {}, title), el("div", { class: "choices" }, options.map(([v, label]) => el("label", {},
+/** A small question mark that explains the thing beside it, while the pointer or the keyboard is on it. */
+function tip(text) {
+  const hide = () => { $("tip").hidden = true; };
+  const show = (e) => {
+    const t = $("tip"), at = e.currentTarget.getBoundingClientRect();
+    t.textContent = text;
+    t.hidden = false;
+    t.style.left = Math.max(8, Math.min(at.left - 20, innerWidth - t.offsetWidth - 8)) + "px";
+    t.style.top = (at.bottom + t.offsetHeight + 14 > innerHeight ? at.top - t.offsetHeight - 6 : at.bottom + 6) + "px";
+  };
+  return button("?", (e) => { e.preventDefault(); show(e); }, { class: "tip", "aria-label": text, onpointerenter: show, onfocus: show, onpointerleave: hide, onblur: hide });
+}
+const helped = (title, help) => (help ? el("div", { class: "row" }, title, tip(help)) : title);
+
+function choices(name, title, options, value, onpick, help = "") {
+  return el("fieldset", { "aria-label": title }, title ? el("legend", {}, helped(title, help)) : null, el("div", { class: "choices" }, options.map(([v, label]) => el("label", {},
     el("input", { type: "radio", name, value: v, checked: v === value, onchange: () => onpick(v) }), el("span", {}, label)))));
 }
 const set = (key, redraw = true) => (v) => { S.opt[key] = v; save(); if (redraw) drawSide(); };
 const tick = (label, checked, onchange) => el("label", { class: "tick" }, el("input", { type: "checkbox", checked, onchange: (e) => onchange(e.target.checked) }), label);
-const more = (id, title, ...inside) => el("details", { "data-id": id }, el("summary", {}, title), el("div", { class: "stack" }, inside));
-function box(label, value, oninput, placeholder = "Say it in your own words") {
-  return el("div", { class: "stack" }, el("label", { htmlFor: "want" }, label), el("textarea", { id: "want", value, placeholder, oninput: (e) => { oninput(e.target.value); save(); } }));
+const more = (id, [title, help], ...inside) => el("details", { "data-id": id }, el("summary", {}, title, help ? tip(help) : null), el("div", { class: "stack" }, inside));
+function box(label, value, oninput, placeholder = "Say it in your own words", help = "") {
+  return el("div", { class: "stack" }, helped(el("label", { htmlFor: "want" }, label), help), el("textarea", { id: "want", value, placeholder, oninput: (e) => { oninput(e.target.value); save(); } }));
 }
 function seedChoice() {
   const { opt } = S;
-  return more("seed", "Seed", choices("seed", "", [["new", "New each time"], ["keep", "Keep this one"]], opt.keepSeed ? "keep" : "new", (v) => set("keepSeed")(v === "keep")),
+  return more("seed", ["Seed", "The same seed with the same settings gives the same result again."], choices("seed", "", [["new", "New each time"], ["keep", "Keep this one"]], opt.keepSeed ? "keep" : "new", (v) => set("keepSeed")(v === "keep")),
     el("input", { type: "number", min: 0, max: MAX_SEED, value: opt.seed, disabled: !opt.keepSeed, "aria-label": "Seed number",
-      onchange: (e) => { const n = Math.round(+e.target.value); opt.seed = Number.isFinite(n) ? Math.min(MAX_SEED, Math.max(0, n)) : 0; e.target.value = opt.seed; save(); } }),
-    why("The same seed with the same settings gives the same result again."));
+      onchange: (e) => { const n = Math.round(+e.target.value); opt.seed = Number.isFinite(n) ? Math.min(MAX_SEED, Math.max(0, n)) : 0; e.target.value = opt.seed; save(); } }));
 }
 
 /** How many results to make at a time, for the tools that make several. */
@@ -779,7 +872,7 @@ function triesChoice(tool, label) {
 /** How far the slider goes. A face copied from another picture has to stay that face, so its last step is out. When the
  * shape stays, only another finish makes sense, and a touch-up or a face that stays put gets no directions at all. */
 function mostVariety(kind) {
-  if (kind === "new") return VARIETY.new.length;
+  if (kind === "new" || kind === "close") return VARIETY[kind].length;
   const amount = redrawn()[0];
   if (amount < 100) return kind === "part" && amount === 70 ? 1 : 0;
   return VARIETY[kind].length - (kind === "face" && extra.like ? 1 : 0);
@@ -799,13 +892,14 @@ function tellVariety(tool) {
 /** How different the tries should be from each other, and in what. */
 function varietyChoice(tool) {
   const { kind, vary, caption } = settings(tool);
-  return el("div", {}, el("label", { class: "ends", htmlFor: "variety" }, el("span", {}, "Variety"), el("output", { id: "variety-now" }, varietySays(kind, vary, caption))),
+  const help = "How different the tries are from each other. Each gets its own mix of what it says here."
+    + (kind === "new" ? " If your request names a pose or a camera angle, it holds them all closer to that." : "");
+  return el("div", {}, el("div", { class: "ends" }, helped(el("label", { htmlFor: "variety" }, "Variety"), help), el("output", { id: "variety-now" }, varietySays(kind, vary, caption))),
     el("input", { type: "range", id: "variety", min: 0, max: mostVariety(kind), step: 1, value: vary, disabled: !!caption, oninput: (e) => {
       S.opt.vary[kind] = +e.target.value;
       save();
       tellVariety(tool);
-    } }),
-    why(kind === "new" ? "Each picture gets its own mix of these. If your request names a pose or a camera angle, it holds them all closer to that." : "Each try gets its own mix of these on top of your request."));
+    } }));
 }
 
 /** The button that starts a tool, with whatever stops it above it. */
@@ -823,12 +917,12 @@ function starter(tool, label) {
 
 /** The helper, and its own words once it has written some, so they can be changed. */
 function helperBox(on, key) {
-  return [tick("Fill in the detail for me", on, (v) => { if (!v) extra.caption = ""; set(key)(v); }),
-    why("A helper turns a short request into a full description. You can read and change what it wrote next to the tries.")];
+  return helped(tick("Fill in the detail for me", on, (v) => { if (!v) extra.caption = ""; set(key)(v); }),
+    "A helper turns a short request into a full description. You can read and change what it wrote next to the tries.");
 }
 
 function slot(p, label, remove) {
-  return el("div", { class: "slot" }, el("img", { src: p.thumb, alt: "" }), el("div", { class: "stack" }, el("span", {}, label), button("Remove", remove)));
+  return el("div", { class: "slot" }, el("img", { src: p.thumb, alt: "" }), el("div", { class: "stack" }, label ? el("span", {}, label) : null, button("Remove", remove)));
 }
 
 /** Take what's painted out of the picture, whatever is in the box. A face or a picture to copy from has no part in it. */
@@ -843,37 +937,35 @@ function sideChange() {
     opt.face ? choices("best", "", [["quick", "Quick, about 20 s each"], ["best", "Best quality, about 2½ min each"]], opt.best ? "best" : "quick", (v) => set("best")(v === "best")) : null,
     starter("change", (n) => `Make ${words(n, "try", "tries")}`),
     eraseButton("Erase the painted area"),
-    choices("amount", "How to redraw it", REDRAW.map(([v, label]) => [v, label]), redrawn()[0], set("amount")), why(redrawn()[2]),
+    choices("amount", "How to redraw it", REDRAW.map(([v, label]) => [v, label]), redrawn()[0], set("amount"), REDRAW.map(([, label, does]) => `${label}: ${does}`).join("\n")),
     opt.face ? null : helperBox(opt.helper, "helper"),
-    small(p) ? [tick("Bring the picture to 4K first", opt.big, set("big")), why(`This one is ${p.width} × ${p.height}. At 4K a small area has room for detail. Adds about 15 seconds.`)] : null,
-    more("like", "Copy from another picture", extra.like ? slot(extra.like, "Call it “picture 2” in your request", () => { extra.like = null; drawSide(); })
-      : button("Choose an area to copy from", async () => { const got = await pickPicture("Copy from which picture?", true); if (got) { extra.like = got; drawSide(); } }),
-    why("Such as her face in the first picture, or a piece of her armour. It works best for faces.")),
+    small(p) ? helped(tick("Bring the picture to 4K first", opt.big, set("big")), `This one is ${p.width} × ${p.height}. At 4K a small area has room for detail. Adds about 15 seconds.`) : null,
+    more("like", ["Copy from another picture", "Such as her face in the first picture, or a piece of her armour. It works best for faces."], extra.like ? slot(extra.like, "Call it “picture 2” in your request", () => { extra.like = null; drawSide(); })
+      : button("Choose an area to copy from", async () => { const got = await pickPicture("Copy from which picture?", true); if (got) { extra.like = got; drawSide(); } })),
     seedChoice(),
   ];
 }
 
 function sideNew() {
-  const { opt, ask } = S, style = STYLES[S.style], by = extra.by;
+  const { opt, ask } = S, style = STYLES[S.style], ref = reference(), close = copying();
   const kinds = [["moss", "Best quality, about 50 s each"], ["flux", "Quick draft, about 7 s each"]];
   if (S.style === "3d-animated" || opt.engine === "krea") kinds.push(["krea", "Krea look, about 10 s each"]);
-  const now = S.words[S.style] ?? style.words, flux = by ? opt.take === "design" : opt.engine === "flux";
+  const now = S.words[S.style] ?? style.words, flux = ref ? opt.take !== "style" : opt.engine === "flux";
   return [
-    el("div", { class: "styled" }, example(S.style), el("div", { class: "sp" }, el("span", {}, "Style: ", el("strong", {}, style.label))), button("Change", chooseStyle)),
-    box("What do you want to see?", ask.new, (v) => { ask.new = v; extra.caption = ""; }),
+    close ? el("div", {}, "Style: ", el("strong", {}, "same as the reference"))
+      : el("div", { class: "styled" }, example(S.style), el("div", { class: "sp" }, el("span", {}, "Style: ", el("strong", {}, style.label))), button("Change", chooseStyle)),
+    el("div", { class: "ref", id: "ref" }, helped(el("h3", {}, "Reference picture"), TAKE.map(([, label, does]) => `${label}: ${does}`).join("\n")),
+      ref ? [slot(ref, "", () => { S.ref = null; extra.caption = ""; save(); drawSide(); }), choices("take", "", TAKE.map(([v, label]) => [v, label]), opt.take, (v) => { extra.caption = ""; set("take")(v); })]
+        : button("Choose a picture", async () => { const got = await pickPicture("Which picture?"); if (got) { S.ref = got.name; extra.caption = ""; save(); drawSide(); } }),
+      ref && opt.take === "style" ? el("div", {}, el("label", { htmlFor: "strength" }, "How strongly"), el("input", { type: "range", id: "strength", min: 0.1, max: 2, step: 0.05, value: opt.strength, oninput: (e) => { opt.strength = +e.target.value; save(); } })) : null),
+    close ? box("What should be different?", ask.like, (v) => { ask.like = v; extra.caption = ""; }, "Black armour instead of gold", "Leave it empty for small variations.")
+      : box("What do you want to see?", ask.new, (v) => { ask.new = v; extra.caption = ""; }),
     starter("new", (n) => `Make ${words(n, "picture")}`),
-    by ? null : choices("engine", "", kinds, opt.engine, set("engine")),
-    choices("shape", "Shape", Object.entries(SHAPES).map(([k, v]) => [k, v.label]), opt.shape, set("shape", false)),
-    more("words", "Starting words of this style",
+    ref ? null : choices("engine", "", kinds, opt.engine, set("engine")),
+    close ? null : choices("shape", "Shape", Object.entries(SHAPES).map(([k, v]) => [k, v.label]), opt.shape, set("shape", false)),
+    close ? null : more("words", ["Starting words of this style", "These go in front of your request. Local models follow the exact words, so this is where a look is set."],
       el("textarea", { value: now, "aria-label": "Starting words", oninput: (e) => { S.words[S.style] = e.target.value; extra.caption = ""; save(); } }),
-      why("These go in front of your request. Local models follow the exact words, so this is where a look is set."),
       now !== style.words ? button("Put the original words back", () => { delete S.words[S.style]; save(); drawSide(); }) : null),
-    more("by", "Go by a picture", by ? [slot(by, "The picture to go by", () => { extra.by = null; drawSide(); }),
-      choices("take", "What to take from it", [["design", "Its design and proportions"], ["style", "Its colours and finish"]], opt.take, set("take")),
-      opt.take === "style" ? el("div", {}, el("label", { htmlFor: "strength" }, "How strongly"), el("input", { type: "range", id: "strength", min: 0.1, max: 2, step: 0.05, value: opt.strength, oninput: (e) => { opt.strength = +e.target.value; save(); } }),
-        el("div", { class: "ends" }, el("span", {}, "A hint"), el("span", {}, "All the way"))) : null,
-      why(opt.take === "style" ? "Drawn with Krea 2. Your request decides what's in the picture." : "Drawn with FLUX.3. Call it “picture 1” in your request.")]
-      : button("Choose a picture", async () => { const got = await pickPicture("Go by which picture?"); if (got) { extra.by = got; drawSide(); } })),
     flux ? helperBox(opt.helper, "helper") : null,
     seedChoice(),
   ];
@@ -886,10 +978,9 @@ function sideAngle() {
     starter("angle", (n) => `Make ${words(n, "view")}`),
     box("The request", now, (v) => { ask.angle[opt.angle] = v; }),
     now !== example ? button("Put the example back", () => { delete ask.angle[opt.angle]; save(); drawSide(); }) : null,
-    more("more", "More pictures of her", extra.more.map((p, i) => slot(p, `Picture ${i + 2}`, () => { extra.more = extra.more.filter((x) => x !== p); drawSide(); })),
-      extra.more.length < MAX_REFS - 1 ? button("Add one", async () => { const got = await pickPicture("Add which picture?"); if (got) { extra.more.push(got); drawSide(); } }) : null,
-      why("The picture on screen is picture 1. Another side you like helps the new ones match.")),
-    more("shape", "Shape and helper", choices("angleShape", "", [["same", "Same as the picture"], ...Object.entries(SHAPES).map(([k, v]) => [k, v.label])], opt.angleShape, set("angleShape", false)),
+    more("more", ["More pictures of her", "The picture on screen is picture 1. Another side you like helps the new ones match."], extra.more.map((p, i) => slot(p, `Picture ${i + 2}`, () => { extra.more = extra.more.filter((x) => x !== p); drawSide(); })),
+      extra.more.length < MAX_REFS - 1 ? button("Add one", async () => { const got = await pickPicture("Add which picture?"); if (got) { extra.more.push(got); drawSide(); } }) : null),
+    more("shape", ["Shape and helper"], choices("angleShape", "", [["same", "Same as the picture"], ...Object.entries(SHAPES).map(([k, v]) => [k, v.label])], opt.angleShape, set("angleShape", false)),
       tick("Let the helper fill in the detail", opt.angleHelper, set("angleHelper"))),
     seedChoice(),
   ];
@@ -898,9 +989,8 @@ function sideAngle() {
 function sideMove() {
   const { opt, ask } = S;
   return [
-    box("What does she do?", ask.move, (v) => { ask.move = v; }),
+    box("What does she do?", ask.move, (v) => { ask.move = v; }, undefined, "The clip starts on exactly this picture. It takes about a minute and a half at 480p."),
     starter("move", () => "Make the clip"),
-    why("The clip starts on exactly this picture. It takes about a minute and a half at 480p."),
     ask.move !== MOVE_REQUEST ? button("Put the example back", () => { ask.move = MOVE_REQUEST; save(); drawSide(); }) : null,
     choices("clip", "Size", [["480", "480p, faster"], ["720", "720p, sharper and slower"]], opt.clip, set("clip", false)),
     seedChoice(),
@@ -908,10 +998,11 @@ function sideMove() {
 }
 
 /** What to do with a finished picture: take it to 4K, or save it on this computer. */
-const keepRow = (p) => el("div", { class: "row keep" },
+const keepRow = (p) => [el("div", { class: "row keep" },
   isImage(p) && small(p) ? button("Make it 4K", () => start("big", { picture: p }), { title: "Enlarges it with a model made for that. About 15 seconds." }) : null,
   button("Download", () => download([p]), { title: "Saves it on this computer, full size" }),
-  keepButton(p));
+  keepButton(p)),
+isImage(p) ? button("Use as reference", () => { S.ref = p.name; extra.caption = ""; save(); go({ tool: "new", batch: null, one: null }); }, { title: "Opens New picture with this one as its reference picture" }) : null];
 const keepButton = (p) => button(p.used ? "Kept" : "Keep", () => keep(p, !p.used), { "aria-pressed": String(!!p.used), title: "Puts it at the front of your pictures, and “Select the ones I didn't keep” leaves it alone. Pictures you build on or download are kept by themselves." });
 
 /** Paint the area again that was painted on `source`, now on `p`. */
@@ -927,15 +1018,15 @@ function askAgain(b) {
   const said = first && about.get(first.name)?.flux3_caption;
   if (first && !about.has(first.name)) learn(first.name).then(drawSide).catch(fail);
   const tool = b.recipe, again = tool === "change" || tool === "new" || tool === "angle";
-  const ask = tool === "angle" ? S.ask.angle[S.opt.angle] ?? ANGLES[S.opt.angle].request : S.ask[tool];
+  const words = tool === "new" && copying() ? "like" : tool;      // which of the kept requests this is
+  const ask = tool === "angle" ? S.ask.angle[S.opt.angle] ?? ANGLES[S.opt.angle].request : S.ask[words];
   if (!again || V.tool !== tool || (b.source && b.source !== S.current)) return null;      // its picture may be in the bin
   if (b.ask === ERASE_REQUEST) return [eraseButton("Erase it again"), button("Go back to painting", () => go({ batch: null, one: null }, true))];
   // The words in the box belong to the newest set. An older one shows its own instead.
   if (S.batches.find((x) => x.recipe === tool)?.id !== b.id) return first ? [itsRequest(byName(first.name)), promptAgain(byName(first.name))] : null;
   return [
-    box("Not quite? Change the words", ask, (v) => { if (tool === "angle") S.ask.angle[S.opt.angle] = v; else S.ask[tool] = v; extra.caption = ""; tellVariety(tool); }),
-    said ? more("caption", "What the helper wrote", el("textarea", { value: editedCaption(b.id) || said, "aria-label": "What the helper wrote", oninput: (e) => { extra.caption = e.target.value; extra.captionOf = b.id; tellVariety(tool); } }),
-      why(tool !== "angle" ? "For the first of them. Change it here and the next ones all use your words exactly, without Variety." : "Change it here and the next ones use your words exactly.")) : null,
+    box("Not quite? Change the words", ask, (v) => { if (tool === "angle") S.ask.angle[S.opt.angle] = v; else S.ask[words] = v; extra.caption = ""; tellVariety(tool); }),
+    said ? more("caption", ["What the helper wrote", tool !== "angle" ? "For the first of them. Change it here and the next ones all use your words exactly, without Variety." : "Change it here and the next ones use your words exactly."], el("textarea", { value: editedCaption(b.id) || said, "aria-label": "What the helper wrote", oninput: (e) => { extra.caption = e.target.value; extra.captionOf = b.id; tellVariety(tool); } })) : null,
     starter(tool, (n) => `Make ${n} more`),
     button(tool === "change" ? "Go back to painting" : "Go back to the settings", () => go({ batch: null, one: null }, true)),
   ];
@@ -946,7 +1037,7 @@ function sideTries(b) {
   const left = b.items.filter((i) => !i.name && !i.over && !i.error).length, any = b.items.some((i) => byName(i.name));
   return [
     left ? [el("p", {}, `${left === b.items.length ? "Drawing" : "Still drawing"} ${words(left, "picture")}. You can leave; they carry on.`), button("Cancel", () => cancel(b))]
-      : [el("h3", {}, any ? "Click one to see it big" : "Nothing to show"), b.items.length > 1 ? why("Zoom or drag any of them and the others follow, so you compare the same spot.") : null],
+      : helped(el("h3", {}, any ? "Click one to see it big" : "Nothing to show"), b.items.length > 1 ? "Zoom or drag any of them and the others follow, so you compare the same spot." : ""),
     any && !left ? button(`Download ${b.items.length > 1 ? "all of them" : "it"}`, () => download(b.items.map((i) => byName(i.name)).filter(Boolean))) : null,
     askAgain(b),
   ];
@@ -964,20 +1055,26 @@ function itsRequest(p, plain = false) {
   const said = (title, text) => (text ? [title ? el("h3", {}, title) : null, el("p", { class: "said sm" }, text)] : null);
   const all = [said(plain ? "Prompt used" : "", meta.positive_prompt.split(THIS_ONE)[0]),
     said("What was different for this one", meta.positive_prompt.split(THIS_ONE)[1]), said("What the helper wrote", meta.flux3_caption)];
-  return plain ? all : more("said", "Prompt used", all);
+  return plain ? all : more("said", ["Prompt used"], all);
 }
 
 /** Put a picture's request back in the box it came from. */
 function promptAgain(p) {
   const meta = about.get(p.name), made = meta?.studio;
   if ((made?.recipe !== "new" && made?.recipe !== "change") || made.ask === ERASE_REQUEST) return null;
-  return button("Use this prompt again", () => {
+  return button("Use this prompt again", async () => {
     extra.caption = "";
-    S.ask[made.recipe] = made.ask;
+    if (made.recipe === "new") {
+      S.ref = made.ref || null;
+      if (S.ref && !byName(S.ref)) await loadPictures().catch(fail);      // an older one, or gone
+      if (made.take) S.opt.take = made.take;
+    }
+    const close = made.recipe === "new" && copying();
+    if (close) S.ask.like = made.ask; else if (made.ask) S.ask[made.recipe] = made.ask;
     if (made.recipe === "new") {
       if (STYLES[made.style]) { S.style = made.style; if (made.words !== STYLES[made.style].words) S.words[made.style] = made.words; }
       Object.assign(S.opt, SHAPES[made.shape] ? { shape: made.shape } : {}, made.engine ? { engine: made.engine } : {}, { keepSeed: true, seed: meta.seed });
-      S.opt.vary.new = made.vary ?? 0;      // the same seed only gives the same picture with the same variety
+      S.opt.vary[close ? "close" : "new"] = made.vary ?? 0;     // the same seed only gives the same picture with the same variety
     }
     save();
     go({ tool: made.recipe, one: null, batch: null, on: made.source });
@@ -988,7 +1085,7 @@ function sideOne(p) {
   const meta = about.get(p.name) || {}, made = meta.studio;
   return [
     keepRow(p),
-    made?.recipe === "change" && byName(made.source) && strokesOn(made.source).length ? [button("Keep changing the same area", () => again(p, made.source)), why("Your painted area comes along, so you can go again on this one.")] : null,
+    made?.recipe === "change" && byName(made.source) && strokesOn(made.source).length ? button("Keep changing the same area", () => again(p, made.source), { title: "Your painted area comes along, so you can go again on this one." }) : null,
     setOf(p),
     promptAgain(p),
     button("Delete it", () => remove([p.name])),
@@ -1001,7 +1098,7 @@ function sideOne(p) {
 function drawSide() {
   const side = $("side"), b = batchNow(), p = shown(), typing = document.activeElement?.id === "want" ? [$("want").selectionStart, $("want").selectionEnd] : null;
   const open = [...side.querySelectorAll("details[open]")].map((d) => d.dataset.id);
-  const act = () => [keepRow(p), { change: sideChange, angle: sideAngle, move: sideMove }[V.tool](), more("about", "About this picture", sizeOf(p), setOf(p), itsRequest(p, true), button("Delete it", () => remove([p.name])))];
+  const act = () => [keepRow(p), { change: sideChange, angle: sideAngle, move: sideMove }[V.tool](), more("about", ["About this picture"], sizeOf(p), setOf(p), itsRequest(p, true), button("Delete it", () => remove([p.name])))];
   const inside = V.one && p ? sideOne(p) : b ? sideTries(b) : V.tool === "new" ? sideNew() : p ? act() : null;
   side.hidden = !inside;
   fill(side, inside || [], inside ? historyOf(onScreen() || b?.source) : null);
@@ -1021,7 +1118,7 @@ function historyOf(name) {
     t.then?.length ? el("ul", { class: "tree" }, t.then.map(line)) : null);
   };
   const { first } = tree;
-  return more("history", "Edit history", el("ul", { class: "tree" }, line({ pics: [first], then: tree.then })));
+  return more("history", ["Edit history"], el("ul", { class: "tree" }, line({ pics: [first], then: tree.then })));
 }
 
 // --- the strip of pictures ----------------------------------------------------------------------------
@@ -1264,7 +1361,7 @@ stage.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
     if (mode === "pick") {
-      if (!finding) drag = { pick: [e.clientX, e.clientY], to: [e.clientX, e.clientY], canvas };
+      if (!finding) drag = { pick: [e.clientX, e.clientY], to: [e.clientX, e.clientY], from: eye.place(canvas, e), k: canvas.at.k };
       return;
     }
     const s = { r: brush / canvas.at.k, p: [eye.place(canvas, e)], e: mode === "unpaint" };
@@ -1302,7 +1399,8 @@ stage.addEventListener("pointermove", (e) => {
 for (const n of ["pointerup", "pointercancel"]) {
   window.addEventListener(n, () => {
     if (drag?.pick) {
-      const { pick: [x, y], to: [u, v], canvas } = drag, at = (a, b) => eye.place(canvas, { clientX: a, clientY: b });
+      // Counted from where the press began: the picture may be drawn anew while the button is down.
+      const { pick: [x, y], to: [u, v], from, k } = drag, at = (a, b) => [from[0] + (a - x) / k, from[1] + (b - y) / k];
       drag = null;
       if ($("lasso")) $("lasso").hidden = true;
       if (n === "pointercancel" || !painting()) return;

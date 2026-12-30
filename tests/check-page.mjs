@@ -53,6 +53,8 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1500, height: 1050 }, deviceScaleFactor: 1 });
 const page = await context.newPage();
 const errors = [];
+let hold = null, line = null;           // hold: keeps a pick waiting. line: the engine's events
+const said = [];
 let installed = [], installs = [], token = "invalid", queued = [], clip = null;
 const asked = [], deleted = [];
 const json = (route, body) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
@@ -68,19 +70,41 @@ async function prepare(p) {
     asked.push(new URL(r.request().url()).searchParams.get("source"));
     return json(r, {});
   });
+  await p.routeWebSocket(/\/ws\/socket\.io/, (ws) => { line = ws; ws.onMessage((m) => said.push(m)); ws.send("0{}"); });
   await p.route(/\/enqueue_batch$/, async (r) => {
     const body = JSON.parse(r.request().postData());
     queued.push(structuredClone(body.batch));
     const { nodes } = body.batch.graph;
-    if (body.batch.origin === "studio:pick") {        // the box itself stands in for the piece in it; a click finds nothing
-      const { cut: { bounding_box: c }, find } = nodes, b = find.bounding_boxes?.[0] || { x_min: 0, y_min: 0, x_max: 1, y_max: 1 };
-      nodes.find = { id: "find", type: "rectangle_mask", is_intermediate: true, width: c.x_max - c.x_min, height: c.y_max - c.y_min,
-        x_left: b.x_min, y_top: b.y_min, rectangle_width: b.x_max - b.x_min, rectangle_height: b.y_max - b.y_min };
-      body.batch.graph.edges = body.batch.graph.edges.filter((e) => e.destination.node_id !== "find");
+    if (body.batch.origin === "studio:pick") {
+      // The guesses stand in for the model's: half the box, the box, and more than it. Leaving a spot out halves them.
+      // A click finds nothing.
+      await hold;
+      const { cut: { bounding_box: c }, find } = nodes;
+      const sheet = await p.evaluate(([w, h, b, less]) => {
+        const v = Object.assign(document.createElement("canvas"), { width: w, height: h }), g = v.getContext("2d");
+        g.fillRect(0, 0, w, h);
+        g.globalCompositeOperation = "lighter";
+        if (b) for (const [colour, k] of [["#f00", .5], ["#0f0", 1], ["#00f", 1.3]]) {
+          const bw = (b.x_max - b.x_min) * k, bh = (b.y_max - b.y_min) * k;
+          g.fillStyle = colour;
+          g.fillRect((b.x_min + b.x_max - bw) / 2, (b.y_min + b.y_max - bh) / 2, less ? bw / 2 : bw, bh);
+        }
+        return v.toDataURL("image/png").split(",")[1];
+      }, [c.x_max - c.x_min, c.y_max - c.y_min, find.box, find.points.some((q) => !q[2])]);
+      const form = new FormData();
+      form.append("file", new Blob([Buffer.from(sheet, "base64")], { type: "image/png" }), "pick.png");
+      const { image_name } = await (await fetch(`${base}/api/v1/images/upload?image_category=other&is_intermediate=true`, { method: "POST", body: form })).json();
+      nodes.find = { id: "find", type: "image", is_intermediate: true, use_cache: false, image: { image_name } };
+      body.batch.graph.edges = [];
       return r.continue({ postData: JSON.stringify(body) });
     }
     if (nodes.draw?.type === "wan_video_denoise") { clip = body.batch; return r.continue(); }
     return r.continue({ postData: JSON.stringify(standIn(body)) });
+  });
+  await p.route(/\/queue\/default\/i\/\d+$/, async (r) => {      // our step also says which guess is best: the middle one
+    const answer = await r.fetch(), item = await answer.json();
+    for (const [node, out] of Object.entries(item.session?.results || {})) if (item.session.prepared_source_mapping[node] === "find") out.best = 1;
+    return r.fulfill({ response: answer, json: item });
   });
 }
 await prepare(page);
@@ -214,18 +238,60 @@ queued = [];
 await button("Pick a piece").click();
 say(!queued.length && await button("Download it (0.90 GB)").isVisible(), "Pick a piece asks before it downloads anything");
 await shot("08b-pick-ask");
+let letGo; hold = new Promise((r) => { letGo = r; });
 await button("Download it (0.90 GB)").click();
+await text("Starting. If a picture is being drawn").waitFor();
+const tell = (now, all, repo = "facebook/sam2.1-hiera-large") => line.send(`42${JSON.stringify(["download_progress", { source: `https://huggingface.co/${repo}/resolve/x/model.safetensors`, current_bytes: now, total_bytes: all }])}`);
+while (!said.includes("40")) await page.waitForTimeout(50);
+line.send("2");
+tell(5e8, 5e9, "someone/else");
+tell(3e8, 8.98e8);
+await text("0.30 GB of 0.90 GB").waitFor();
+const bar = page.locator("#fetching progress");
+say(Math.abs(await bar.evaluate((e) => e.position) - 1 / 3) < .01 && said.includes("3"), "the download shows how far it is, and only counts its own files");
+await shot("08b-pick-progress");
+await page.locator("#dialog").getByRole("button", { name: "Close" }).click();
+await button("Pick a piece").click();
+say(await text("0.30 GB of 0.90 GB").isVisible() && !await button("Download it (0.90 GB)").count(), "closing the window and opening it again shows the same download");
+tell(8.98e8, 8.98e8);
+await text("Downloaded. Getting it ready").waitFor();
+letGo();
 await page.locator("#stage.pick").waitFor({ timeout: 20000 });
-say(queued.length === 1 && queued[0].graph.nodes.find.type === "segment_anything", "and gets it after a yes");
+say(queued.length === 1 && queued[0].graph.nodes.find.type === "golem_studio_pick", "and gets it after a yes");
 queued = [];
 await stroke(at(.46, .25), at(.49, .2), at(.54, .4));
 await button("Clear").and(page.locator(":enabled")).waitFor({ timeout: 20000 });
 await page.waitForTimeout(300);
-const sent = queued[0].graph.nodes, inBox = sent.find.bounding_boxes[0], tinted = await tint(.5, .3);
+const sent = queued[0].graph.nodes, inBox = sent.find.box, tinted = await tint(.5, .3);
 say(sent.cut.bounding_box.x_max <= 2960 && inBox.x_min > 0 && inBox.x_max < sent.cut.bounding_box.x_max - sent.cut.bounding_box.x_min, "a loose box goes to the engine with some room around it");
 say(tinted.some((v, i) => Math.abs(v - plain[i]) > 20), `and the piece in it is painted (${plain} became ${tinted})`);
 await shot("08c-picked");
-await page.locator("#undo").click();
+const alike = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 6), edge = () => tint(.47, .27);       // in the box, but not in its middle
+const edgeOn = await edge();
+await button("Smaller").click();
+await page.waitForTimeout(200);
+const edgeOff = await edge();
+say(!alike(edgeOn, edgeOff) && alike(await tint(.5, .3), tinted) && await button("Smaller").isDisabled(), "Smaller keeps less of it, and stops at the smallest");
+await button("Bigger").click();
+await button("Bigger").click();
+await page.waitForTimeout(200);
+say(alike(await edge(), edgeOn) && await button("Bigger").isDisabled(), "Bigger takes more, and stops at the biggest");
+await button("Smaller").click();
+queued = [];
+await page.waitForTimeout(200);
+await page.mouse.click(...at(.525, .3));
+while (!queued.length) await wait(50);
+await text("Finding its edges").waitFor({ state: "detached", timeout: 20000 });
+await page.waitForTimeout(300);
+const again = queued[0].graph.nodes.find;
+say(again.points.length === 1 && again.points[0][2] === false && JSON.stringify(again.box) === JSON.stringify(inBox), "a click on the painted piece looks again without that spot");
+say(!alike(await tint(.525, .3), await tint(.49, .3)), "and paints what is left in its place");
+await page.locator("#under .tip").hover();
+say(/click a painted spot/.test(await page.locator("#tip").innerText()) && await page.locator("#tip").isVisible(), "the question mark says how");
+await shot("08d-tip");
+await page.mouse.move(5, 5);
+say(await page.locator("#tip").isHidden(), "and goes away again");
+for (let i = 0; i < 6; i++) { await page.locator("#undo").click(); await page.waitForTimeout(120); }
 await page.waitForTimeout(300);
 say(await button("Clear").isDisabled(), "Undo takes a picked piece off again");
 await stroke(at(.46, .25), at(.49, .2), at(.54, .4));
@@ -246,7 +312,7 @@ await page.waitForTimeout(300);
 queued = [];
 await page.mouse.click(...at(.5, .5));
 await text("Couldn't find a piece there. Try a box around it.").waitFor({ timeout: 20000 });
-say(queued[0].graph.nodes.find.point_lists[0].points.length === 1, "a click asks for the piece under it, and says so when there's none");
+say(queued[0].graph.nodes.find.points.length === 1 && queued[0].graph.nodes.find.points[0][2] === true && !queued[0].graph.nodes.find.box, "a click asks for the piece under it, and says so when there's none");
 await button("Paint", { exact: true }).click();
 await stroke(at(.45, .45), at(.5, .47), at(.46, .5));
 await page.waitForTimeout(200);
@@ -260,7 +326,8 @@ await button("Paint", { exact: true }).click();
 await page.getByLabel("What should change?").fill("Give her solid armoured briefs");
 await page.locator("#variety").fill("1");
 await page.getByText("Keep its shape", { exact: true }).click();
-say(await text("Same outline and pose").isVisible(), "each way of redrawing says what it does");
+await page.locator("#side legend .tip").first().hover();
+say(/Same outline and pose/.test(await page.locator("#tip").innerText()), "the question mark says what each way of redrawing does");
 await shot("09-paint");
 const before = await pixel(.2, .1);
 queued = [];
@@ -418,6 +485,30 @@ say(queued[0].graph.nodes.write?.prompt.includes("A tall adult knight.") && !JSO
 await page.getByRole("button", { name: "Open try 4" }).waitFor({ timeout: 90000 });
 await button("✕ Leave these").click();
 
+// A reference picture.
+await page.locator("#strip .th button").first().click();
+await button("Use as reference").click();
+say(await page.locator("#ref img").count() === 1 && await page.locator("#stage .whole").isVisible(), "Use as reference opens New picture with it");
+await page.getByText("Copy closely", { exact: true }).click();
+await page.getByLabel("What should be different?").fill("");
+await shot("15b-reference");
+queued = [];
+await button("Make 4 pictures").click();
+await page.getByRole("button", { name: "Open try 4" }).waitFor({ timeout: 90000 });
+const copy = queued[0].graph.nodes, asIs = copy.settings.studio;
+say(copy.draw.type === "flux3_denoise" && copy.like_1 && / again: the same composition.*Only small details differ/.test(copy.write.prompt) && !copy.write.prompt.includes("Comic book") && asIs.take === "close" && asIs.ref === copy.like_1.image.image_name, "Copy closely works without a request, and leaves the style out");
+await button("✕ Leave these").click();
+await page.getByLabel("What should be different?").fill("Black armour");
+await page.getByText("Same character", { exact: true }).click();
+say(await page.getByLabel("What do you want to see?").inputValue() === "A tall adult knight.", "each keeps its own request");
+await page.getByText("Style only", { exact: true }).click();
+say(await page.getByLabel("How strongly").isVisible(), "Style only can be set stronger or weaker");
+await page.locator("#ref .tip").hover();
+say(/Copy closely: .*\nSame character: .*\nStyle only: /.test(await page.locator("#tip").innerText()), "the question mark explains the three");
+await shot("15c-reference-tip");
+await page.locator("#ref").getByRole("button", { name: "Remove" }).click();
+say(await page.locator("#ref").getByRole("button", { name: "Choose a picture" }).isVisible(), "and the reference can be taken away");
+
 // How many at a time.
 await page.getByLabel("How many").fill("16");
 await page.locator("#variety").fill("4");
@@ -502,6 +593,19 @@ await other.route(/\/api\/v1\/(images|videos)\/\?.*limit=300/, (r) => r.continue
 await other.reload();
 await other.locator(".th").first().waitFor();
 say(await other.locator(".th .kept").count() >= 3 && await other.locator("#strip .line").count() === 1 && await other.getByRole("button", { name: "Older ones" }).isVisible(), "with more kept than one page holds, the newest is still there");
+// The reference picture can be older than all of those.
+const keptState = JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio"));
+const oldest = (await onBoard("Golem Studio")).filter((i) => !i.starred && i.image_name !== keptState.current).sort((a, b) => a.created_at.localeCompare(b.created_at))[0].image_name;
+const withRef = async (ref) => {
+  await api("POST", "v1/client_state/default/set_by_key?key=golem-studio", JSON.stringify({ ...keptState, ref }));
+  await other.reload();
+  await other.locator(".th").first().waitFor();
+  await other.getByRole("button", { name: /^New picture/ }).click();
+  await wait(300);
+  return other.locator("#ref img").count();
+};
+say(await withRef(oldest) === 1 && await withRef("gone.png") === 0, "a reference picture older than the ones shown is still used, and one that's gone isn't");
+await withRef(null);
 
 // 10. Pictures from 0.7.0's boards.
 const old = await api("POST", "v1/boards/?board_name=New%20concept");

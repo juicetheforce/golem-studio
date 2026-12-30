@@ -111,6 +111,8 @@ this tool is used. Don't pick versions from memory. Check upstream first:
   tray exists only while it's open.
 - Anything that can only be verified on the rig goes into `golem-studio verify`, so the owner can
   run it and paste the output back.
+- **Keep `.project.toml` current** (the owner's rule): in every pull request, `next` and `notes` say what is on the rig,
+  what is built, and what comes next.
 - Releases: cut them only with `scripts/release.sh`. Tags are `vMAJOR.MINOR.PATCH`.
   - **Every release publishes exactly one asset**, the self-extracting
     `golem-studio-install-<version>.sh`.
