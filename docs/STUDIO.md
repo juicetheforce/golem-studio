@@ -75,7 +75,8 @@ Only the painted area changes. The rest stays exactly as it was, at the same siz
   adds about 40 seconds. You can read and edit what it wrote beside the tries, or turn it off.
 - **A face:** choose that it's a face, and Qwen draws it instead: **Quick**, or **Best quality** at
   about 2½ minutes a try. **Choose an area to copy from** takes a face, or a material, from any picture.
-- **How much to change:** 100% draws the area new. Lower keeps more of what's there.
+- **How to redraw it:** **Draw it new** can look completely different. **Keep its shape** holds the outline and
+  pose, for another colour, material or detail. **Touch it up** makes small fixes only.
 
 ## Variety
 
@@ -91,7 +92,7 @@ Every step to the right adds one more thing, and the words beside the slider say
 
 - All the way left, only the seed differs. Use that when your request already says exactly what you want.
 - A request that names a pose or a camera angle pulls every try towards it. Leave it out for more variety.
-- For a face, **How much to change** matters too: well below 100% the old face holds the new one in place.
+- For a face, **How to redraw it** matters too: with anything but **Draw it new** the old face holds the new one in place.
   When you copy from another picture, the third step isn't there, so it stays that face.
 - Open a try and click **Prompt used** to see what was different for it. Put that in your own request
   to get more like it.

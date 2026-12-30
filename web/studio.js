@@ -39,6 +39,13 @@ const fresh = () => ({
   },
 });
 let S = fresh();
+/** How much of the old area shows through a change: the part of the drawing that is done new, in per cent. */
+const REDRAW = [
+  [100, "Draw it new", "It can look completely different."],
+  [65, "Keep its shape", "Same outline and pose. Colours, material and detail can change."],
+  [40, "Touch it up", "Small fixes only. It stays nearly the same."],
+];
+const redrawn = () => REDRAW.reduce((a, b) => (Math.abs(b[0] - S.opt.amount) < Math.abs(a[0] - S.opt.amount) ? b : a));
 const V = { tool: "change", batch: null, one: null };
 let trail = [], view = null, brush = 16, mode = "paint", cut = 50, compare = false, full = false, showAll = false;
 let marks = [];                 // what's painted on S.current
@@ -313,7 +320,7 @@ function settings(tool = V.tool) {
   const { opt } = S, p = current(), caption = editedCaption(V.batch).trim();
   if (tool === "change") {
     const kind = opt.face ? "face" : "part";
-    return { kind, vary: Math.min(opt.vary[kind], mostVariety(kind)), picture: p, prompt: S.ask.change, face: opt.face, best: opt.best, amount: opt.amount / 100, helper: opt.helper, caption: opt.face ? "" : caption, like: extra.like, bigger: !!p && opt.big && small(p) };
+    return { kind, vary: Math.min(opt.vary[kind], mostVariety(kind)), picture: p, prompt: S.ask.change, face: opt.face, best: opt.best, amount: redrawn()[0] / 100, helper: opt.helper, caption: opt.face ? "" : caption, like: extra.like, bigger: !!p && opt.big && small(p) };
   }
   if (tool === "new") {
     return { kind: "new", vary: opt.vary.new, words: S.words[S.style] ?? STYLES[S.style].words, prompt: S.ask.new, engine: opt.engine, shape: opt.shape, helper: opt.helper, caption, picture: extra.by, take: opt.take, strength: opt.strength };
@@ -764,9 +771,7 @@ function sideChange() {
     opt.face ? choices("best", "", [["quick", "Quick, about 20 s each"], ["best", "Best quality, about 2½ min each"]], opt.best ? "best" : "quick", (v) => set("best")(v === "best")) : null,
     starter("change", (n) => `Make ${words(n, "try", "tries")}`),
     eraseButton("Erase the painted area"),
-    el("div", {}, el("label", { htmlFor: "amount" }, "How much to change"),
-      el("input", { type: "range", id: "amount", min: 20, max: 100, step: 5, value: opt.amount, oninput: (e) => { opt.amount = +e.target.value; save(); } }),
-      el("div", { class: "ends" }, el("span", {}, "Touch it up"), el("span", {}, "Redraw it"))),
+    choices("amount", "How to redraw it", REDRAW.map(([v, label]) => [v, label]), redrawn()[0], set("amount")), why(redrawn()[2]),
     opt.face ? null : helperBox(opt.helper, "helper"),
     small(p) ? [tick("Bring the picture to 4K first", opt.big, set("big")), why(`This one is ${p.width} × ${p.height}. At 4K a small area has room for detail. Adds about 15 seconds.`)] : null,
     more("like", "Copy from another picture", extra.like ? slot(extra.like, "Call it “picture 2” in your request", () => { extra.like = null; drawSide(); })
