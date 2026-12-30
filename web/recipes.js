@@ -1,6 +1,8 @@
 // What each action needs and does: its models, its sizes, and the InvokeAI graph it runs.
 // No page code here, so the graphs can be checked against a real InvokeAI (tests/check-graphs.mjs).
 
+import { direction } from "./variety.js";
+
 const HF = "https://huggingface.co/";
 
 // Names and sources are InvokeAI 7.0.1's own starter models, so ones installed there count too.
@@ -141,8 +143,10 @@ export const STYLES = {
 
 export const NEW_REQUEST = "A bored war goddess, a tall adult woman in her thirties with long flowing pale hair and half-closed eyes. "
   + "Her left side is covered in huge pale gold mechanical armour: a towering winged shoulder, a heavy mechanical arm and an armoured leg. "
-  + "A long skirt sweeps behind her and she leans on an enormous crescent-bladed scythe. "
-  + "Full body from head to feet, low camera angle, plain slate blue background.";
+  + "A long skirt sweeps behind her and she carries an enormous crescent-bladed scythe. "
+  + "Full body from head to feet, plain slate blue background.";
+// 0.8.0's, which fixed the pose and the camera. Someone who never changed it gets the new one.
+export const OLD_REQUEST = NEW_REQUEST.replace("she carries an", "she leans on an").replace("feet, plain", "feet, low camera angle, plain");
 
 export const MOVE_REQUEST = "The woman, an adult in her early thirties, walks slowly forward with steady, confident steps. "
   + "Her long hair and cloth train move gently behind her. Her face, armour and weapon stay the same. The camera stays still.";
@@ -494,6 +498,7 @@ export const RECIPES = {
 
 /**
  * The body for enqueue_batch: one queue item per seed, so each result shows as soon as it's done.
+ * settings.vary and settings.kind: how far the tries differ on purpose, and by which lists (variety.js).
  * `about` is what the page needs to know about the results later; it's saved with each of them.
  */
 export function batchFor(recipe, settings, models, board, seeds, about = {}) {
@@ -501,6 +506,12 @@ export function batchFor(recipe, settings, models, board, seeds, about = {}) {
   g.nodes.settings.studio = { recipe, ...about };
   const data = [{ node_path: "settings", field_name: "seed", items: seeds }];
   if (g.nodes.draw) data.push({ node_path: "draw", field_name: "seed", items: seeds });
+  if (settings.vary && !settings.caption) {
+    // The words go to the helper when there is one, and it works each try's direction into its description.
+    const node = g.nodes.write ? "write" : "words", more = seeds.map((seed) => direction(settings.kind, settings.vary, seed));
+    data.push({ node_path: node, field_name: "prompt", items: more.map((d) => g.nodes[node].prompt + d) });
+    data.push({ node_path: "settings", field_name: "positive_prompt", items: more.map((d) => g.nodes.settings.positive_prompt + d) });
+  }
   return {
     prepend: false,
     batch: {

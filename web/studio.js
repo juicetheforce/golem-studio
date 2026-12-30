@@ -4,11 +4,12 @@
 // words typed) is in S, which is kept on that machine too, so it's the same from every computer.
 import {
   RECIPES, SETS, SHAPES, STYLES, ANGLES, NEW_REQUEST, MOVE_REQUEST, MAX_REFS, MAX_TRIES, MAX_SEED, BIG,
-  batchFor, seedsFrom, bigSize, cutFor, newEngine,
+  batchFor, seedsFrom, bigSize, cutFor, newEngine, OLD_REQUEST,
 } from "./recipes.js";
 import { $, api, el, fill, gb, words, upload, recall, remember } from "./base.js";
 import * as models from "./models.js";
 import * as eye from "./view.js";
+import { VARIETY, THIS_ONE, varies } from "./variety.js";
 import { mark } from "./logo.js";
 
 const BOARD = "Golem Studio", BIN = "Golem Studio bin", OLD_BOARDS = ["New concept", "Show her back", "Make her walk"];
@@ -19,10 +20,10 @@ const LOOKS = {
   reef: ["Reef", "Deep sea green with lilac", ["#0d1f26", "#143039", "#35356b", "#a99bff"]],
 };
 const TOOLS = {
+  new: ["New picture", "A fresh one in the style you choose."],
   change: ["Change a part", "Paint over an area and say what should be different. The rest stays as it is."],
   angle: ["Another angle", "The same character from behind, the side or the front."],
   move: ["Make it move", "A five-second clip that starts from this picture."],
-  new: ["New picture", "A fresh one in the style you choose."],
 };
 
 // --- what lasts (S) and where you are (V) ------------------------------------------------------------
@@ -33,7 +34,7 @@ const fresh = () => ({
   ask: { change: "", new: NEW_REQUEST, move: MOVE_REQUEST, angle: {} },
   opt: {
     amount: 100, helper: true, face: false, best: false, big: true, engine: "moss", shape: "portrait", take: "design", strength: 1,
-    angle: "behind", angleShape: "same", angleHelper: false, clip: "480", tries: 4, keepSeed: false, seed: Math.floor(Math.random() * MAX_SEED),
+    angle: "behind", angleShape: "same", angleHelper: false, clip: "480", tries: 4, vary: { new: 2, face: 1, part: 0 }, keepSeed: false, seed: Math.floor(Math.random() * MAX_SEED),
   },
 });
 let S = fresh();
@@ -276,10 +277,11 @@ const editedCaption = (id) => (id && extra.captionOf === id ? extra.caption : ""
 function settings(tool = V.tool) {
   const { opt } = S, p = current(), caption = editedCaption(V.batch).trim();
   if (tool === "change") {
-    return { picture: p, prompt: S.ask.change, face: opt.face, best: opt.best, amount: opt.amount / 100, helper: opt.helper, caption: opt.face ? "" : caption, like: extra.like, bigger: !!p && opt.big && small(p) };
+    const kind = opt.face ? "face" : "part";
+    return { kind, vary: Math.min(opt.vary[kind], mostVariety(kind)), picture: p, prompt: S.ask.change, face: opt.face, best: opt.best, amount: opt.amount / 100, helper: opt.helper, caption: opt.face ? "" : caption, like: extra.like, bigger: !!p && opt.big && small(p) };
   }
   if (tool === "new") {
-    return { words: S.words[S.style] ?? STYLES[S.style].words, prompt: S.ask.new, engine: opt.engine, shape: opt.shape, helper: opt.helper, caption, picture: extra.by, take: opt.take, strength: opt.strength };
+    return { kind: "new", vary: opt.vary.new, words: S.words[S.style] ?? STYLES[S.style].words, prompt: S.ask.new, engine: opt.engine, shape: opt.shape, helper: opt.helper, caption, picture: extra.by, take: opt.take, strength: opt.strength };
   }
   if (tool === "angle") {
     return { prompt: S.ask.angle[opt.angle] ?? ANGLES[opt.angle].request, shape: opt.angleShape, helper: opt.angleHelper, caption, pictures: [p, ...extra.more].filter(Boolean) };
@@ -322,7 +324,7 @@ async function start(tool, over = {}) {
     const installed = Object.fromEntries(r.needs(s).map((k) => [k, models.have(k)]));
     const queued = await api("POST", "v1/queue/default/enqueue_batch", batchFor(tool, s, installed, await board(BOARD), seeds, {
       batch: id, source, ...(keepsShape ? { root: rootOf(source) } : {}), ...(near ? { near } : {}), ask: s.prompt,
-      ...(tool === "new" ? { style: S.style, words: s.words, shape: s.shape, engine: s.engine } : {}),
+      ...(tool === "new" ? { style: S.style, words: s.words, shape: s.shape, engine: s.engine, vary: s.vary } : {}),
     }));
     S.batches.unshift({ id, recipe: tool, source, near, mask, invoke: queued.batch.batch_id, items: queued.item_ids.sort((a, b) => a - b).map((n) => ({ id: n })) });
     S.batches.length = Math.min(S.batches.length, 40);
@@ -397,6 +399,8 @@ async function look() {
     if (theirs) {
       const base = fresh();
       S = { ...base, ...theirs, ask: { ...base.ask, ...theirs.ask }, opt: { ...base.opt, ...theirs.opt } };
+      S.opt.vary = { ...base.opt.vary, ...S.opt.vary };
+      if (S.ask.new === OLD_REQUEST) S.ask.new = NEW_REQUEST;
       if (!STYLES[S.style]) S.style = base.style;
       if (!LOOKS[S.look]) S.look = base.look;
       if (!ANGLES[S.opt.angle]) S.opt.angle = base.opt.angle;
@@ -711,7 +715,8 @@ const howMany = () => Math.max(1, Math.min(MAX_TRIES, Math.round(+S.opt.tries) |
 function aboutHowLong(tool, n) {
   const s = settings(tool), engine = tool === "new" ? newEngine(s) : tool === "change" && s.face ? (s.best ? "best" : "face") : "edit";
   const each = { moss: 50, flux: 7, krea: 10, face: 20, best: 150, edit: 16 }[engine];
-  const t = each * n + (s.helper && !s.caption && (engine === "flux" || engine === "edit") ? 40 : 0);
+  const varied = s.vary && !s.caption, helper = s.helper && !s.caption && (engine === "flux" || engine === "edit");
+  const t = each * n + (helper ? 40 * (varied ? n : 1) : 0);      // it writes once, or once for every try that differs
   return t < 90 ? `about ${Math.ceil(t / 10) * 10} seconds` : `about ${words(Math.round(t / 60), "minute")}`;
 }
 
@@ -726,6 +731,32 @@ function triesChoice(tool, label) {
     } }));
 }
 
+/** How far the slider goes. A face copied from another picture has to stay that face, so its last step is out. */
+const mostVariety = (kind) => VARIETY[kind].length - (kind === "face" && extra.like ? 1 : 0);
+
+const varietySays = (kind, vary, caption) => (caption ? "Off: your own words" : varies(kind, vary));
+
+/** Bring the slider's words and the time up to date without drawing the side again, which would drop the cursor. */
+function tellVariety(tool) {
+  const { kind, vary, caption } = settings(tool);
+  if ($("tries-now")) $("tries-now").textContent = `${howMany()}, ${aboutHowLong(tool, howMany())}`;
+  if (!kind || !$("variety")) return;
+  $("variety").disabled = !!caption;
+  $("variety-now").textContent = varietySays(kind, vary, caption);
+}
+
+/** How different the tries should be from each other, and in what. */
+function varietyChoice(tool) {
+  const { kind, vary, caption } = settings(tool);
+  return el("div", {}, el("label", { class: "ends", htmlFor: "variety" }, el("span", {}, "Variety"), el("output", { id: "variety-now" }, varietySays(kind, vary, caption))),
+    el("input", { type: "range", id: "variety", min: 0, max: mostVariety(kind), step: 1, value: vary, disabled: !!caption, oninput: (e) => {
+      S.opt.vary[kind] = +e.target.value;
+      save();
+      tellVariety(tool);
+    } }),
+    why(kind === "new" ? "Each picture gets its own mix of these. If your request names a pose or a camera angle, it holds them all closer to that." : "Each try gets its own mix of these on top of your request."));
+}
+
 /** The button that starts a tool, with whatever stops it above it. */
 function starter(tool, label) {
   const lacking = models.known() ? models.missing(needs(tool)) : [], coming = lacking.some(models.downloading);
@@ -735,6 +766,7 @@ function starter(tool, label) {
       button(coming ? "See the progress" : "Get the models", models.open)) : null,
     button(sending ? "Starting…" : label(howMany()), () => start(tool), { class: "main", id: "go", disabled: sending || !models.known() || lacking.length > 0 }),
     RECIPES[tool].count > 1 ? triesChoice(tool, label) : null,
+    settings(tool).kind ? varietyChoice(tool) : null,
   ];
 }
 
@@ -838,9 +870,9 @@ function askAgain(b) {
   const ask = tool === "angle" ? S.ask.angle[S.opt.angle] ?? ANGLES[S.opt.angle].request : S.ask[tool];
   if (!again || V.tool !== tool) return null;
   return [
-    box("Not quite? Change the words", ask, (v) => { if (tool === "angle") S.ask.angle[S.opt.angle] = v; else S.ask[tool] = v; extra.caption = ""; }),
-    said ? more("caption", "What the helper wrote", el("textarea", { value: editedCaption(b.id) || said, "aria-label": "What the helper wrote", oninput: (e) => { extra.caption = e.target.value; extra.captionOf = b.id; } }),
-      why("Change it here and the next ones use your words exactly.")) : null,
+    box("Not quite? Change the words", ask, (v) => { if (tool === "angle") S.ask.angle[S.opt.angle] = v; else S.ask[tool] = v; extra.caption = ""; tellVariety(tool); }),
+    said ? more("caption", "What the helper wrote", el("textarea", { value: editedCaption(b.id) || said, "aria-label": "What the helper wrote", oninput: (e) => { extra.caption = e.target.value; extra.captionOf = b.id; tellVariety(tool); } }),
+      why(tool !== "angle" ? "For the first of them. Change it here and the next ones all use your words exactly, without Variety." : "Change it here and the next ones use your words exactly.")) : null,
     starter(tool, (n) => `Make ${n} more`),
     button(tool === "change" ? "Go back to painting" : "Go back to the settings", () => go({ batch: null, one: null }, true)),
   ];
@@ -868,13 +900,15 @@ function sideOne(p) {
       S.ask.new = made.ask;
       if (STYLES[made.style]) { S.style = made.style; if (made.words !== STYLES[made.style].words) S.words[made.style] = made.words; }
       Object.assign(S.opt, SHAPES[made.shape] ? { shape: made.shape } : {}, made.engine ? { engine: made.engine } : {}, { keepSeed: true, seed: meta.seed });
+      S.opt.vary.new = made.vary ?? 0;      // the same seed only gives the same picture with the same variety
       save();
       go({ tool: "new", one: null, batch: null });
     }, { title: "Its words, style and seed go back into New picture" }) : null,
     isNow ? null : button("Delete it", () => remove([p.name])),
     batchNow()?.items.length === 1 && batchNow().items[0].name === p.name ? askAgain(batchNow()) : null,     // a single try opens by itself, so asking again is here
     el("p", { class: "why" }, `${p.width} × ${p.height}${meta.seed ? ` · seed ${meta.seed}` : ""}`),
-    meta.positive_prompt ? more("said", "Its request", el("p", { class: "said sm" }, made?.ask || meta.positive_prompt), meta.flux3_caption ? [el("h3", {}, "What the helper wrote"), el("p", { class: "said sm" }, meta.flux3_caption)] : null) : null,
+    meta.positive_prompt ? more("said", "Its request", el("p", { class: "said sm" }, made?.ask || meta.positive_prompt),
+      meta.positive_prompt.includes(THIS_ONE) ? [el("h3", {}, "What was different for this one"), el("p", { class: "said sm" }, meta.positive_prompt.split(THIS_ONE).pop())] : null, meta.flux3_caption ? [el("h3", {}, "What the helper wrote"), el("p", { class: "said sm" }, meta.flux3_caption)] : null) : null,
   ];
 }
 

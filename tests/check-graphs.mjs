@@ -4,6 +4,7 @@
 // needed for that; the queued items are cancelled straight away. It leaves one small test picture and
 // a board behind, so use a throwaway InvokeAI root.
 import { RECIPES, MODELS, SETS, SHAPES, STYLES, ANGLES, batchFor, seedsFrom, cutFor, bigSize } from "../web/recipes.js";
+import { direction, THIS_ONE } from "../web/variety.js";
 
 const base = process.argv[2];
 if (!base) { console.error("usage: node tests/check-graphs.mjs <InvokeAI address>"); process.exit(64); }
@@ -49,6 +50,11 @@ const fresh = { words: STYLES.anime.words, prompt: "x", shape: "portrait", engin
 const cases = [
   ["change", change],
   ["change", { ...change, helper: false, amount: 0.4 }],
+  ["change", { ...change, kind: "part", vary: 2 }],
+  ["change", { ...change, kind: "part", vary: 2, helper: false }],
+  ["change", { ...change, kind: "part", vary: 2, caption: "written by hand" }],
+  ["change", { ...change, face: true, kind: "face", vary: 3 }],
+  ...["moss", "flux", "krea"].map((engine) => ["new", { ...fresh, engine, kind: "new", vary: 4 }]),
   ["change", { ...change, caption: "written by hand", like: { ...picture, box: { x_min: 800, y_min: 60, x_max: 1100, y_max: 330 } } }],
   ["change", { ...change, face: true, like: { ...picture, box: { x_min: 800, y_min: 60, x_max: 1100, y_max: 330 } } }],
   ["change", { ...change, face: true, best: true }],
@@ -76,6 +82,13 @@ for (const [recipe, settings] of cases) {
     const nodes = item.session.graph.nodes;
     say((!nodes.draw || nodes.draw.seed === seeds[0]) && nodes.settings.seed === seeds[0] && nodes.settings.studio.recipe === recipe,
       "  its seed and settings are recorded");
+    const kept = nodes.settings.positive_prompt || "", told = (nodes.write || nodes.words)?.prompt || "";
+    if (settings.vary) {
+      const second = (await api("GET", `v1/queue/default/i/${r.item_ids[1]}`)).session.graph.nodes.settings.positive_prompt;
+      const mine = direction(settings.kind, settings.vary, seeds[0]);
+      say(settings.caption ? !kept.includes(THIS_ONE) : kept.endsWith(mine) && told.endsWith(mine) && kept !== second,
+        settings.caption ? "  words written by hand are left alone" : `  it has its own direction:${mine}`);
+    } else say(!kept.includes(THIS_ONE) && !told.includes(THIS_ONE), "  nothing is added to its request");
     await api("PUT", "v1/queue/default/cancel_by_batch_ids", { batch_ids: [r.batch.batch_id] });
   } catch (e) {
     say(false, `${label}\n${e.message}`);

@@ -1,6 +1,6 @@
 # golem-studio progress (handoff)
 
-Last updated 2026-12-29 (0.8.0 built, not yet checked on the rig). Up to 0.5.0 the project was
+Last updated 2026-12-29 (0.8.0 passed on the rig; 0.8.1 built, not yet checked there). Up to 0.5.0 the project was
 called local-ig; older entries below use the new name throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
@@ -105,7 +105,16 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 - **0.8.0: the one-picture screen** (PLAN.md §18), built 2026-12-29 after 0.7.0's rig test and a comparison
   of ten models there. It replaces the three buttons. Its model settings drew well on the rig, but the new
   graphs haven't drawn anything. Its rig check: change one part, fix one face, make a new picture and take it
-  to 4K, download it to another computer. Next, once that passes: one update button for everything (0.9.0).
+  to 4K, download it to another computer. **Passed 2026-12-29:** good results, and the 4K works really well.
+  The owner's findings became 0.8.1.
+- **0.8.1**, built 2026-12-29 from that test: **How many** (1 to 16), **Make it 4K** and **Download** in the
+  side panels, **New picture** as the first option, and **Variety**. The tries of a set looked nearly the
+  same (same pose, faces that differed only in light), because these models draw much the same picture
+  from the same words whatever the seed. So each try now gets a pose, camera, head turn and so on of its
+  own from the lists in `web/variety.js`, chosen by its seed. The starting request no longer fixes the
+  pose and camera. Not checked on a graphics card: how far each model follows those directions. Its rig
+  check: a set of new pictures and a set of faces, at the default Variety and at the most. Next: one update
+  button for everything (0.9.0).
 - Open idea for the owner: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the
   plan: ultrawide wallpapers (PLAN.md §12).

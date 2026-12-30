@@ -71,6 +71,28 @@ Only the painted area changes. The rest stays exactly as it was, at the same siz
   about 2½ minutes a try. **Choose an area to copy from** takes a face, or a material, from any picture.
 - **How much to change:** 100% draws the area new. Lower keeps more of what's there.
 
+## Variety
+
+The models draw nearly the same picture from the same words, even with a different seed. The
+**Variety** slider, under **How many**, gives each try something of its own on top of your request.
+Every step to the right adds one more thing, and the words beside the slider say which:
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| **New picture** (starts at 2) | pose | + camera | + expression | + light |
+| **A face** (starts at 1) | where the head and eyes point | + expression | + the face itself | |
+| **Armour, clothes, anything else** (starts at 0) | finish | + shape | | |
+
+- All the way left, only the seed differs. Use that when your request already says exactly what you want.
+- A request that names a pose or a camera angle pulls every try towards it. Leave it out for more variety.
+- For a face, **How much to change** matters too: well below 100% the old face holds the new one in place.
+  When you copy from another picture, the third step isn't there, so it stays that face.
+- Open a try and click **Its request** to see what was different for it. Put that in your own request
+  to get more like it.
+- With the request helper on, it writes for every try, so each takes about 40 seconds more. If you edit
+  what the helper wrote, your words are used as they are and Variety is off for those.
+- **Another angle** has no Variety, because the views have to match.
+
 ## New picture
 
 Choose a style, say what you want to see, and press **Make 4 pictures**. For characters, say how

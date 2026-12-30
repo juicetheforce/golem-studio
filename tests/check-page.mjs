@@ -43,7 +43,8 @@ function standIn(body) {
     else delete n[id];
   }
   body.batch.graph.edges = body.batch.graph.edges.filter(({ source: a, destination: b }) => n[a.node_id] && n[b.node_id] && b.node_id !== "write" && (b.node_id !== "new" || b.field === "metadata"));
-  body.batch.data[0] = body.batch.data[0].filter((d) => n[d.node_path]);
+  body.batch.data[0] = body.batch.data[0].filter((d) => n[d.node_path])
+    .map((d) => (d.node_path === "write" ? { ...d, field_name: "value", items: d.items.map((t) => "A full description from the helper. " + t) } : d));
   return body;
 }
 
@@ -150,15 +151,21 @@ await button("Make 4 pictures").click();
 await page.getByRole("button", { name: "Open try 4" }).waitFor({ timeout: 60000 });
 const g1 = queued[0].graph.nodes;
 say(g1.draw.type === "moss_image_denoise" && g1.words.prompt.startsWith("Comic book panel") && g1.words.prompt.endsWith("A tall adult knight."), "New picture draws with MOSS: the style's words, then the request");
+const told = (b, node, field = "prompt") => b.data[0].find((d) => d.node_path === node && d.field_name === field)?.items ?? [];
+const each = told(queued[0], "words");
+say(new Set(each).size === 4 && each.every((t) => /A tall adult knight\. For this one: [^;]+; [^;]+\.$/.test(t)), "each of the four gets a pose and a camera of its own");
 await shot("06-tries");
 await page.getByRole("button", { name: "Open try 2" }).click();
 await button("Use this one").waitFor();
+await page.getByText("Its request", { exact: true }).click();
+say(await page.locator("#side").getByText(each[1].split("For this one: ")[1], { exact: true }).isVisible(), "an opened one says what was different for it");
 await shot("07-one");
 await button("Use this one").first().click();
 await text("Now your current picture").waitFor();
 say((await onBoard("Golem Studio")).length === 4, "all four are on the engine's board");
 say(await page.locator(".th span", { hasText: "Current" }).count() === 1, "the one that's used is the current picture");
 say(await page.locator("#map").getByRole("button", { name: "Download", exact: true }).isVisible() && await page.locator("#map").getByRole("button", { name: "Make it 4K" }).isVisible(), "the current picture has Make it 4K and Download under it");
+say(/^New picture/.test(await page.locator("#tools button, .tool").first().innerText()), "New picture is the first option");
 await shot("07b-current");
 await page.locator(".th button").first().click();
 say(await page.locator("#side").getByRole("button", { name: "Download", exact: true }).isVisible() && await page.locator("#side").getByRole("button", { name: "Make it 4K" }).isVisible() && await button("Download").count() === 1, "an open picture has them in the side panel, once");
@@ -197,6 +204,7 @@ await button("Rub out").click();
 await stroke(at(.5, .47), at(.505, .475));
 await button("Paint", { exact: true }).click();
 await page.getByLabel("What should change?").fill("Give her solid armoured briefs");
+await page.locator("#variety").fill("1");
 await shot("09-paint");
 await page.getByLabel("Name this area").fill("Hips");
 await button("Save").click();
@@ -210,7 +218,9 @@ say(g2.draw.type === "flux3_denoise" && g2.write && g2.bigger && cutBox.x_max <=
 await shot("10-change");
 await page.getByText("What the helper wrote").click();
 say((await page.getByLabel("What the helper wrote").inputValue()).startsWith("A full description from the helper"), "what the helper wrote is shown and can be edited");
+say(new Set(told(queued[0], "write")).size === 4, "the helper gets a different direction for each try");
 await page.getByLabel("What the helper wrote").fill("My own full description");
+say(await page.locator("#variety").isDisabled() && await text("Off: your own words").isVisible(), "and Variety is off while your own words are used");
 queued = [];
 await button("Make 4 more").click();
 await wait(1200);
@@ -313,8 +323,14 @@ await button("✕ Leave these").click();
 
 // How many at a time.
 await page.getByLabel("How many").fill("16");
+await page.locator("#variety").fill("4");
+say(await text("Pose, camera, expression and light").isVisible(), "the Variety slider says what it changes");
 await shot("16a-how-many");
+await page.locator("#variety").fill("0");
+queued = [];
 await button("Make 16 pictures").click();
+await wait(1000);
+say(!JSON.stringify(queued[0]).includes("For this one"), "and all the way down adds nothing");
 await page.getByRole("button", { name: "Open try 16" }).waitFor({ timeout: 120000 });
 const tiles = await page.locator(".tries canvas").evaluateAll((all) => all.map((c) => { const r = c.getBoundingClientRect(), s = document.getElementById("stage").getBoundingClientRect(); return r.width > 100 && r.height > 80 && r.left >= s.left - 1 && r.right <= s.right + 1 && r.top >= s.top - 1 && r.bottom <= s.bottom + 1; }));
 say(tiles.length === 16 && tiles.every(Boolean), "sixteen tries all fit in the middle");
