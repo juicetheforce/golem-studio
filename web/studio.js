@@ -175,9 +175,15 @@ function board(name) {
 const inOrder = (list) => list.sort((x, y) => (!!y.used - !!x.used) || (x.at < y.at ? 1 : x.at > y.at ? -1 : 0));
 
 async function onBoard(id, count) {
-  const q = `board_id=${encodeURIComponent(id)}&is_intermediate=false&limit=${count}&offset=0&order_dir=DESC&starred_first=true`;
-  const [a, b] = await Promise.all([api("GET", "v1/images/?" + q), api("GET", "v1/videos/?" + q)]);
-  const list = inOrder([...a.items, ...b.items].map(known));
+  const read = (keptFirst) => {
+    const q = `board_id=${encodeURIComponent(id)}&is_intermediate=false&limit=${count}&offset=0&order_dir=DESC&starred_first=${keptFirst}`;
+    return Promise.all([api("GET", "v1/images/?" + q), api("GET", "v1/videos/?" + q)]);
+  };
+  const [a, b] = await read(true);
+  let items = [...a.items, ...b.items];
+  // With more than fits, a page full of kept ones would leave out what was just made, so read the newest as well.
+  if (a.total > a.items.length || b.total > b.items.length) items = [...items, ...(await read(false)).flatMap((r) => r.items)];
+  const list = inOrder([...new Map(items.map(known).map((p) => [p.name, p])).values()]);
   return { list, total: a.total + b.total };
 }
 

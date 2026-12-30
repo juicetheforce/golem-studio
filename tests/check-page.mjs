@@ -401,6 +401,12 @@ await other.setViewportSize({ width: 420, height: 900 });
 say(await other.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "it fits a narrow window");
 await shot("22-narrow", other);
 
+// More kept pictures than fit in one page of them.
+await other.route(/\/api\/v1\/(images|videos)\/\?.*limit=120/, (r) => r.continue({ url: r.request().url().replace("limit=120", "limit=3") }));
+await other.reload();
+await other.locator(".th").first().waitFor();
+say(await other.locator(".th .kept").count() >= 3 && await other.locator(".th.rest").count() === 1 && await other.getByRole("button", { name: "Older ones" }).isVisible(), "with more kept than one page holds, the newest is still there");
+
 // 10. Pictures from 0.7.0's boards.
 const old = await api("POST", "v1/boards/?board_name=New%20concept");
 const { current } = JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio"));   // always shown, whatever its board
