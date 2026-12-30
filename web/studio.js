@@ -34,7 +34,7 @@ const TOOLS = {
 const fresh = () => ({
   look: "lagoon", current: null, ref: null, batches: [],
   projects: {},           // project id → { current, ref, cover, opened, and name for the first one }
-  home: { tips: true, picture: null },
+  home: { tips: true, picture: null, newest: false },
   style: "semi-realistic", words: {},
   ask: { change: "", new: NEW_REQUEST, like: "", move: MOVE_REQUEST, angle: {} },
   opt: {
@@ -234,7 +234,8 @@ async function loadHome() {
   const shows = chosen && projects.some((p) => p.id === chosen.board) ? chosen : null;
   // The cards are in the order they were opened, so the newest picture can be in any of them.
   const newest = cards.map((p) => p.newest).filter(Boolean).reduce((a, b) => (a && a.at >= b.at ? a : b), null);
-  home = { cards, bytes, picture: shows || newest };
+  const slides = shows || S.home.newest ? [] : (await Promise.all(projects.map((p) => store.namesOn(p.id)))).flat();
+  home = { cards, bytes, slides, picture: shows || newest };
 }
 
 // Where you are is in the address, so the browser's own Back, a reload and a bookmark work: #project-<id>, or nothing for Home.
@@ -1431,9 +1432,9 @@ async function openSettings() {
       return button([sample, el("strong", {}, name), el("span", { class: "dim sm" }, note)], () => { S.look = id; save(); render(); draw(old); }, { "aria-pressed": String(S.look === id) });
     }))),
     el("div", { class: "stack" }, el("h3", {}, "Home"),
-      choices("home-picture", "The large picture", [["new", "The newest one"], ["mine", "One I choose"]], S.home.picture ? "mine" : "new", async (v) => {
+      choices("home-picture", "The large picture", [["all", "All of them, in turn"], ["new", "The newest one"], ["mine", "One I choose"]], S.home.picture ? "mine" : S.home.newest ? "new" : "all", async (v) => {
         const got = v === "mine" ? await pickPicture("Which picture for Home?") : null;
-        if (v === "new" || got) { S.home.picture = got?.name || null; save(); await refreshHome().catch(fail); }
+        if (v !== "mine" || got) { S.home.picture = got?.name || null; S.home.newest = v === "new"; save(); await refreshHome().catch(fail); }
         draw(old);
       }),
       tick("Show tips", S.home.tips, (v) => { S.home.tips = v; save(); render(); })),

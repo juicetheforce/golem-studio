@@ -43,15 +43,48 @@ function card(p, look, act) {
     button("⋯", () => act.options(p), { class: "options", "aria-label": `Options for ${p.name}`, title: "Rename, change the cover, delete" }));
 }
 
-/** `home`: { cards, picture, bytes }, or null while it's being read. `act`: { open, options, create, tipsOff }. */
+// The slideshow: a picture from any project, a new one every so often, each once before one comes back.
+const EVERY = 10000;
+let slides = [], upcoming = [], showing = null, timer = 0;
+const address = (name) => `/api/v1/images/i/${encodeURIComponent(name)}/full`;
+function nextSlide() {
+  upcoming = upcoming.filter((n) => slides.includes(n));
+  if (!upcoming.length) {
+    upcoming = slides.filter((n) => n !== showing);
+    for (let i = upcoming.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [upcoming[i], upcoming[j]] = [upcoming[j], upcoming[i]]; }
+  }
+  return upcoming.pop();
+}
+/** Fade to the next one, once it's here. */
+function advance() {
+  const box = $("home");
+  if (box.hidden || document.hidden || slides.length < 2) return;
+  const name = nextSlide(), img = el("img", { src: address(name), alt: "" });
+  img.decode().then(() => {
+    const hero = box.querySelector(".hero");
+    if (!hero || box.hidden || !slides.includes(name)) return;
+    showing = name;
+    hero.querySelectorAll("img").forEach((old) => setTimeout(() => old.remove(), 2000));
+    img.className = "fade";
+    hero.insertBefore(img, hero.querySelector(":scope > div"));
+  }).catch(() => {});           // gone meanwhile: the next turn brings another
+}
+function firstSlide(names) {
+  slides = names;
+  timer ||= setInterval(advance, EVERY);
+  if (!slides.includes(showing)) showing = slides.length ? nextSlide() : null;
+  return showing && address(showing);
+}
+
+/** `home`: { cards, picture, slides, bytes }, or null while it's being read. `act`: { open, options, create, tipsOff }. */
 export function drawHome(home, { look, tips }, act) {
   const box = $("home");
-  if (!home) { fill(box, el("div", { class: "hero" })); return; }
-  const { cards, picture, bytes } = home, sum = (k) => cards.reduce((n, p) => n + p[k], 0);
+  if (!home) { showing = null; fill(box, el("div", { class: "hero" })); return; }
+  const { cards, picture, bytes } = home, large = firstSlide(home.slides) || picture?.url, sum = (k) => cards.reduce((n, p) => n + p[k], 0);
   const total = (n, what) => el("div", {}, el("strong", {}, n), el("span", { class: "dim sm" }, what));
   const say = el("p", {}, TIPS[tip]);
   fill(box,
-    el("div", { class: "hero" }, picture ? el("img", { src: picture.url, alt: "", onerror: (e) => e.target.remove() }) : mark(look),
+    el("div", { class: "hero" }, large ? el("img", { src: large, alt: "", onerror: (e) => e.target.remove() }) : mark(look),
       el("div", {}, el("h1", {}, "Golem Studio"), el("p", { class: "dim" }, "From JuiceTheForce"))),
     el("div", { class: "below" },
       el("section", {}, el("h2", {}, "Projects"), el("div", { class: "projects" }, cards.map((p) => card(p, look, act)), button("New project", act.create, { class: "create" }))),

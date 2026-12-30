@@ -7,6 +7,8 @@ newer than what's installed.
 - One Update button: Maintenance → Updates now brings Golem Studio itself, InvokeAI and everything
   under them to the newest set that was tested together. No more installer by hand.
 - Rollback goes back to the whole previous version, not only InvokeAI.
+- The large picture on Home goes through all your pictures, a new one every ten seconds. Settings can
+  keep it on the newest one, or on one you choose.
 - InvokeAI keeps running while an update downloads and is tested. If that fails, nothing has changed.
 
 ## 0.8.7

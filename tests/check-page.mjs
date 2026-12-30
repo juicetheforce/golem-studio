@@ -702,6 +702,14 @@ await page.locator("#which").selectOption({ label: "Style tests" });
 await isTotal(6);
 await page.locator("#home-open").click();
 await page.locator(".hero img").waitFor();
+const heroOf = async () => decodeURIComponent((await page.locator(".hero img").last().getAttribute("src")).split("/i/")[1].split("/")[0]);
+const everything = [...await onBoard("Golem Studio"), ...await onBoard("Golem Studio: Style tests")].map((i) => i.image_name), slide = [await heroOf()];
+for (let i = 0; i < 60 && slide.length < 3; i++) { await wait(500); const now = await heroOf(); if (now !== slide.at(-1)) slide.push(now); }
+say(new Set(slide).size === 3 && slide.every((n) => everything.includes(n)), "the large picture on Home changes by itself, through the pictures of the projects");
+await button("Settings").click();
+await page.locator("#dialog").getByText("The newest one").click();
+await wait(700);
+await page.locator("#dialog").getByRole("button", { name: "Close" }).click();
 const newestOf = [...await onBoard("Golem Studio"), ...await onBoard("Golem Studio: Style tests")].reduce((a, b) => (a.created_at >= b.created_at ? a : b));
 say(!newestOf.starred && (await page.locator(".hero img").getAttribute("src")).includes(newestOf.image_name), "Home shows the newest picture of all the projects");
 await card("Style tests").getByRole("button", { name: /^Options/ }).click();

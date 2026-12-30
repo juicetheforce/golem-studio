@@ -93,6 +93,9 @@ export async function deleteProject(id) {
   await api("DELETE", `v1/boards/${encodeURIComponent(id)}?include_images=false`);
 }
 
+/** The names of all its pictures. */
+export const namesOn = async (id) => (await api("GET", `v1/images/names?board_id=${encodeURIComponent(id)}&is_intermediate=false`)).image_names;
+
 /** What Home shows of a project: how much is in it, a picture for its card (the newest kept one, if there is one) and its newest picture. */
 export async function peek(id) {
   const [[images, videos], [latest]] = await Promise.all([some(id, 1, true), some(id, 1, false)]);

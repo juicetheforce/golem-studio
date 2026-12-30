@@ -1,6 +1,6 @@
 # golem-studio progress (handoff)
 
-Last updated 2026-12-30 (0.8.6 is released, its rig check pending; 0.8.7 and 0.9.0 are built). Up to 0.5.0 the project was
+Last updated 2026-12-30 (0.8.7 is on the rig; 0.9.0 is built). Up to 0.5.0 the project was
 called local-ig; older entries below use the new name throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
@@ -144,6 +144,7 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 - **0.9.0**, built 2026-12-30, from the plan agreed on 2026-12-29: one Update button (PLAN.md §8). The installer now
   builds and tests before it stops anything, which also helps upgrades by hand. To check on the rig: install it by hand
   while the app is open and InvokeAI is on; then the release after it is the first real press of the button.
+  It also makes the large picture on Home a slideshow of all projects (the owner's idea, 2026-12-30).
 - **At the end:** a wiki stored with the tool, with "Learn more" in each "?".
 - Open idea for the owner: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the

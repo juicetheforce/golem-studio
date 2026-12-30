@@ -48,7 +48,8 @@ back to it from anywhere.
   projects at the top.
 - What's being drawn carries on when you open another project or go Home, and lands in the project you asked for it in.
 - There's one bin for all projects. A picture you take out of it goes into the project that's open.
-- **Settings** has the large picture on Home (the newest one, or one you choose) and turns the tips on or off.
+- **The large picture on Home** changes every ten seconds, through the pictures of all your projects. **Settings** can keep
+  it on the newest one, or on one you choose, and turns the tips on or off.
 - **On disk** counts everything InvokeAI has made, the bin included.
 
 ## Getting around
