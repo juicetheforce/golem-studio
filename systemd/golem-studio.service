@@ -17,6 +17,8 @@ Environment=TORCHINDUCTOR_CACHE_DIR=@GS_HOME@/cache/torchinductor TRITON_CACHE_D
 # models folder inside ~/golem-studio-models (Invoke only ever deletes model files inside that folder).
 Environment=INVOKEAI_HOST=0.0.0.0 INVOKEAI_OUTPUTS_DIR=@GS_OUTPUT@ INVOKEAI_MODELS_DIR=@GS_MODELS@/invoke
 Environment=INVOKEAI_LOG_FORMAT=plain
+# For the space used, on the studio page's Home.
+Environment=GOLEM_STUDIO_HOME=@GS_HOME@ GOLEM_STUDIO_USER=@GS_USER@ GOLEM_STUDIO_MODELS=@GS_MODELS@
 # No sign-in, as before InvokeAI 7, which turns it on by default: golem-studio's own calls (model sync,
 # queue, graceful stop) have no account. Set here because 7 writes `multiuser: true` into
 # invokeai.yaml, which 6.14 would otherwise obey after a rollback.

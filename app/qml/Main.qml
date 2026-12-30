@@ -33,6 +33,18 @@ ApplicationWindow {
         function onShowPage(p) { win.page = p }
     }
 
+    // An update or rollback closes the app and opens it again: go to the page that shows how it went.
+    Connections {
+        target: app
+        function onJobChanged() {
+            var k = app.job && app.job.kind
+            if (win.page === "overview" && !win.jobShown && (k === "update" || k === "rollback"))
+                win.page = k === "update" ? "updates" : "rollback"
+            win.jobShown = !!(app.job && app.job.kind)
+        }
+    }
+    property bool jobShown: false
+
     TitleBar {
         id: titleBar
         frameless: ctl.frameless

@@ -24,7 +24,10 @@ if [[ $url == */api/v1/app/version ]]; then
   exit 0
 fi
 [[ -f $STUB_DIR/offline ]] && exit 6
-if [[ $url == https://api.github.com/*/releases/latest ]]; then src=$STUB_DIR/downloads/latest
+if [[ $url == https://api.github.com/repos/juicetheforce/golem-studio/releases/latest ]]; then src=$STUB_DIR/downloads/latest-studio
+elif [[ $url == https://api.github.com/*/releases/latest ]]; then src=$STUB_DIR/downloads/latest
 else src="$STUB_DIR/downloads/$(basename "$url")"; fi
 [[ -f $src ]] || exit 22
-if [[ -n $out ]]; then cp "$src" "$out"; else cat "$src"; fi
+if [[ -n $out && -f $STUB_DIR/slow ]]; then   # half now, the rest a second later
+  head -c 1000 "$src" > "$out"; sleep 1; tail -c +1001 "$src" >> "$out"
+elif [[ -n $out ]]; then cp "$src" "$out"; else cat "$src"; fi

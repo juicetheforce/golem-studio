@@ -4,7 +4,7 @@ For future me, after a reformat of the rig or the laptop, and for installing, up
 removing golem-studio. Keep this in step with README.md and the guides in docs/. Using it is in the
 [README](README.md); models in [docs/MODELS.md](docs/MODELS.md).
 
-> **Status: v0.8.7 (InvokeAI 7), not yet checked on the rig** (0.8.6 is there now). Up to 0.5.0 this tool was called
+> **Status: v0.9.0 (InvokeAI 7), not yet checked on the rig**. Up to 0.5.0 this tool was called
 > local-ig. The installer doesn't upgrade local-ig: uninstall that first.
 
 ## Rig (Nobara)
@@ -20,7 +20,7 @@ and Noto Sans otherwise.
    from the repo's Releases page.
 2. **Run it.** The release notes show the exact command next to the download:
    ```bash
-   bash ~/Downloads/golem-studio-install-0.8.7.sh
+   bash ~/Downloads/golem-studio-install-0.9.0.sh
    ```
    That's all there is to it: nothing to extract.
    - It verifies its own contents by checksum first, and refuses if the file is damaged.
@@ -33,8 +33,8 @@ and Noto Sans otherwise.
    - It's safe to run again if it's interrupted, and it cleans up its temporary files.
    - A newer installer run the same way upgrades an existing install in place, keeping config
      and data: see [Upgrading](#upgrading).
-   - Later, the app's **Maintenance → Updates** moves to newer InvokeAI releases without a new
-     installer. See [Updating InvokeAI](#updating-invokeai-and-rolling-back).
+   - After this, the app's **Maintenance → Updates** gets newer versions; no more downloading by
+     hand. See [Updating](#updating-and-rolling-back).
 3. **Check it:** open **Golem Studio** from the app launcher and press **Start**. The studio page opens;
    get its models and make something by following [docs/STUDIO.md](docs/STUDIO.md). Then press **Stop**: the
    VRAM gauge drops back to what the desktop uses. **Maintenance → Verify** checks everything,
@@ -80,12 +80,12 @@ the release notes, next to the download.
 
 | To… | Do |
 |---|---|
-| **Install**, or **upgrade** an existing install | In a terminal: `bash ~/Downloads/golem-studio-install-0.8.7.sh` |
-| **Update InvokeAI** to its newest release (no new installer needed) | **Maintenance → Updates** |
-| Undo the last InvokeAI update or upgrade | **Maintenance → Rollback** |
-| **Uninstall** (keeps models, images, and Invoke's settings and database) | **Maintenance → Uninstall**, or `bash ~/Downloads/golem-studio-install-0.8.7.sh --uninstall` |
+| **Install**, or **upgrade** by hand | In a terminal: `bash ~/Downloads/golem-studio-install-0.9.0.sh` |
+| **Update** Golem Studio and everything under it | **Maintenance → Updates** |
+| Go back to the version before the last update | **Maintenance → Rollback** |
+| **Uninstall** (keeps models, images, and Invoke's settings and database) | **Maintenance → Uninstall**, or `bash ~/Downloads/golem-studio-install-0.9.0.sh --uninstall` |
 | Also delete models / images / settings | In the Uninstall dialog, untick what to delete and type the phrase it asks for |
-| Check a downloaded installer isn't damaged | `bash ~/Downloads/golem-studio-install-0.8.7.sh --check` |
+| Check a downloaded installer isn't damaged | `bash ~/Downloads/golem-studio-install-0.9.0.sh --check` |
 
 **Installing** sets up the InvokeAI version this release was tested with (7.0.1), and the Golem
 Studio app. It downloads:
@@ -109,40 +109,47 @@ against a SHA-256 checksum first, and refuses if the download is damaged. It nee
 ## Upgrading
 
 **Upgrading** means running a newer installer over an existing install. There's no uninstall
-first.
-- If InvokeAI is running, the upgrade stops it first and starts it again at the end.
-- If the app is open, it's closed for the upgrade and opened again afterwards, the way it was.
+first. From 0.9.0 on, the app's Updates page downloads the installer and runs it for you; by hand
+does the same.
+- Everything that takes long or can fail comes first, while InvokeAI and the app keep running: the
+  downloads, and if the installer's tested InvokeAI is newer than yours, building it next to the
+  current one and testing it. If any of that fails, nothing has changed.
+- Then InvokeAI is stopped if it's running, the files are switched, and it's started again.
+- If the app is open, it's closed for the switch and opened again afterwards, the way it was.
   Closing it doesn't touch InvokeAI.
 - It updates golem-studio's own files and never touches your config, models, images, workflows or
   settings.
-- If the installer's tested InvokeAI is newer than yours, it's built next to the current one,
-  smoke-tested and switched to. The previous one is kept for Rollback.
+- The installers of this version and the one before are kept in `~/golem-studio/installers`, for Rollback.
 - It never downgrades a newer InvokeAI that an update installed.
 - **From local-ig (0.5.0 or older):** there's no upgrade. Uninstall it first with its own installer,
   then install Golem Studio. It uses new folders and doesn't look at the old ones. A Stream Deck
   key or taskbar pin for the old app has to be made again (step 9 under Rig, above).
 
-## Updating InvokeAI and rolling back
+## Updating and rolling back
 
-**Updating InvokeAI** (Maintenance → Updates) moves to its newest release between installers. The
-app checks for one each time it starts and shows a badge; it never applies anything by itself.
-1. The Updates page shows what would change:
-   - the InvokeAI version, release date and link, and the highlights of Invoke's release notes;
-   - a **driver check**: whether the rig's NVIDIA driver can run the new PyTorch CUDA build.
-     Nobara's drivers lag a little behind, and if the driver is too old, or golem-studio doesn't know
-     what the new build needs, **Update now** is disabled and the page says why;
-   - the Python version;
-   - the packages that change, key ones first. The versions come from that release's **own lock
-     file** from Invoke, the set Invoke tested and its launcher installs, and the InvokeAI
-     package's hash from PyPI.
-2. **Update now** builds the new version next to the running one and smoke-tests it on a spare
-   port, while InvokeAI keeps running. Only if the test passes does it switch: it waits for
-   Invoke's queue to finish (the Overview offers to cancel it instead), stops InvokeAI, switches,
-   and starts it again. Closing the app doesn't interrupt it.
-3. Invoke upgrades its database the first time a new version starts, so golem-studio backs the
-   database up first. The previous version stays installed: **Rollback** switches back and
-   restores that backup. Images made after the update keep their files, but the restored gallery
-   won't list them.
+**Updating** (Maintenance → Updates) brings everything to the newest set that was tested together:
+Golem Studio itself, InvokeAI and its packages, and the tools under them. The app checks when it starts
+and shows a badge; it never applies anything by itself. The NVIDIA driver, Nobara and your models
+aren't part of it.
+1. The page shows what's new since your version, whether InvokeAI changes, and whether the NVIDIA
+   driver is new enough. Nobara's drivers lag a little behind; if the driver is too old, **Update**
+   can't be pressed and the page says why.
+2. **Update** downloads the installer from this repo's GitHub releases, compares it with the checksum
+   GitHub lists, and runs it: see [Upgrading](#upgrading). It waits for running pictures before it stops
+   InvokeAI (the Overview offers to cancel them instead). The app closes and opens again; closing it
+   yourself doesn't interrupt the update.
+
+**InvokeAI by itself:** if a newer InvokeAI is out than the one Golem Studio was tested with, the page says
+so. **Look at it** shows what changes, and **Update InvokeAI** installs it anyway. Waiting for the next
+Golem Studio is safer: its page depends on InvokeAI's insides.
+
+**Rollback** (Maintenance → Rollback) goes back to the version before the last update: Golem Studio with the
+InvokeAI it had, or InvokeAI alone if that was the last thing you updated.
+- If InvokeAI didn't change, your pictures and projects stay exactly as they are.
+- If it did, its database from the day of the update is put back, because an older InvokeAI may not read
+  the newer one. Pictures made since then keep their files, but Golem Studio won't list them. The page
+  says which of the two it is before you press.
+- Only one step back is kept. Rolling back twice brings the newer version back.
 
 ## Uninstalling
 
@@ -203,7 +210,8 @@ cd app && FAKE_GS_SCENARIO=/tmp/gs-scenarios/generating.json GOLEM_STUDIO_CLI=$P
 
 Give the end-to-end test a work dir on a real disk, not `/tmp`, which is RAM on Fedora.
 
-Moving to a newer InvokeAI needs no release: on the rig, use the app's **Maintenance → Updates**.
+A newer InvokeAI reaches the rig with the next Golem Studio release, tested with it. The Updates page also offers it
+by itself, marked as not tested yet.
 
 Changing the *tested* versions the installer sets up:
 1. Check upstream: `gh release list -R invoke-ai/InvokeAI`, and the release's `pins.json` for its

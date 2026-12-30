@@ -44,13 +44,16 @@ usage: golem-studio <command>     (the Golem Studio app runs these; add --events
                              move model files into ~/golem-studio-models/<folder> (a copy is checked
                              before the original goes), with their preview images; then sync
   models dismiss <file>…     don't offer these Downloads files again
-  update [--check [--json] [--quick]] [--yes] [--when-idle | --cancel-queue]
-                             move to the newest InvokeAI release: shows what would change, asks,
-                             then builds it next to the current one, tests it, and switches
+  update [--invoke] [--check [--json] [--quick]] [--yes] [--when-idle | --cancel-queue]
+                             move to the newest Golem Studio release, with the InvokeAI it was tested
+                             with: shows what would change, asks, then builds what's new next to the
+                             current version, tests it, and switches
                              --check  only show what would change   --yes  apply without asking
-  releases --json            the current and previous InvokeAI release (for rollback)
+                             --invoke InvokeAI alone, to its newest release, even if this Golem
+                                      Studio wasn't tested with it
+  releases --json            the current and previous versions (for rollback)
   rollback [--when-idle | --cancel-queue]
-                             switch back to the previous InvokeAI release
+                             switch back to the version before the last update
   logs [-n N] [--follow] [--json]
                              InvokeAI's log (the service journal)
   open [studio|invoke|images|models]
@@ -425,11 +428,37 @@ cmd_status() {
   if unit_active; then echo on; return 0; else echo off; return 1; fi
 }
 
+# The kept installer of the version the last Golem Studio update replaced, or empty.
+kept_installer() {
+  local f; f=$GS_HOME/installers/golem-studio-install-$(before VERSION).sh
+  if [[ -f $f ]]; then echo "$f"; fi
+}
+
+# Run a Golem Studio installer (an update, or a rollback to the kept one). It builds and tests first,
+# then stops InvokeAI, switches, and starts it again. This script and its lib/ are replaced
+# meanwhile, which is safe: install writes new files, and bash keeps reading the old one.
+run_installer() {  # <file> <stop options> [<releases/id to go back to>]
+  local rc=0
+  env EVENTS="$EVENTS" GOLEM_STUDIO_STOP_OPTS="$2" GOLEM_STUDIO_BACK_TO="${3:-}" bash "$1" || rc=$?
+  return "$rc"
+}
+
+# Back to the version before the last update: Golem Studio, with the InvokeAI it ran, if that's what
+# changed last; else InvokeAI alone.
 cmd_rollback() {
   local stop_opts=() arg was_on=0
   for arg in "$@"; do
     case $arg in --when-idle|--cancel-queue) stop_opts+=("$arg") ;; *) usage >&2; exit 64 ;; esac
   done
+  local file rc=0; file=$(kept_installer)
+  if [[ -n $file ]]; then
+    local version; version=$(before VERSION)
+    log "Going back to Golem Studio $version…"
+    run_installer "$file" "${stop_opts[*]}" "$(before RELEASE)" || rc=$?
+    (( rc == 0 )) || exit "$rc"          # the installer has said why
+    notify normal "Golem Studio rolled back" "Now on $version"
+    return 0
+  fi
   local prev; prev=$(release_target previous)
   [[ -n $prev && -d $GS_HOME/$prev ]] || die "no previous release to roll back to"
   if unit_active; then
@@ -440,7 +469,7 @@ cmd_rollback() {
   ev_step switch 2 2 "Switching back to InvokeAI $(release_version "$prev") and restoring its database"
   rollback_release
   notify normal "golem-studio rolled back" "Now on InvokeAI $(release_version "$(release_target current)")"
-  (( was_on )) && log "It was running; start it again with: golem-studio start"
+  (( was_on )) && cmd_start --force
   return 0
 }
 
@@ -457,9 +486,19 @@ cmd_releases() {
       "$(json_str "$(release_info "$rel" PYTHON)")" "$(json_str "$(release_info "$rel" BUILT)")" \
       "$(json_num "$(du -sm "$GS_HOME/$rel" 2>/dev/null | cut -f1)")" "$db_at"
   }
-  # previous's database copy is the one rollback restores (taken when current replaced it).
-  printf '{"current":%s,"previous":%s}\n' "$(release_json "$(release_target current)")" \
-    "$(release_json "$(release_target previous)")"
+  # "studio" and "previous_studio": the Golem Studio versions. "restores_db" is false when rolling back
+  # leaves InvokeAI, and so its database, as they are. Otherwise previous's database copy is the one
+  # rollback restores (taken when current replaced it).
+  local studio prev prev_studio restores=true
+  studio=$(cat "$GS_HOME/VERSION" 2>/dev/null || true)
+  prev=$(release_target previous) prev_studio=$studio
+  if [[ -n $(kept_installer) ]]; then
+    prev=$(before RELEASE) prev_studio=$(before VERSION)
+    [[ $prev == "$(release_target current)" ]] && restores=false
+  fi
+  printf '{"current":%s,"previous":%s,"studio":%s,"previous_studio":%s,"restores_db":%s}\n' \
+    "$(release_json "$(release_target current)")" "$(release_json "$prev")" \
+    "$(json_str "$studio")" "$(json_str "$prev_studio")" "$restores"
 }
 
 # Show what an update changes between two package lists: changed, added and removed.
@@ -478,7 +517,134 @@ pkg_diff() {  # <old list> <new list>
         }'
 }
 
+# github_latest <owner/repo> — the newest release's JSON, or fail.
+github_latest() { curl -fsSL -m 20 "https://api.github.com/repos/$1/releases/latest"; }
+json_field() { grep -oE "\"$1\": *\"[^\"]+\"" <<<"$2" | head -1 | cut -d'"' -f4 || true; }
+
+# An InvokeAI newer than both the installed one and <tested version>, as JSON; null if there's none or
+# GitHub doesn't answer (the Golem Studio check has said so by then).
+invoke_ahead() {  # <tested version>
+  local api latest cur
+  cur=$(release_version "$(release_target current)")
+  api=$(github_latest "$INVOKE_REPO" 2>/dev/null) || api=""
+  latest=$(json_field tag_name "$api"); latest=${latest#v}
+  if [[ -n $latest ]] && version_lt "$cur" "$latest" && version_lt "$1" "$latest"; then
+    printf '{"current":%s,"latest":%s,"tested":%s,"published":%s,"url":%s}' "$(json_str "$cur")" \
+      "$(json_str "$latest")" "$(json_str "$1")" "$(json_str "$(json_field published_at "$api")")" \
+      "$(json_str "https://github.com/$INVOKE_REPO/releases/tag/v$latest")"
+  else
+    printf null
+  fi
+}
+
+# The update button: move to the newest Golem Studio release, a set that was tested together (the
+# app, the page, InvokeAI and its packages, uv, the Pythons). Its installer does the work.
+# With --invoke: InvokeAI alone, to its newest release, tested with Golem Studio or not.
 cmd_update() {
+  local check=0 yes=0 json=0 quick=0 stop_opts=() arg rest=() invoke=0
+  for arg in "$@"; do if [[ $arg == --invoke ]]; then invoke=1; else rest+=("$arg"); fi; done
+  if (( invoke )); then cmd_update_invoke "${rest[@]}"; return; fi
+  for arg in "$@"; do
+    case $arg in
+      --check) check=1 ;;
+      --yes) yes=1 ;;
+      --json) json=1; check=1 ;;
+      --quick) quick=1; check=1 ;;
+      --when-idle|--cancel-queue) stop_opts+=("$arg") ;;
+      *) usage >&2; exit 64 ;;
+    esac
+  done
+  # JSON goes to the real stdout (fd 3); the progress lines go to stderr.
+  if (( json )); then exec 3>&1 1>&2; fi
+  [[ -f $GS_HOME/$GS_MARKER && -n $(release_target current) ]] || die "golem-studio is not installed"
+
+  local cur api latest published url newer=true
+  cur=$(cat "$GS_HOME/VERSION")
+  ev_step download 1 5 "Downloading the new Golem Studio and checking the file"
+  api=$(github_latest "$GS_REPO") || die "could not ask GitHub for the newest Golem Studio; is the machine online?"
+  latest=$(json_field tag_name "$api"); latest=${latest#v}
+  [[ $latest =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "could not read the newest Golem Studio release from GitHub"
+  published=$(json_field published_at "$api")
+  url=https://github.com/$GS_REPO/releases/tag/v$latest
+  version_lt "$cur" "$latest" || newer=false
+
+  if (( quick )) || [[ $newer == false ]]; then
+    if (( json )); then
+      local ahead=null
+      (( quick )) || ahead=$(invoke_ahead "$(sed -n 's/^INVOKE_VERSION=//p' "$GS_HOME/versions.env")")
+      printf '{"update":%s,"current":%s,"latest":%s,"published":%s,"url":%s,"invoke_ahead":%s}\n' "$newer" \
+        "$(json_str "$cur")" "$(json_str "$latest")" "$(json_str "$published")" "$(json_str "$url")" "$ahead" >&3
+    elif [[ $newer == false ]]; then
+      log "Golem Studio $cur is the newest release; nothing to update."
+    else
+      log "Golem Studio $latest is available (installed: $cur). See: golem-studio update --check"
+    fi
+    return 0
+  fi
+
+  # The installer is small, so the preview reads the real one. It has to match the checksum GitHub
+  # lists for it, and to be the version the release says. Each run has a folder of its own: the app can
+  # look for updates while another update is downloading.
+  local name=golem-studio-install-$latest.sh file sha
+  local work=$GS_HOME/work/studio-$latest.$$ tree
+  file=$work/$name
+  sha=$(grep -oE '"digest": *"sha256:[0-9a-f]{64}"' <<<"$api" | grep -oE '[0-9a-f]{64}' || true)
+  [[ $sha =~ ^[0-9a-f]{64}$ ]] || die "GitHub lists no single checksum for Golem Studio $latest; not downloaded"
+  mkdir -p "$work"
+  at_exit "rm -rf '$work'"
+  download "https://github.com/$GS_REPO/releases/download/v$latest/$name" "$sha" "$file"
+
+  tree=$work/golem-studio-$latest
+  sed '1,/^__GOLEM_STUDIO_PAYLOAD_BELOW__$/d' "$file" | tar -xz -C "$work" 2>/dev/null \
+    || die "the downloaded Golem Studio $latest can't be read; nothing was changed"
+  new() { sed -n "s/^$1=//p" "$tree/versions.env"; }
+  [[ $(new GOLEM_STUDIO_VERSION) == "$latest" ]] || die "the downloaded file isn't Golem Studio $latest; nothing was changed"
+
+  # The same rule as the installer: InvokeAI only ever moves forward.
+  local engine engine_now engine_new lock
+  engine=$(release_target current)
+  engine_now=$(release_version "$engine") engine_new=$(new INVOKE_VERSION)
+  lock=$tree/lock/invokeai-$engine_new.txt
+  if version_lt "$engine_new" "$engine_now" ||
+     { [[ $engine_new == "$engine_now" ]] && [[ $(release_info "$engine" SOURCE) == update ]]; }; then
+    engine_new=$engine_now lock=$GS_HOME/$engine/requirements.lock
+  fi
+  pkg_versions "$GS_HOME/$engine/requirements.lock" > "$work/old"
+  pkg_versions "$lock" > "$work/new"
+
+  local out=() preview drv; drv=$(driver_version)
+  (( json )) && out=(--json --invoke-ahead "$(invoke_ahead "$(new INVOKE_VERSION)")")
+  preview=$("$HELPER_PY" "$here/../lib/studio_update.py" --current "$cur" --latest "$latest" \
+    --published "$published" --url "$url" --changes "$tree/CHANGES.md" \
+    --invoke-current "$engine_now" --invoke-new "$engine_new" --old "$work/old" --new "$work/new" \
+    --python-old "$(release_info "$engine" PYTHON)" --python-new "$(new PYTHON_VERSION)" \
+    --driver-installed "$drv" --driver-needs "$(new MIN_DRIVER_MAJOR)" "${out[@]}") \
+    || die "could not put the update preview together"
+  if (( json )); then printf '%s\n' "$preview" >&3; return 0; fi
+  printf '%s\n' "$preview"
+  if [[ -z $drv ]] || (( ${drv%%.*} < $(new MIN_DRIVER_MAJOR) )); then
+    die "not applied: Golem Studio $latest needs NVIDIA driver $(new MIN_DRIVER_MAJOR) or newer"
+  fi
+  (( check )) && return 0
+  if (( ! yes )); then
+    [[ -t 0 ]] || die "not applied: run 'golem-studio update' in a terminal to confirm, or add --yes"
+    local answer
+    read -r -p "Apply this update? [y/N] " answer
+    [[ $answer == [yY]* ]] || { log "Not applied."; return 0; }
+  fi
+
+  take_lock update
+  local rc=0
+  run_installer "$file" "${stop_opts[*]}" || rc=$?
+  if (( rc == 0 )); then
+    notify normal "Golem Studio updated" "Now on $latest. Maintenance → Rollback goes back to $cur."
+  elif (( rc != 3 )); then
+    notify critical "Golem Studio update failed" "Still on $(cat "$GS_HOME/VERSION"). The Updates page says why."
+  fi
+  return "$rc"
+}
+
+cmd_update_invoke() {
   local check=0 yes=0 json=0 quick=0 stop_opts=() arg
   for arg in "$@"; do
     case $arg in
@@ -517,7 +683,7 @@ cmd_update() {
     elif [[ $newer == false ]]; then
       log "InvokeAI $cur_version is the newest release; nothing to update."
     else
-      log "InvokeAI $latest is available (installed: $cur_version). See: golem-studio update --check"
+      log "InvokeAI $latest is available (installed: $cur_version). See: golem-studio update --invoke --check"
     fi
     return 0
   fi
@@ -584,7 +750,7 @@ EOF
   (( driver_ok )) || die "not applied: the NVIDIA driver is too old for InvokeAI $latest's PyTorch build"
   (( check )) && return 0
   if (( ! yes )); then
-    [[ -t 0 ]] || die "not applied: run 'golem-studio update' in a terminal to confirm, or add --yes"
+    [[ -t 0 ]] || die "not applied: run 'golem-studio update --invoke' in a terminal to confirm, or add --yes"
     local answer
     read -r -p "Apply this update? [y/N] " answer
     [[ $answer == [yY]* ]] || { log "Not applied."; return 0; }
@@ -601,6 +767,7 @@ EOF
   if unit_active; then was_on=1; cmd_stop "${stop_opts[@]}"; fi
   ev_step switch 5 5 "Switching to InvokeAI $latest$( (( was_on )) && echo ' and starting it again')"
   switch_release "$id"
+  rm -f "$GS_BEFORE"      # Rollback now undoes this, not the last Golem Studio update
   log "Switched to InvokeAI $latest (previous: $cur_version, for golem-studio rollback)."
   (( was_on )) && cmd_start --force
   notify normal "InvokeAI updated" "Now on $latest. Back to $cur_version: golem-studio rollback"
@@ -685,6 +852,8 @@ cmd_verify() {
   echo "install:   $GS_HOME ($(cat "$GS_HOME/VERSION" 2>/dev/null || echo '?'))"
   echo "current:   $(release_target current)"
   echo "previous:  $(release_target previous)"
+  echo "back to:   $([[ -n $(kept_installer) ]] && echo "Golem Studio $(before VERSION) with $(before RELEASE)" || echo "the previous InvokeAI, if there is one")"
+  echo "updates:   $(json_field tag_name "$(github_latest "$GS_REPO" 2>/dev/null || true)") is the newest on GitHub"
   echo "unit:      $(systemctl --user is-enabled "$GS_UNIT" 2>&1 || true) / $(systemctl --user is-active "$GS_UNIT" 2>&1 || true)  (expect: static / …)"
   echo "status:    $(cmd_status || true)"
   echo "port:      $PORT"
@@ -780,8 +949,15 @@ verify_json() {
   if tray_host; then check tray ok "Plasma's tray is available" "StatusNotifierWatcher"
   else check tray warn "No tray found" "closing the window minimises it instead"; fi
 
+  # The update button needs GitHub: is it reachable from here, and what's the newest there?
+  local newest
+  newest=$(json_field tag_name "$(github_latest "$GS_REPO" 2>/dev/null || true)"); newest=${newest#v}
+  if [[ -z $newest ]]; then check updates warn "GitHub isn't answering, so updates can't be checked" "api.github.com/repos/$GS_REPO"
+  else check updates ok "Updates can be checked" "newest Golem Studio: $newest"; fi
+
   local prev; prev=$(release_target previous)
-  if [[ -n $prev && -d $GS_HOME/$prev ]]; then check rollback ok "Previous version kept for rollback" "$(release_version "$prev")"
+  if [[ -n $(kept_installer) ]]; then check rollback ok "Previous version kept for rollback" "Golem Studio $(before VERSION)"
+  elif [[ -n $prev && -d $GS_HOME/$prev ]]; then check rollback ok "Previous version kept for rollback" "InvokeAI $(release_version "$prev")"
   else check rollback info "No earlier version kept yet" "one is kept after the first update"; fi
 
   local IFS=,
@@ -806,7 +982,7 @@ job_run() {
   printf '%s\n' "$*" > "$GS_JOBS/$id.cmd"
   # The user manager's environment isn't the caller's: pass on where things are, golem-studio's own
   # overrides, and anything named in GOLEM_STUDIO_JOB_ENV (the end-to-end test's stubs).
-  for v in HOME PATH XDG_CONFIG_HOME XDG_DATA_HOME TMPDIR $(compgen -e | grep '^GOLEM_STUDIO_' || true) ${GOLEM_STUDIO_JOB_ENV:-}; do
+  for v in HOME PATH XDG_CONFIG_HOME XDG_DATA_HOME TMPDIR DISPLAY WAYLAND_DISPLAY XAUTHORITY $(compgen -e | grep '^GOLEM_STUDIO_' || true) ${GOLEM_STUDIO_JOB_ENV:-}; do
     [[ -n ${!v+x} ]] && env+=("--setenv=$v=${!v}")
   done
   systemd-run --user --quiet --collect --unit="golem-studio-job-$id" -p KillMode=process \
@@ -824,8 +1000,9 @@ job_list() {
     if [[ -f $GS_JOBS/$id.exit ]]; then state="done"; code=$(cat "$GS_JOBS/$id.exit")
     elif systemctl --user is-active --quiet "golem-studio-job-$id.service" 2>/dev/null; then state=running; code=""
     else state=lost; code=""; fi
-    items+=("$(printf '{"id":%s,"command":%s,"started":%s,"state":%s,"exit":%s,"events":%s}' \
+    items+=("$(printf '{"id":%s,"command":%s,"started":%s,"ended":%s,"state":%s,"exit":%s,"events":%s}' \
       "$(json_str "$id")" "$(json_str "$(cat "$f")")" "$(json_num "$(date -r "$f" +%s)")" \
+      "$(json_num "$(date -r "$GS_JOBS/$id.exit" +%s 2>/dev/null || true)")" \
       "$(json_str "$state")" "$(json_num "$code")" "$(json_str "$GS_JOBS/$id.jsonl")")")
   done
   local IFS=,

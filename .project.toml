@@ -1,14 +1,14 @@
 name = "Golem Studio"
 summary = "From concept art to finished game asset on the gaming rig: InvokeAI as an on/off systemd user service, run from a desktop app."
 stage = "live"
-next = "Check 0.8.6 on the rig (picks on armour, Copy closely), then release 0.8.7 and check that Home opens and everything from before is in the first project."
+next = "Install 0.9.0 by hand one last time; the release after it is the first the update button can fetch. Then the scythe."
 category = "Homelab"
 paused = false
 focus = false
 notes = """
-Called local-ig up to 0.5.0. 0.8.6 is released: better picks with Smaller and Bigger, Reference picture in New picture, and explanations behind a "?". Its rig check is pending.
-0.8.7 is built: a home page, and separate projects with their own pictures.
-Order after that: one update button, then the scythe from start to finish (GLB, tested in Godot). A wiki stored with the tool comes at the end.
+Called local-ig up to 0.5.0. 0.8.7 is on the rig: a home page, separate projects, and picks the owner calls much better.
+0.9.0 is built: one Update button for Golem Studio, InvokeAI and everything under them, Rollback to the whole previous version, and a slideshow of all projects on Home.
+Next: the scythe from start to finish (GLB, tested in Godot). A wiki stored with the tool comes at the end.
 Nothing starts at boot or login; everything lives under $HOME and nothing runs with sudo. The rig installs only from a release installer.
 Open idea: on import, rename a LoRA's <name>.preview.png to <name>.png so Invoke uses it as the thumbnail.
 """

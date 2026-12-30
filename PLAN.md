@@ -7,7 +7,7 @@ Status: **v0.2.0 (InvokeAI) released and proven on the rig and from the laptop (
 Admin app (§16) released as 0.3.0 and passed on the rig (2026-09-28). Model import
 (docs/IMPORT-PLAN.md), the docs restructure and the app icon released as 0.4.0 and passed on the
 rig (2026-09-28). 0.6.0 moved to InvokeAI 7 and the new name and passed on the rig (2026-12-29).
-0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the rig; 0.8.2 to 0.8.7 add to it.**
+0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the rig; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8).**
 Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; the versions in §3 were checked again on 2026-12-29.
 
@@ -65,6 +65,7 @@ from PyTorch's index, a different file than the lock's, which is why 0.5.0 faile
   releases/invokeai-<ver>-<lockhash>/.venv   one venv per release; .release, requirements.lock
   current  -> releases/…             what the service runs
   previous -> releases/…             rollback target (only one previous kept)
+  installers/                        this version's installer and the previous one's, for rollback
   backups/invokeai.db.<release>      database snapshot taken before each switch
   config/golem-studio.conf               port, GPU thresholds, AUTO_SYNC_MODELS
 
@@ -164,23 +165,36 @@ the unit sets `INVOKEAI_MULTIUSER=false`.
   `install.sh`, or `uninstall.sh` with `--uninstall`. It removes the temp dir on exit.
   `--check` verifies only.
 - The release notes carry the install, update and uninstall commands.
-- The private repo is never contacted from the rig.
+- The rig fetches nothing else from the repo, which is public since 2026-12-29.
 
 **install.sh** is idempotent, safe to re-run, and upgrades in place:
 1. Preflight: the required commands exist, the NVIDIA driver is ≥ 580, and it's not run as root.
-2. On an existing install, stop the service if it's running; start it again at the end.
+2. Prepare, while everything keeps running: steps 4 and 5, the app's packages in a folder beside the current one, and the icon
+   font. A failure here leaves the install as it was. Then stop the service, close the app, do steps 3 and 6, and
+   start both again.
 3. Install golem-studio's own files. `golem-studio.conf` and `invokeai.yaml` are written **only if
    absent**. Create the model folders, `invoke/` and the images folder.
 4. Ensure uv (downloaded, sha256 checked) and the Python it manages.
 5. Decide on the InvokeAI release:
    - Build it if there's none yet, or the installer's tested version is newer.
-   - Keep the current one if it came from `golem-studio update` and is the same or newer; an
+   - Keep the current one if it came from `golem-studio update --invoke` and is the same or newer; an
      installer never downgrades.
    - Building means: `uv venv` with Python 3.12, `uv pip sync --require-hashes` from the lock, a
-     smoke test, then the switch.
+     smoke test with the installer's own page and server.
 6. Install the unit (never enabled), the launcher and the `~/.local/bin` symlink.
+7. Keep this installer in `installers/`, with the one of the version it replaced; `state/before-update` names that version and its
+   InvokeAI.
 
-**`golem-studio update`** moves to InvokeAI's newest release without a new installer:
+**`golem-studio update`** (0.9.0) moves to the newest Golem Studio release:
+1. It asks the GitHub API for this repo's latest release, and stops if that isn't newer.
+2. It downloads the installer (about 260 KB) and compares it with the checksum GitHub lists. No checksum, a different one, or a
+   file that says it's another version: refused.
+3. **Preview**, read from the installer itself: the sections of CHANGES.md newer than what's installed, InvokeAI old → new, the
+   package changes, and the driver check. An InvokeAI newer than the tested set is reported apart.
+4. It runs the installer, as in the list above, and passes on its five steps for the app. The app closes and reopens;
+   the update is a job of its own, so that doesn't interrupt it, and the reopened app shows how it went.
+
+**`golem-studio update --invoke`** moves InvokeAI alone to its newest release, tested with Golem Studio or not:
 1. It asks the GitHub API for `invoke-ai/InvokeAI`'s latest release, and stops if that isn't newer.
 2. `lib/invoke-lock.sh` builds the new lock from **that release's own `uv.lock`**, the set Invoke
    tested and its launcher installs, plus the wheel hash from PyPI. It also reads the release's
@@ -214,7 +228,9 @@ the unit sets `INVOKEAI_MULTIUSER=false`.
   1. Back up `invokeai.db` (+ `-wal`/`-shm`) for the outgoing release. The service is stopped
      at this point, and a newer Invoke migrates the database on its first start.
   2. Point `previous` at the old release and `current` at the new one, then prune the rest.
-- **Rollback** swaps the links back and restores that release's database backup.
+- **Rollback** undoes the last change. If that was a Golem Studio update, it runs the kept installer of the version before, and
+  if InvokeAI changed with it, swaps the links back and restores that release's database backup. If it was
+  InvokeAI alone, only that. Without a change of InvokeAI the database is left alone.
 
 **uninstall.sh** is also available as `golem-studio uninstall` and
 `bash golem-studio-install-<v>.sh --uninstall`.
@@ -305,7 +321,7 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
 7. ✅ **Model import built on the laptop, 2026-09-28** (docs/IMPORT-PLAN.md, with the owner's
    answers): `inspect --json`, `models scan`, `models import`, `models dismiss`; the Add models
    dialog, the Overview's Downloads line, the Models page (2a). Docs restructured: a short
-   README and guides in docs/. Tests: 150 bats tests, 20 app tests, the end-to-end import step.
+   README and guides in docs/. Tests: 168 bats tests, 25 app tests, the end-to-end import step.
    Released as 0.4.0 (pre-release); its rig checks are in IMPORT-PLAN.md §6.
 8. ✅ **App icon** (0.4.0): the design's sparkle on Nocturne's dark tile with an accent outline
    (variant A of three the owner was shown), `desktop/golem-studio.svg`, for the launcher and the
@@ -325,7 +341,7 @@ tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send
 | On the laptop | Only on the rig |
 |---|---|
 | shellcheck on everything | Real CUDA with torch cu130 on the rig's driver |
-| 150 bats tests: control script, installer, upgrade, update with the driver check, rollback with DB restore, uninstall, models sync, model inspect/scan/import, the queue and graceful stops, jobs, the app's install/upgrade/removal | VRAM freed after stop (`nvidia-smi`) |
+| 168 bats tests: control script, installer, upgrade, the update button and back, update with the driver check, rollback with DB restore, uninstall, models sync, model inspect/scan/import, the queue and graceful stops, jobs, the app's install/upgrade/removal | VRAM freed after stop (`nvidia-smi`) |
 | 22 app tests (`scripts/test-app.sh`): close/quit rules, graceful stops, jobs, single instance, Add models, the tray drawing the icon's sparkle, every screen loading warning-free | The tray, notifications and the window on the rig's Plasma; the Stream Deck launching the app; dropping files from Dolphin |
 | `scripts/check-lock.sh`: the rig's CUDA packages and the app's really install, every hash verified; `scripts/audit.py`: known vulnerabilities | GPU-busy threshold against a real game |
 | `scripts/e2e-cpu.sh`, with CPU torch and real systemd (below) | Your real checkpoints: identification, v-pred, generation quality |
@@ -434,6 +450,7 @@ when the phase starts.
 | **Picture stacks (0.8.3)** | Kept pictures and a stack per set in the strip, and the family of the picture on screen; 0.8.4: stacks spread out in their row, the family sits under the editor, and an edit history (§18) | **Done.** 0.8.4 passed on the rig 2026-12-30 |
 | **Pick a piece (0.8.5)** | A loose box or a click paints a thing along its own edges, for changing a part (§18) | Built 2026-12-30; took too much on the rig, so 0.8.6 picks better |
 | **Home and projects (0.8.7)** | A home page, and separate projects with their own pictures (§18) | Built 2026-12-30; rig check pending |
+| **The update button (0.9.0)** | One button for Golem Studio, InvokeAI and what is under them, and back to the whole version before (§8) | Built 2026-12-30; the first real press needs a release after it |
 | Later | Ultrawide wallpapers (§12), reworked as a Canvas procedure | Not started |
 
 ## 15. How the InvokeAI switch was decided (2026-09-28)

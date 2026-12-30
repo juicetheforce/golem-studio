@@ -27,33 +27,50 @@ def page_file(path, web=WEB):
     return file if file.startswith(root + os.sep) and os.path.isfile(file) else None
 
 
-def folder_size(folder):
-    """The bytes of every file in a folder. One that goes away meanwhile counts for nothing."""
+def folder_size(folder, seen=None):
+    """The bytes of every file in a folder. One that goes away meanwhile counts for nothing.
+
+    seen: the files counted already. uv links the same file into its cache and into each release,
+    and one folder can lie inside another; both take the space once."""
+    seen = set() if seen is None else seen
     total = 0
     for base, _, names in os.walk(folder):
         for name in names:
             try:
-                total += os.lstat(os.path.join(base, name)).st_size
+                file = os.lstat(os.path.join(base, name))
             except OSError:
-                pass
+                continue
+            if (file.st_dev, file.st_ino) not in seen:
+                seen.add((file.st_dev, file.st_ino))
+                total += file.st_size
     return total
 
 
-def outputs():
-    """The folder InvokeAI saves pictures and clips in."""
+def space(folders):
+    """The bytes of each kind of folder: {kind: [folder, …]} → {kind: bytes}. No file counts twice."""
+    seen = set()
+    return {kind: sum(folder_size(f, seen) for f in some) for kind, some in folders.items()}
+
+
+def folders():
+    """Where everything is. The service names Golem Studio's own folders; without it only InvokeAI's are known."""
     from invokeai.app.services.config import get_config
-    return str(get_config().outputs_path)
+    config = get_config()
+    program = [os.environ[k] for k in ("GOLEM_STUDIO_HOME", "GOLEM_STUDIO_USER") if os.environ.get(k)]
+    return {"pictures": [str(config.outputs_path)],
+            "models": [os.environ.get("GOLEM_STUDIO_MODELS") or str(config.models_path)],
+            **({"program": program} if program else {})}
 
 
 class Studio:
     """ASGI: /studio and /studio/… from the web folder, everything else to InvokeAI.
 
-    pictures: gives the folder InvokeAI saves pictures and clips in. /studio/size says how much is in it."""
+    folders: gives the folders by kind (pictures, models, program). /studio/size says how much is in them."""
 
-    def __init__(self, app, web=WEB, pictures=None):
+    def __init__(self, app, web=WEB, folders=None):
         self.app = app
         self.web = web
-        self.pictures = pictures
+        self.folders = folders
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
@@ -66,10 +83,10 @@ class Studio:
         if scope["method"] not in ("GET", "HEAD"):
             await self._answer(send, 405, [(b"allow", b"GET, HEAD")])
             return
-        if path == PREFIX + "/size" and self.pictures:
-            size = await asyncio.to_thread(folder_size, self.pictures())
+        if path == PREFIX + "/size" and self.folders:
+            size = await asyncio.to_thread(space, self.folders())
             await self._answer(send, 200, [(b"content-type", b"application/json"), (b"cache-control", b"no-store")],
-                               json.dumps({"bytes": size}).encode(), scope["method"] == "HEAD")
+                               json.dumps(size).encode(), scope["method"] == "HEAD")
             return
         file = page_file(path, self.web)
         if file is None:
@@ -111,7 +128,7 @@ def main():
 
     class Config(uvicorn.Config):
         def __init__(self, app, *args, **kwargs):
-            super().__init__(Studio(app, pictures=outputs), *args, **kwargs)
+            super().__init__(Studio(app, folders=folders), *args, **kwargs)
             add_steps()          # by now InvokeAI has set itself up and loaded its own steps
 
     uvicorn.Config = Config

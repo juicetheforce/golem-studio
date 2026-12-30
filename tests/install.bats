@@ -46,7 +46,7 @@ setup() {
   [ "$status" -eq 0 ]
   called "uv python install --no-bin 3.12.14"
   called "uv venv --quiet --python 3.12.14 $H/admin/.venv"
-  called "uv pip sync --require-hashes --python $H/admin/.venv/bin/python .*/lock/admin.txt"
+  called "uv pip sync --require-hashes --python $H/admin/.venv.new/bin/python .*/lock/admin.txt"
   [ -f "$H/admin/app/golem_studio_admin/main.py" ]
   [ -f "$H/admin/app/qml/Main.qml" ]
   [ -f "$H/admin/fonts/Phosphor.ttf" ] && [ -f "$H/admin/fonts/Phosphor-Fill.ttf" ] && [ -f "$H/admin/fonts/Phosphor-LICENSE" ]
@@ -107,6 +107,7 @@ setup() {
   grep -q "^Environment=INVOKEAI_MULTIUSER=false$" "$unit"
   grep -q "INVOKEAI_OUTPUTS_DIR=$HOME/Pictures/golem-studio" "$unit"
   grep -q "INVOKEAI_MODELS_DIR=$HOME/golem-studio-models/invoke" "$unit"
+  grep -qx "Environment=GOLEM_STUDIO_HOME=$H GOLEM_STUDIO_USER=$HOME/golem-studio-user GOLEM_STUDIO_MODELS=$HOME/golem-studio-models" "$unit"
   grep -q "TORCHINDUCTOR_CACHE_DIR=$H/cache/torchinductor" "$unit"
   grep -q "^KillMode=control-group" "$unit"
   ! called "systemctl --user enable"
@@ -162,7 +163,7 @@ setup() {
   [ "$(cat "$H/backups/invokeai.db.$(basename "$old")")" = db-v1 ]
 }
 
-@test "newer installer while running: stops first, switches, starts again" {
+@test "newer installer while running: builds and tests first, then stops, switches, starts again" {
   "$REL1/install.sh"
   unit_on
   make_release "$BATS_TEST_TMPDIR/rel2" 2.0.0
@@ -171,9 +172,31 @@ setup() {
   run "$BATS_TEST_TMPDIR/rel2/install.sh"
   [ "$status" -eq 0 ]
   [[ $output == *"Stopping the running service for the upgrade"* ]]
-  [ "$(grep -n 'systemctl --user stop golem-studio.service' "$STUB_DIR/calls.log" | head -1 | cut -d: -f1)" -lt \
-    "$(grep -n 'uv venv' "$STUB_DIR/calls.log" | head -1 | cut -d: -f1)" ]
+  [ "$(grep -n 'systemctl --user stop golem-studio.service' "$STUB_DIR/calls.log" | head -1 | cut -d: -f1)" -gt \
+    "$(grep -n 'uv pip sync' "$STUB_DIR/calls.log" | tail -1 | cut -d: -f1)" ]
   is_on
+}
+
+@test "an upgrade that fails its test changes nothing: InvokeAI and the app keep running" {
+  "$REL1/install.sh"
+  unit_on
+  fake_app shown
+  make_release "$BATS_TEST_TMPDIR/rel2" 2.0.0 0.0.2
+  echo "START_TIMEOUT=2" >> "$H/config/golem-studio.conf"
+  touch "$STUB_DIR/smoke_fails"
+  : > "$STUB_DIR/calls.log"
+  run "$BATS_TEST_TMPDIR/rel2/install.sh"
+  [ "$status" -eq 1 ]
+  is_on
+  ! called "systemctl --user stop golem-studio.service"
+  kill -0 "$FAKE_APP_PID"
+  kill "$FAKE_APP_PID"
+  [ "$(cat "$H/VERSION")" = 0.0.1 ]
+}
+
+@test "the new InvokeAI is tested with the installer's own page and server" {
+  "$REL1/install.sh"
+  called "systemd-run .*$REL1/lib/studio_server.py --root"
 }
 
 @test "a failed smoke test leaves the current release untouched" {

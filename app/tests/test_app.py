@@ -285,6 +285,36 @@ class Jobs(unittest.TestCase):
         self.assertEqual((h.state.job["kind"], h.state.job["step"]), ("update", 2))
         h.close()
 
+    def test_an_app_opened_again_by_an_update_shows_how_it_went(self):
+        ev = TMP / "ended-job.jsonl"
+        ev.write_text('{"event":"step","id":"switch","n":5,"of":5,"text":"Switching"}\n{"event":"done","exit":0,"message":""}\n')
+        job = {"id": "x-update-2", "command": "update --yes --when-idle", "state": "done", "exit": 0, "events": str(ev)}
+        h = Harness("running", window=True, job_list=[dict(job, started=1, ended=int(time.time()) - 5)])
+        h.state.jobs.reattach()
+        spin(until=lambda: (h.state.job or {}).get("done"))
+        self.assertEqual((h.state.job["exit"], h.window.property("page")), (0, "updates"))
+        h.close()
+        h = Harness("running", window=True, job_list=[dict(job, started=1, ended=int(time.time()) - 600)])
+        h.state.jobs.reattach()
+        spin(600)
+        self.assertEqual((h.state.job, h.window.property("page")), ({"active": False}, "overview"))
+        h.close()
+
+    def test_updating_invokeai_alone_is_its_own_choice(self):
+        h = Harness("ahead")
+        h.state.loadPreview()
+        spin(until=lambda: h.state.preview)
+        self.assertFalse(h.state.updateInfo["update"])       # no badge for something untested
+        self.assertEqual(h.state.preview["invoke_ahead"]["latest"], "6.14.3")
+        h.state.loadInvokePreview()
+        spin(until=lambda: h.state.invokePreview)
+        self.assertEqual(h.state.invokePreview["latest"], "6.14.3")
+        h.state.applyInvokeUpdate()
+        spin(until=lambda: "job run update --invoke --yes --when-idle" in calls(h.calls))
+        spin(until=lambda: (h.state.job or {}).get("kind"))
+        self.assertTrue(h.state.job["alone"])
+        h.close()
+
 
 class SingleInstance(unittest.TestCase):
     def test_a_second_launch_hands_over_its_activation_token(self):
@@ -419,7 +449,7 @@ class Screens(unittest.TestCase):
         old = qInstallMessageHandler(handler)
         try:
             for scenario in ("running", "generating", "waiting", "off", "busy", "starting", "stopping",
-                             "failed", "driver-old", "up-to-date", "no-notes", "downloads", "downloads-off"):
+                             "failed", "driver-old", "up-to-date", "ahead", "no-notes", "downloads", "downloads-off"):
                 h = Harness(scenario, window=True)
                 h.ctl.show()
                 for page in ("overview", "logs", "updates", "verify", "models", "rollback", "uninstall"):

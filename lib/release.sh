@@ -7,6 +7,15 @@ SMOKE_PORT=${GOLEM_STUDIO_SMOKE_PORT:-18188}
 MIN_FREE_GB=${GOLEM_STUDIO_MIN_FREE_GB:-20}
 # shellcheck disable=SC2034  # used by bin/golem-studio
 INVOKE_REPO=invoke-ai/InvokeAI
+# Where Golem Studio's own releases are. Public, so the rig needs no key.
+# shellcheck disable=SC2034
+GS_REPO=juicetheforce/golem-studio
+
+# The version a Golem Studio update replaced, and the InvokeAI it ran, for Rollback: VERSION= and
+# RELEASE= (releases/id). Only there while that is the last thing that changed, and its installer is
+# kept; otherwise Rollback switches InvokeAI alone, through the `previous` link.
+GS_BEFORE=$GS_HOME/state/before-update
+before() { [[ -f $GS_BEFORE ]] && sed -n "s/^$1=//p" "$GS_BEFORE" | head -1; return 0; }
 
 # download <url> <sha256 or ""> <dest> — skipped when dest already has the right checksum.
 # With an empty sha256 (the source publishes none) the file is downloaded unverified.
@@ -90,6 +99,7 @@ stop_smoke() {
   systemctl --user reset-failed "$SMOKE_UNIT" >/dev/null 2>&1 || true
 }
 
+# $STUDIO_SERVER: the server to test it with, if not the installed one (install.sh tests its own).
 # Start a release on a spare localhost port with a throwaway root, models and outputs dir and an
 # in-memory database: the real database, models, images and settings are not touched. Runs as a
 # transient unit so every process gets cleaned up.
@@ -115,7 +125,7 @@ smoke_test() {  # <release id>
     -p "Environment=TORCHINDUCTOR_CACHE_DIR=$TORCHINDUCTOR_CACHE_DIR TRITON_CACHE_DIR=$TRITON_CACHE_DIR" \
     -p "Environment=INVOKEAI_HOST=127.0.0.1 INVOKEAI_PORT=$SMOKE_PORT INVOKEAI_USE_MEMORY_DB=true INVOKEAI_LOG_FORMAT=plain INVOKEAI_MULTIUSER=false" \
     -p "Environment=INVOKEAI_OUTPUTS_DIR=$tmp/out INVOKEAI_MODELS_DIR=$tmp/models" \
-    "$py" "$GS_HOME/lib/studio_server.py" --root "$tmp/root"
+    "$py" "${STUDIO_SERVER:-$GS_HOME/lib/studio_server.py}" --root "$tmp/root"
 
   local waited=0 ok=0
   while (( waited < START_TIMEOUT )); do

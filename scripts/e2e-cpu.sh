@@ -5,7 +5,7 @@
 #   2. run the same installer again while it's running: an upgrade in place;
 #   3. start, LAN access, `models sync` with a real SDXL LoRA (in place), `models import` from a
 #      Downloads folder on another filesystem (copy, verify, remove), stop leaves no processes;
-#   4. `golem-studio update` to the newest InvokeAI, re-run the older installer (no downgrade), rollback;
+#   4. `golem-studio update --invoke` to the newest InvokeAI, re-run the older installer (no downgrade), rollback;
 #   5. the Golem Studio app: it loads (verify), a kill -9 of the app leaves InvokeAI and a running job
 #      alone, an upgrade reopens it;
 #   6. `--uninstall` keeps models, images and user data, and leaves nothing else behind.
@@ -144,12 +144,12 @@ for p in $pids; do ! kill -0 "$p" 2>/dev/null || fail "process $p survived stop"
 pass "stop leaves no processes; database in ~/golem-studio-user/invokeai"
 
 # --- 4. update, no-downgrade, rollback -----------------------------------------------------------
-"$L" update --check > "$work/update-check.log" 2>&1 || { cat "$work/update-check.log"; fail "update --check"; }
+"$L" update --invoke --check > "$work/update-check.log" 2>&1 || { cat "$work/update-check.log"; fail "update --check"; }
 grep -q "InvokeAI:  $older → $newest" "$work/update-check.log" || { cat "$work/update-check.log"; fail "update preview"; }
 grep -q "Driver:    no CUDA build in this lock (cpu)" "$work/update-check.log" || { cat "$work/update-check.log"; fail "driver line"; }
 sed -n '/Packages/,/What happens/p' "$work/update-check.log" | head -8
 "$L" start >/dev/null || fail "start before update"
-"$L" update --yes > "$work/update.log" 2>&1 || { tail -30 "$work/update.log"; fail "update --yes"; }
+"$L" update --invoke --yes > "$work/update.log" 2>&1 || { tail -30 "$work/update.log"; fail "update --yes"; }
 [[ $(readlink "$HOME/golem-studio/current") == releases/invokeai-$newest-* ]] || fail "update did not switch"
 [[ $(readlink "$HOME/golem-studio/previous") == releases/invokeai-$older-* ]] || fail "previous not kept"
 [[ $("$L" status) == on ]] || fail "not running again after the update"

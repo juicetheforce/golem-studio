@@ -57,7 +57,10 @@ dialog select { background: var(--bg); }
 #status { color: var(--dim); font-size: 14px; }
 
 .hero { position: relative; height: clamp(260px, 50vh, 620px); overflow: hidden; background: var(--sf); }
-.hero > img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; display: block; }
+.hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; display: block; }
+.hero > img.fade { animation: fade 1.6s ease; }
+@keyframes fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hero > img.fade { animation: none; } }
 .hero::after { content: ""; position: absolute; inset: auto 0 0; height: 55%; background: linear-gradient(transparent, var(--bg)); }
 .hero > div { position: absolute; z-index: 1; left: 24px; right: 24px; bottom: 18px; }
 .hero h1 { font-size: clamp(30px, 4vw, 46px); line-height: 1.05; }
@@ -79,6 +82,7 @@ dialog select { background: var(--bg); }
 .low { display: grid; gap: 14px; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
 .low.alone { grid-template-columns: minmax(0, 1fr); }
 .totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-content: center; }
+.totals h3 { grid-column: 1 / -1; margin-top: 6px; }
 .totals strong { display: block; font-size: 30px; font-weight: 500; line-height: 1.15; }
 .tipbox { background: var(--sf); border-radius: 14px; padding: 16px 18px; display: grid; gap: 8px; }
 .tipbox p { min-height: 2.9em; }

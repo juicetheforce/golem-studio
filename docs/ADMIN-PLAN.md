@@ -90,7 +90,7 @@ s1–s19 in `design/admin/states/` define the screens. Behaviour behind them:
   answers, or it times out after 180 s and stops Invoke again.
 - **Logs page:** 1k, with 1b's header. It follows the journal through `golem-studio logs --follow
   --json`, and has the filter, Follow, Copy and Save controls.
-- **Updates (s11–s13):**
+- **Updates (s11–s13)** (since 0.9.0 the page updates Golem Studio as a whole, and offers InvokeAI alone apart; PLAN.md §8):
   - **Checking:** once each time the app starts, for the rail badge only (`update --check --quick
     --json`, a single GitHub API call). The full preview is fetched when the Updates page opens or
     Check again is pressed. **Nothing is applied without the owner pressing Update now.**
