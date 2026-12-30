@@ -225,12 +225,13 @@ async function loadPictures() {
   pics = work.list;
   total = work.total;
   bin = thrown.list;
-  // The current picture can be older than the ones shown.
-  if (S.current && !byName(S.current)) {
+  // The current picture and the reference picture can be older than the ones shown.
+  for (const key of ["current", "ref"]) {
+    if (!S[key] || byName(S[key])) continue;
     try {
-      const p = known(await api("GET", "v1/images/i/" + encodeURIComponent(S.current)));
-      if (bin.some((b) => b.name === p.name)) S.current = null; else pics.push(p);
-    } catch (e) { if (e.status !== 404) throw e; S.current = null; }
+      const p = known(await api("GET", "v1/images/i/" + encodeURIComponent(S[key])));
+      if (bin.some((b) => b.name === p.name)) S[key] = null; else pics.push(p);
+    } catch (e) { if (e.status !== 404) throw e; S[key] = null; }
   }
   if (!S.current) { S.current = pics.find(isImage)?.name || null; marks = painted.get(S.current) || []; }
   selected = selected.filter(byName);
@@ -1061,10 +1062,11 @@ function itsRequest(p, plain = false) {
 function promptAgain(p) {
   const meta = about.get(p.name), made = meta?.studio;
   if ((made?.recipe !== "new" && made?.recipe !== "change") || made.ask === ERASE_REQUEST) return null;
-  return button("Use this prompt again", () => {
+  return button("Use this prompt again", async () => {
     extra.caption = "";
     if (made.recipe === "new") {
-      S.ref = byName(made.ref) ? made.ref : null;
+      S.ref = made.ref || null;
+      if (S.ref && !byName(S.ref)) await loadPictures().catch(fail);      // an older one, or gone
       if (made.take) S.opt.take = made.take;
     }
     const close = made.recipe === "new" && copying();

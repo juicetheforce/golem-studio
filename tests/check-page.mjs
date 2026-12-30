@@ -593,6 +593,19 @@ await other.route(/\/api\/v1\/(images|videos)\/\?.*limit=300/, (r) => r.continue
 await other.reload();
 await other.locator(".th").first().waitFor();
 say(await other.locator(".th .kept").count() >= 3 && await other.locator("#strip .line").count() === 1 && await other.getByRole("button", { name: "Older ones" }).isVisible(), "with more kept than one page holds, the newest is still there");
+// The reference picture can be older than all of those.
+const keptState = JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio"));
+const oldest = (await onBoard("Golem Studio")).filter((i) => !i.starred && i.image_name !== keptState.current).sort((a, b) => a.created_at.localeCompare(b.created_at))[0].image_name;
+const withRef = async (ref) => {
+  await api("POST", "v1/client_state/default/set_by_key?key=golem-studio", JSON.stringify({ ...keptState, ref }));
+  await other.reload();
+  await other.locator(".th").first().waitFor();
+  await other.getByRole("button", { name: /^New picture/ }).click();
+  await wait(300);
+  return other.locator("#ref img").count();
+};
+say(await withRef(oldest) === 1 && await withRef("gone.png") === 0, "a reference picture older than the ones shown is still used, and one that's gone isn't");
+await withRef(null);
 
 // 10. Pictures from 0.7.0's boards.
 const old = await api("POST", "v1/boards/?board_name=New%20concept");
