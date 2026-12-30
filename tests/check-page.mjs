@@ -72,6 +72,13 @@ async function prepare(p) {
     const body = JSON.parse(r.request().postData());
     queued.push(structuredClone(body.batch));
     const { nodes } = body.batch.graph;
+    if (body.batch.origin === "studio:pick") {        // the box itself stands in for the piece in it; a click finds nothing
+      const { cut: { bounding_box: c }, find } = nodes, b = find.bounding_boxes?.[0] || { x_min: 0, y_min: 0, x_max: 1, y_max: 1 };
+      nodes.find = { id: "find", type: "rectangle_mask", is_intermediate: true, width: c.x_max - c.x_min, height: c.y_max - c.y_min,
+        x_left: b.x_min, y_top: b.y_min, rectangle_width: b.x_max - b.x_min, rectangle_height: b.y_max - b.y_min };
+      body.batch.graph.edges = body.batch.graph.edges.filter((e) => e.destination.node_id !== "find");
+      return r.continue({ postData: JSON.stringify(body) });
+    }
     if (nodes.draw?.type === "wan_video_denoise") { clip = body.batch; return r.continue(); }
     return r.continue({ postData: JSON.stringify(standIn(body)) });
   });
@@ -200,13 +207,51 @@ const working = async () => (await api("GET", "v1/images/?is_intermediate=true&l
 const box = await page.locator("#cv").boundingBox();
 const at = (fx, fy) => [box.x + box.width * fx, box.y + box.height * fy];
 const stroke = async (...points) => { await page.mouse.move(...points[0]); await page.mouse.down(); for (const p of points.slice(1)) await page.mouse.move(...p, { steps: 6 }); await page.mouse.up(); };
+// Picking a piece: it asks before the download, then a loose box paints what's in it, and Undo takes it off.
+const tint = (fx, fy) => page.evaluate(([fx, fy]) => { const c = document.querySelector("#cv"); return [...c.getContext("2d").getImageData(Math.round(c.width * fx), Math.round(c.height * fy), 1, 1).data]; }, [fx, fy]);
+const plain = await tint(.5, .3);
+queued = [];
+await button("Pick a piece").click();
+say(!queued.length && await button("Download it (0.90 GB)").isVisible(), "Pick a piece asks before it downloads anything");
+await shot("08b-pick-ask");
+await button("Download it (0.90 GB)").click();
+await page.locator("#stage.pick").waitFor({ timeout: 20000 });
+say(queued.length === 1 && queued[0].graph.nodes.find.type === "segment_anything", "and gets it after a yes");
+queued = [];
+await stroke(at(.46, .25), at(.49, .2), at(.54, .4));
+await button("Clear").and(page.locator(":enabled")).waitFor({ timeout: 20000 });
+await page.waitForTimeout(300);
+const sent = queued[0].graph.nodes, inBox = sent.find.bounding_boxes[0], tinted = await tint(.5, .3);
+say(sent.cut.bounding_box.x_max <= 2960 && inBox.x_min > 0 && inBox.x_max < sent.cut.bounding_box.x_max - sent.cut.bounding_box.x_min, "a loose box goes to the engine with some room around it");
+say(tinted.some((v, i) => Math.abs(v - plain[i]) > 20), `and the piece in it is painted (${plain} became ${tinted})`);
+await shot("08c-picked");
+await page.locator("#undo").click();
+await page.waitForTimeout(300);
+say(await button("Clear").isDisabled(), "Undo takes a picked piece off again");
+await stroke(at(.46, .25), at(.49, .2), at(.54, .4));
+await page.waitForFunction(() => !document.querySelector("#stage .say"), null, { timeout: 20000 });
+await stroke(at(.62, .25), at(.65, .2), at(.7, .4));
+await page.waitForFunction(() => !document.querySelector("#stage .say"), null, { timeout: 20000 });
+await page.waitForTimeout(300);
+const both = [await tint(.5, .3), await tint(.66, .3), await tint(.58, .3)];
+say(Math.abs(both[0][0] - tinted[0]) < 3 && Math.abs(both[1][0] - both[2][0]) > 20, "a second piece adds to the first, with the gap between them left alone");
+await page.locator("#undo").click();
+await page.waitForTimeout(300);
+say(Math.abs((await tint(.66, .3))[0] - both[2][0]) < 6 && Math.abs((await tint(.5, .3))[0] - tinted[0]) < 3, "and Undo takes off only the last one");
+await page.locator("#undo").click();
+await page.waitForTimeout(300);
+queued = [];
+await page.mouse.click(...at(.5, .5));
+await text("Couldn't find a piece there. Try a box around it.").waitFor({ timeout: 20000 });
+say(queued[0].graph.nodes.find.point_lists[0].points.length === 1, "a click asks for the piece under it, and says so when there's none");
+await button("Paint", { exact: true }).click();
 await stroke(at(.45, .45), at(.5, .47), at(.46, .5));
 await page.waitForTimeout(200);
 await page.locator("#undo").click();
 await page.waitForTimeout(200);
 say(await button("Clear").isDisabled(), "a stroke can be undone");
 await button("Redo").click();
-await button("Rub out").click();
+await button("Unpaint").click();
 await stroke(at(.5, .47), at(.505, .475));
 await button("Paint", { exact: true }).click();
 await page.getByLabel("What should change?").fill("Give her solid armoured briefs");

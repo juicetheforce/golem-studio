@@ -539,6 +539,24 @@ export function batchFor(recipe, settings, models, board, seeds, about = {}) {
   };
 }
 
+/** What "Pick a piece" downloads the first time: InvokeAI fetches it into its own cache when the step first runs. */
+export const PICKER = { name: "Segment Anything 2.1", gb: 0.9 };
+
+/**
+ * Find the piece at a place in a picture: `where` is { box } or { point }, in pixels of the part `cut` of it. The
+ * result is a mask of that part, white where the piece is. It goes in front of whatever is waiting to be drawn.
+ */
+export function pickFor(name, cut, where) {
+  const at = where.box ? { bounding_boxes: [where.box] } : { point_lists: [{ points: [{ ...where.point, label: 1 }] }] };
+  const g = new Graph();
+  g.add("cut", "crop_image_to_bounding_box", { image: { image_name: name }, bounding_box: cut });
+  g.add("find", "segment_anything", { model: "segment-anything-2-large", ...at, apply_polygon_refinement: false, mask_filter: "all" });
+  g.link("cut", "image", "find", "image");
+  g.add("found", "tensor_mask_to_image");
+  g.link("find", "mask", "found", "mask");
+  return { prepend: true, batch: { origin: "studio:pick", destination: "studio", runs: 1, graph: { id: "studio-pick", nodes: g.nodes, edges: g.edges }, data: [] } };
+}
+
 /** One key for a model source, however InvokeAI writes it (a job's source object, or a string). */
 export function sourceKey(source) {
   if (source && typeof source === "object") {

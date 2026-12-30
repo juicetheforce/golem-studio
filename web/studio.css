@@ -70,7 +70,8 @@ footer { grid-column: 1; grid-row: 4; }
 #stage > canvas, #stage > video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 #stage.hand > canvas { cursor: grab; }
 #stage.hand > canvas:active { cursor: grabbing; }
-#stage.paint > canvas, #stage.rub > canvas { cursor: none; }
+#stage.paint > canvas, #stage.unpaint > canvas { cursor: none; }
+#stage.pick > canvas { cursor: crosshair; }
 #stage > .after { pointer-events: none; }
 .empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; }
 .zoom, .say, .size, .ba { position: absolute; z-index: 1; background: #0b0f15d9; color: #fff; border-radius: 10px; }
@@ -84,6 +85,7 @@ footer { grid-column: 1; grid-row: 4; }
 .cut { position: absolute; top: 0; bottom: 0; width: 44px; margin-left: -22px; cursor: ew-resize; touch-action: none; background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat; }
 .cut::after { content: "↔"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #fff; color: #111; border-radius: 50%; width: 36px; height: 36px; display: grid; place-items: center; font-size: 18px; }
 .ring { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 1px #000a; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%); display: none; }
+.lasso { position: absolute; border: 2px dashed #4fd3ea; box-shadow: 0 0 0 1px #000a; border-radius: 6px; pointer-events: none; }
 .tries { position: absolute; inset: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 6px; }
 .tries > * { position: relative; overflow: hidden; background: #202225; border: 0; border-radius: 0; padding: 0; min-height: 0; display: grid; place-items: center; }
 .tries canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }

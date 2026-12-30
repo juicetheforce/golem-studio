@@ -3,7 +3,7 @@
 // InvokeAI validates a graph when it's queued: every node, input, link and value. The models aren't
 // needed for that; the queued items are cancelled straight away. It leaves one small test picture and
 // a board behind, so use a throwaway InvokeAI root.
-import { RECIPES, MODELS, SETS, SHAPES, STYLES, ANGLES, batchFor, seedsFrom, cutFor, bigSize } from "../web/recipes.js";
+import { pickFor, RECIPES, MODELS, SETS, SHAPES, STYLES, ANGLES, batchFor, seedsFrom, cutFor, bigSize } from "../web/recipes.js";
 import { direction, THIS_ONE } from "../web/variety.js";
 
 const base = process.argv[2];
@@ -93,6 +93,11 @@ for (const [recipe, settings] of cases) {
   } catch (e) {
     say(false, `${label}\n${e.message}`);
   }
+}
+for (const where of [{ box: { x_min: 20, y_min: 30, x_max: 200, y_max: 300 } }, { point: { x: 100, y: 120 } }]) {
+  const r = await api("POST", "v1/queue/default/enqueue_batch", pickFor(picture.name, { x_min: 0, y_min: 0, x_max: 400, y_max: 400 }, where));
+  say(r.enqueued === 1, `graph: pick a piece ${JSON.stringify(where)}`);
+  await api("PUT", "v1/queue/default/cancel_by_batch_ids", { batch_ids: [r.batch.batch_id] });
 }
 await api("PUT", "v1/queue/default/processor/resume");
 process.exit(failed ? 1 : 0);

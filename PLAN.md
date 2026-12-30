@@ -7,7 +7,7 @@ Status: **v0.2.0 (InvokeAI) released and proven on the rig and from the laptop (
 Admin app (§16) released as 0.3.0 and passed on the rig (2026-09-28). Model import
 (docs/IMPORT-PLAN.md), the docs restructure and the app icon released as 0.4.0 and passed on the
 rig (2026-09-28). 0.6.0 moved to InvokeAI 7 and the new name and passed on the rig (2026-12-29).
-0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the rig; 0.8.2 to 0.8.4 add to it.**
+0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the rig; 0.8.2 to 0.8.5 add to it.**
 Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; the versions in §3 were checked again on 2026-12-29.
 
@@ -431,7 +431,8 @@ when the phase starts.
 | **The studio page (0.7.0)** | Three buttons: New concept, Show her back, Make her walk (§17) | **Done.** Released 2026-12-29; worked on the rig, and its pictures decided 0.8.0 |
 | **The one-picture screen (0.8.0)** | Change a part, another angle, clips, 4K, six styles, undo and a bin (§18) | **Done.** Released 2026-12-29; passed on the rig |
 | **More say in the results (0.8.2)** | How many (1 to 16), Variety, Make it 4K and Download where they are easy to find, New picture first, no left column, Keep (§18) | Built 2026-12-29; rig check pending |
-| **Picture stacks (0.8.3)** | Kept pictures and a stack per set in the strip, and the family of the picture on screen; 0.8.4: stacks spread out in their row, the family sits under the editor, and an edit history (§18) | 0.8.3 tested by the owner 2026-12-30; 0.8.4 rig check pending |
+| **Picture stacks (0.8.3)** | Kept pictures and a stack per set in the strip, and the family of the picture on screen; 0.8.4: stacks spread out in their row, the family sits under the editor, and an edit history (§18) | **Done.** 0.8.4 passed on the rig 2026-12-30 |
+| **Pick a piece (0.8.5)** | A loose box or a click paints a thing along its own edges, for changing a part (§18) | Built 2026-12-30; rig check pending |
 | Later | Ultrawide wallpapers (§12), reworked as a Canvas procedure | Not started |
 
 ## 15. How the InvokeAI switch was decided (2026-09-28)
@@ -533,8 +534,13 @@ API, everything about models in `web/recipes.js`, the same checks before a new I
 - **Files:** `web/studio.js` (the page), `view.js` (drawing, zoom, painting), `models.js` (the Models window),
   `base.js`, `recipes.js`, `variety.js` (what differs between tries), `stacks.js` (grouping and the edit history), `logo.js`, and the Outfit typeface with its licence. No build step, no outside requests.
 - **0.8.1** took the left column out, with its "current" picture and named parts: naming areas took longer than
-  it saved. The picture you click is the one every action works on. Next to try: click the big picture to zoom to
-  the thing under the pointer, with the engine's own Grounding DINO and Segment Anything steps.
-- **Waits, on purpose:** finding parts by itself, "Follow the steps", a painted finish for faces, anything 3D.
+  it saved. The picture you click is the one every action works on. Clicking to zoom to a part
+  was planned next and dropped: the wheel does that.
+- **0.8.5, Pick a piece:** InvokeAI's `segment_anything` step (SAM 2.1 large, Apache-2.0, 0.9 GB) turns a box or a
+  point into a mask, which becomes one more mark beside the brush strokes. The step joins the model's three
+  guesses into one, so a click tends to take the bigger thing; a box is more exact. InvokeAI downloads the model the
+  first time the step runs, so the page asks first. Finding things by name ("hair") would need Grounding DINO too;
+  only if boxes turn out not to be enough.
+- **Waits, on purpose:** naming parts by itself, "Follow the steps", a painted finish for faces, anything 3D.
 - **Tested without a graphics card:** `tests/check-graphs.mjs` (a real InvokeAI 7.0.1 accepts every graph)
   and `tests/check-page.mjs` (every action in a real browser, with the big models swapped for a flat colour).
