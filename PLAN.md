@@ -7,7 +7,7 @@ Status: **v0.2.0 (InvokeAI) released and proven on the rig and from the laptop (
 Admin app (§16) released as 0.3.0 and passed on the rig (2026-09-28). Model import
 (docs/IMPORT-PLAN.md), the docs restructure and the app icon released as 0.4.0 and passed on the
 rig (2026-09-28). 0.6.0 moved to InvokeAI 7 and the new name and passed on the rig (2026-12-29).
-0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the rig; 0.8.2 to 0.8.5 add to it.**
+0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the rig; 0.8.2 to 0.8.6 add to it.**
 Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; the versions in §3 were checked again on 2026-12-29.
 

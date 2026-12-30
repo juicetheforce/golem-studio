@@ -71,7 +71,8 @@ a click it helps to zoom in on the thing first.
 - **Fix up the rest by hand** with **Paint** and **Unpaint**. Very fine strands and see-through things are the likeliest
   to be missed; one rough stroke over them is enough.
 - **The first time it asks to download a model** (Segment Anything 2.1, about 0.9 GB, free to use for anything). It
-  isn't in the Models window: InvokeAI keeps it with its own small helpers.
+  isn't in the Models window: InvokeAI keeps it with its own small helpers. A bar shows how far it is, and it carries
+  on if you close the window.
 - It waits its turn if a picture is being drawn.
 
 **To take something out**, paint over it, a little past its edges and with its shadow, and press **Erase

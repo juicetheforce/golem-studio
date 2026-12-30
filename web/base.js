@@ -53,6 +53,29 @@ export async function upload(file, board, category = "user") {
   return api("POST", `v1/images/upload?image_category=${category}&is_intermediate=${!board}${board ? "&board_id=" + encodeURIComponent(board) : ""}`, form);
 }
 
+/**
+ * Call `on` with { source, current_bytes, total_bytes } as the engine downloads files, until the function this returns is
+ * called. For what a step fetches by itself, the engine reports progress only as events (socket.io), not in its API.
+ */
+export function downloads(on) {
+  let line = null, done = false;
+  const open = () => {
+    if (done) return;
+    line = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/socket.io/?EIO=4&transport=websocket`);
+    line.onmessage = ({ data }) => {
+      if (data[0] === "0") line.send("40");           // opened: join
+      else if (data === "2") line.send("3");          // still there?
+      else if (data.startsWith("42[")) {
+        const [name, about] = JSON.parse(data.slice(2));
+        if (name === "download_progress") on(about);
+      }
+    };
+    line.onclose = () => setTimeout(open, 2000);
+  };
+  open();
+  return () => { done = true; line.close(); };
+}
+
 // What is remembered lives on the machine Golem Studio runs on, not in this browser, so it's the
 // same from every computer. InvokeAI keeps it in its own database, under this key.
 const KEY = "v1/client_state/default/%s_by_key?key=golem-studio";

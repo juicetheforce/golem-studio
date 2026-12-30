@@ -53,6 +53,8 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1500, height: 1050 }, deviceScaleFactor: 1 });
 const page = await context.newPage();
 const errors = [];
+let hold = null, line = null;           // hold: keeps a pick waiting. line: the engine's events
+const said = [];
 let installed = [], installs = [], token = "invalid", queued = [], clip = null;
 const asked = [], deleted = [];
 const json = (route, body) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
@@ -68,11 +70,13 @@ async function prepare(p) {
     asked.push(new URL(r.request().url()).searchParams.get("source"));
     return json(r, {});
   });
+  await p.routeWebSocket(/\/ws\/socket\.io/, (ws) => { line = ws; ws.onMessage((m) => said.push(m)); ws.send("0{}"); });
   await p.route(/\/enqueue_batch$/, async (r) => {
     const body = JSON.parse(r.request().postData());
     queued.push(structuredClone(body.batch));
     const { nodes } = body.batch.graph;
     if (body.batch.origin === "studio:pick") {        // the box itself stands in for the piece in it; a click finds nothing
+      await hold;
       const { cut: { bounding_box: c }, find } = nodes, b = find.bounding_boxes?.[0] || { x_min: 0, y_min: 0, x_max: 1, y_max: 1 };
       nodes.find = { id: "find", type: "rectangle_mask", is_intermediate: true, width: c.x_max - c.x_min, height: c.y_max - c.y_min,
         x_left: b.x_min, y_top: b.y_min, rectangle_width: b.x_max - b.x_min, rectangle_height: b.y_max - b.y_min };
@@ -214,7 +218,24 @@ queued = [];
 await button("Pick a piece").click();
 say(!queued.length && await button("Download it (0.90 GB)").isVisible(), "Pick a piece asks before it downloads anything");
 await shot("08b-pick-ask");
+let letGo; hold = new Promise((r) => { letGo = r; });
 await button("Download it (0.90 GB)").click();
+await text("Starting. If a picture is being drawn").waitFor();
+const tell = (now, all, repo = "facebook/sam2.1-hiera-large") => line.send(`42${JSON.stringify(["download_progress", { source: `https://huggingface.co/${repo}/resolve/x/model.safetensors`, current_bytes: now, total_bytes: all }])}`);
+while (!said.includes("40")) await page.waitForTimeout(50);
+line.send("2");
+tell(5e8, 5e9, "someone/else");
+tell(3e8, 8.98e8);
+await text("0.30 GB of 0.90 GB").waitFor();
+const bar = page.locator("#fetching progress");
+say(Math.abs(await bar.evaluate((e) => e.position) - 1 / 3) < .01 && said.includes("3"), "the download shows how far it is, and only counts its own files");
+await shot("08b-pick-progress");
+await page.locator("#dialog").getByRole("button", { name: "Close" }).click();
+await button("Pick a piece").click();
+say(await text("0.30 GB of 0.90 GB").isVisible() && !await button("Download it (0.90 GB)").count(), "closing the window and opening it again shows the same download");
+tell(8.98e8, 8.98e8);
+await text("Downloaded. Getting it ready").waitFor();
+letGo();
 await page.locator("#stage.pick").waitFor({ timeout: 20000 });
 say(queued.length === 1 && queued[0].graph.nodes.find.type === "segment_anything", "and gets it after a yes");
 queued = [];

@@ -6,7 +6,7 @@ import {
   RECIPES, SETS, SHAPES, STYLES, ANGLES, NEW_REQUEST, MOVE_REQUEST, MAX_REFS, MAX_TRIES, MAX_SEED, BIG,
   batchFor, seedsFrom, bigSize, cutFor, newEngine, OLD_REQUEST, ERASE_REQUEST, PICKER, pickFor,
 } from "./recipes.js";
-import { $, api, el, fill, gb, words, upload, recall, remember } from "./base.js";
+import { $, api, el, fill, gb, words, upload, recall, remember, downloads } from "./base.js";
 import * as models from "./models.js";
 import * as eye from "./view.js";
 import { VARIETY, THIS_ONE, varies } from "./variety.js";
@@ -712,25 +712,54 @@ async function pickPiece(area) {
   look();
 }
 
+/** The picker's download while it runs: { files: bytes and size of each file }. */
+let fetching = null;
+
+/** Get the picker's model by looking for a piece once. It goes on when its window is closed. */
+async function fetchPicker(p) {
+  const files = new Map(), side = Math.min(64, p.width, p.height);
+  fetching = { files };
+  showFetching();
+  const stop = downloads((d) => {
+    if (!d.source.includes(PICKER.repo)) return;
+    files.set(d.source, [Math.min(d.current_bytes, d.total_bytes || d.current_bytes), d.total_bytes]);      // small text files arrive packed, so they can go past their size
+    showFetching();
+  });
+  try {
+    await findPiece(p.name, { x_min: 0, y_min: 0, x_max: side, y_max: side }, { point: { x: side >> 1, y: side >> 1 } });
+    fetching = null;
+    S.picker = true;
+    save();
+    mode = "pick";
+    if ($("dialog").open && $("fetching")) $("dialog").close();
+    toast("Pick a piece is ready");
+    render();
+  } catch (e) {
+    fetching = null;
+    if ($("dialog").open && $("fetching")) askForPicker(e.message); else fail(e);
+  } finally { stop(); }
+}
+
+/** How far that download is, in its window if that's open. */
+function showFetching() {
+  const at = $("fetching");
+  if (!at || !fetching) return;
+  const sum = (i) => [...fetching.files.values()].reduce((n, f) => n + f[i], 0);
+  const have = sum(0), all = Math.max(sum(1), PICKER.gb * 1e9), whole = have && sum(1) >= PICKER.gb * 0.9e9 && have >= sum(1);
+  fill(at, el("progress", { max: 1, value: have ? have / all : undefined, "aria-label": PICKER.name }),
+    el("p", {}, whole ? "Downloaded. Getting it ready…" : have ? `${gb(have / 1e9)} of ${gb(all / 1e9)}` : "Starting. If a picture is being drawn, that finishes first."),
+    el("p", { class: "dim" }, "You can close this; it carries on. New pictures wait until it's done."));
+}
+
 /** The first time: say what it downloads, and get it only after a yes. */
-function askForPicker() {
-  const p = current(), told = el("p", { role: "status" }, "");
-  const get = button(`Download it (${gb(PICKER.gb)})`, async () => {
-    get.disabled = true;
-    told.textContent = "Downloading. This can take a few minutes, and new pictures wait until it's done.";
-    try {
-      const side = Math.min(64, p.width, p.height);
-      await findPiece(p.name, { x_min: 0, y_min: 0, x_max: side, y_max: side }, { point: { x: side >> 1, y: side >> 1 } });
-      S.picker = true;
-      save();
-      mode = "pick";
-      if ($("dialog").open && told.isConnected) $("dialog").close();
-      toast("Pick a piece is ready");
-      render();
-    } catch (e) { told.textContent = e.message; get.disabled = false; }
-  }, { class: "main" });
+function askForPicker(trouble = "") {
+  const p = current();
   dialog("Pick a piece", el("p", {}, "Drag a loose box around something, or click on it, and it gets painted along its own edges. No steady hand needed."),
-    el("p", { class: "dim" }, `It needs one more model, ${PICKER.name}. It's downloaded once and stays on the machine Golem Studio runs on.`), told, el("div", { class: "row" }, get));
+    el("p", { class: "dim" }, `It needs one more model, ${PICKER.name}. It's downloaded once and stays on the machine Golem Studio runs on.`),
+    trouble ? el("p", { role: "alert" }, trouble) : null,
+    fetching ? el("div", { class: "stack", id: "fetching" })
+      : el("div", { class: "row" }, button(`Download it (${gb(PICKER.gb)})`, () => { const going = fetchPicker(p); askForPicker(); return going; }, { class: "main" })));
+  showFetching();
 }
 
 // --- the panel on the right -----------------------------------------------------------------------------

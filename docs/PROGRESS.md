@@ -1,6 +1,6 @@
 # golem-studio progress (handoff)
 
-Last updated 2026-12-30 (0.8.4 is on the rig and passed; 0.8.5 built, not yet checked there). Up to 0.5.0 the project was
+Last updated 2026-12-30 (0.8.5 is on the rig, being checked; 0.8.6 in progress). Up to 0.5.0 the project was
 called local-ig; older entries below use the new name throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
@@ -131,6 +131,8 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   finds the edges. It replaces the click-to-zoom idea, which the wheel zoom made pointless. "Rub out" is now
   "Unpaint". The installer puts the launcher entry in place with a move, so KDE notices a new icon.
   To check on the rig: the model's download, how well it finds armour and interrupted hair, and the launcher icon.
+- **0.8.6**, in progress: a progress bar for that download (the owner missed one). InvokeAI reports it only as
+  socket.io events, so `downloads()` in `web/base.js` listens to those while it runs.
 - Open idea for the owner: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the
   plan: ultrawide wallpapers (PLAN.md §12).

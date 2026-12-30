@@ -540,7 +540,7 @@ export function batchFor(recipe, settings, models, board, seeds, about = {}) {
 }
 
 /** What "Pick a piece" downloads the first time: InvokeAI fetches it into its own cache when the step first runs. */
-export const PICKER = { name: "Segment Anything 2.1", gb: 0.9 };
+export const PICKER = { name: "Segment Anything 2.1", gb: 0.9, repo: "facebook/sam2.1-hiera-large" };
 
 /**
  * Find the piece at a place in a picture: `where` is { box } or { point }, in pixels of the part `cut` of it. The
