@@ -57,7 +57,7 @@ stops them; after the next start they carry on, or press **Download** again. The
 
 1. Paint over what should change.
 2. Say what you want there, in plain sentences.
-3. Press the button. You get four tries, zoomed in on the area. The **How many** slider under the
+3. Press the button. You get four tries, each shown whole; **What changed** zooms in on the area. The **How many** slider under the
    button goes from 1 to 16 and says about how long that takes; new pictures and other angles have it
    too, and it stays where you leave it. The tries zoom and move together, and
    **100%** shows one pixel of the picture as one pixel of the screen.

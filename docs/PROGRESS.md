@@ -1,6 +1,6 @@
 # golem-studio progress (handoff)
 
-Last updated 2026-12-29 (0.8.0 passed on the rig; 0.8.1 built, not yet checked there). Up to 0.5.0 the project was
+Last updated 2026-12-29 (0.8.0 passed on the rig; 0.8.2 built, not yet checked there). Up to 0.5.0 the project was
 called local-ig; older entries below use the new name throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
@@ -107,7 +107,7 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   graphs haven't drawn anything. Its rig check: change one part, fix one face, make a new picture and take it
   to 4K, download it to another computer. **Passed 2026-12-29:** good results, and the 4K works really well.
   The owner's findings became 0.8.1.
-- **0.8.1**, built 2026-12-29 from that test: **How many** (1 to 16), **Make it 4K** and **Download** in the
+- **0.8.2** (0.8.1 plus one fix: tries and pictures always open whole, not zoomed in on the change), built 2026-12-29 from that test: **How many** (1 to 16), **Make it 4K** and **Download** in the
   right panel, **New picture** as the first option, **Keep** in place of "Use this one" (kept pictures come
   first in the strip), no left column, and **Variety**. The tries of a set looked nearly the same (same pose,
   faces that differed only in light), because these models draw much the same picture from the same words

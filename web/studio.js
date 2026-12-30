@@ -348,7 +348,7 @@ async function start(tool, over = {}) {
     save();
     sending = false;
     keepUsed([from, s.like, ...(s.pictures || [])]);
-    go({ batch: id, one: null }, V.batch !== null);
+    go({ batch: id, one: null });
   } catch (e) {
     sending = false;
     if (tool === "big") fail(e);       // it can be started beside any picture, where nothing else would say why
@@ -493,13 +493,8 @@ function drawHead() {
 
 const lens = () => $("cv") || document.querySelector(".tries canvas");
 
-/** What the stage looks at: the zoom if there is one, else the area that matters here. */
-function spot() {
-  if (view) return view;
-  if (V.one) return about.get(V.one)?.studio?.near || batchNow()?.near || null;
-  if (V.batch) return batchNow()?.near || null;
-  return null;
-}
+/** Where a change was made, for the button that zooms in on it. Pictures themselves always start out whole. */
+const changedArea = () => about.get(V.one)?.studio?.near || batchNow()?.near || null;
 
 const painting = () => V.tool === "change" && !V.one && !V.batch && !!current();
 const sourceOf = (name) => byName(about.get(name)?.studio?.source) || null;
@@ -520,7 +515,7 @@ function drawStage() {
   const zoomer = () => el("div", { class: "zoom" },
     button("−", () => zoom(1 / 1.4), { "aria-label": "Zoom out" }), el("output", { id: "zoom" }), button("+", () => zoom(1.4), { "aria-label": "Zoom in" }),
     button("100%", real, { title: "One pixel of the picture for one on your screen" }),
-    (V.one || b) && (batchNow()?.near || about.get(V.one)?.studio?.near) ? button("What changed", () => { view = null; frames(); }) : null,
+    (V.one || b) && changedArea() ? button("What changed", () => { view = changedArea(); frames(); }, { title: "Zoom in on the part that was redrawn" }) : null,
     button(V.one || b ? "Whole picture" : "Fit", fit), button(full ? "✕ Leave full screen" : "Full screen", fullScreen, { "aria-pressed": String(full) }));
 
   if (b && !V.one) {
@@ -603,7 +598,7 @@ let queuedFrame = 0;
 function frames() {
   cancelAnimationFrame(queuedFrame);
   queuedFrame = requestAnimationFrame(() => {
-    const p = shown(), at = spot(), cv = $("cv");
+    const p = shown(), at = view, cv = $("cv");
     const put = (canvas, pic, more = {}) => eye.draw(canvas, at, { ratio: ratioOf(pic), low: eye.picture(pic.thumb, frames), img: eye.picture(pic.url, frames), ...more });
     if (cv && p) {
       const before = V.one && sourceOf(V.one), held = $("stage").dataset.before === "1";
