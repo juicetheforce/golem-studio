@@ -208,6 +208,25 @@ say(Object.values(known).filter((p) => p.views).length === 1 && !("null" in know
 await page.goto(address);
 await page.getByRole("button", { name: /^Matching views/ }).click();
 await button("Use this back view").waitFor();
+// The same while tries are being sent off: to another step, and out of the project.
+const sending = "**/enqueue_batch", steady = async () => { const s = await state(); return s.pick.back === backWas && s.pick.front === fixed; };
+await click("Change or remove");
+await page.getByLabel("What should be there?").fill("A belt.");
+await drag([[.45, .5], [.55, .5]]);
+await page.route(sending, slow);
+const setsWas = (await state()).sets;
+await click("Change it");
+await click("Front view"); await page.waitForTimeout(3000);
+now = await state();
+say(await button("Use this front view").isVisible() && await steady() && now.sets.back.length === setsWas.back.length + 1 && now.sets.front.length === setsWas.front.length, "a change sent off just before going to another step ends up in its own step");
+await click("Back"); await click("Back to the tries");
+await click("Make 2 more");
+await page.locator("#home-open").click(); await page.waitForTimeout(3000);
+await page.unroute(sending, slow);
+say((await state()).sets.back.length === setsWas.back.length + 2 && await steady(), "and new tries sent off just before leaving the project are there on the way back");
+await page.goto(address);
+await page.getByRole("button", { name: /^Matching views/ }).click();
+await button("Use this back view").waitFor();
 await click("Use this back view");
 await firstTry("pair of sides");
 const sides = queued.at(-1).graph.nodes;

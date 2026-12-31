@@ -494,7 +494,7 @@ const needs = (tool) => RECIPES[tool].needs(settings(tool));
 
 async function start(tool, over = {}) {
   if (sending) return;
-  const on = project;
+  const on = project, open = [V.tool, V.step, V.batch, S.current].join("|"), run = views.running();
   const s = { ...settings(tool), ...over }, r = RECIPES[tool], from = s.picture || s.pictures?.[0] || null;
   message = "";
   let area = null;
@@ -534,7 +534,10 @@ async function start(tool, over = {}) {
     save();
     sending = false;
     keepUsed([from, s.like, ...(s.pictures || [])]);
-    if (project === on) { if (tool === "views") views.started(id, s.step); else go({ batch: id, one: null }); }
+    // Sending takes a moment. Someone who moved on meanwhile stays where they are, and finds the tries where they belong.
+    const here = project === on && open === [V.tool, V.step, V.batch, S.current].join("|");
+    if (s.step && (tool === "views" || !here)) views.record(on, run, s.step, id);
+    if (here) { if (tool === "views") views.show(s.step, { open: false }); else go({ batch: id, one: null }); }
   } catch (e) {
     sending = false;
     if (tool === "big") fail(e);       // it can be started beside any picture, where nothing else would say why
@@ -644,7 +647,7 @@ async function look() {
 /** A batch of one opens by itself when it's done; nothing is there to choose from. */
 function opened() {
   const b = batchNow();
-  if (V.tool === "views") { if (V.batch && b?.items.length === 1 && byName(b.items[0].name)) views.adopt(b.items[0].name); return; }
+  if (V.tool === "views") { if (V.batch && b?.items.length === 1 && byName(b.items[0].name)) views.adopt(b.items[0].name, b.step); return; }
   if (b && !V.one && b.items.length === 1 && b.items[0].name) { V.one = b.items[0].name; compare = b.recipe === "big"; }
 }
 
@@ -766,7 +769,7 @@ function example(id, kind = "") {
 
 function tryTile(b, i, n) {
   const p = byName(i.name);
-  if (p) return button(el("canvas", { "data-name": p.name }), () => { if (moved) return; if (V.tool === "views") views.adopt(p.name); else go({ one: p.name }, true); }, { "aria-label": `Open try ${n + 1}` });
+  if (p) return button(el("canvas", { "data-name": p.name }), () => { if (moved) return; if (V.tool === "views") views.adopt(p.name, b.step); else go({ one: p.name }, true); }, { "aria-label": `Open try ${n + 1}` });
   if (i.error) return el("div", {}, el("div", { class: "words sm", role: "alert" }, el("strong", {}, "This one failed"), el("span", {}, i.error)));
   if (i.name || i.over) return el("div", {}, el("div", { class: "words dim" }, i.name ? "Not in this project any more" : "Cancelled"));
   const now = previews.get(i.id), working = jobs.get(i.id) === "in_progress";

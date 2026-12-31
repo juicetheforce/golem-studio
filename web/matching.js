@@ -105,10 +105,13 @@ export function matching(app) {
     return { step: step.id, w: step.w, h: step.h, pictures, prompt: viewRequest(wordsOf(step), ownWords(step)) };
   }
   const draw = (id) => app.start("views", settings(id));
-  function started(id, step) {
-    (run().sets[step] ??= []).push(id);
-    if (V.tool !== "views" || (V.step !== step && V.step !== "character")) { app.save(); return; }      // someone moved on meanwhile
-    show(step, { open: false });       // the picked one stays picked: later steps are drawn from it
+  /** Which character the open project's run is about, for record(). */
+  const running = () => S()?.projects?.[app.project]?.views?.from || null;
+  /** Add a set of tries to a step of a project, open or not, unless that has begun with another character since. */
+  function record(project, from, step, id) {
+    const r = S().projects[project]?.views;
+    if (r && r.from === from) (r.sets[step] ??= []).push(id);
+    app.save();
   }
   /** Approve the open picture and go on. The next step draws its first tries by itself. */
   function use() {
@@ -418,7 +421,7 @@ export function matching(app) {
   }
 
   return {
-    enter, choose, show, arrived, started, adopt, settings, steps, paints, through, frame, down, extras, zoomButton, chosenStep: () => stepOf(),
+    enter, choose, show, arrived, running, record, adopt, settings, steps, paints, through, frame, down, extras, zoomButton, chosenStep: () => stepOf(),
     pictures: () => { const v = S().projects[app.project]?.views; return v ? [v.from, ...Object.values(v.pick)].filter(Boolean) : []; },
     tries: () => (V.step && V.step !== "character" && V.step !== "done" && !V.open ? { id: null, recipe: "views", items: itemsOf(V.step) } : null),
     title: () => [el("h2", {}, "Matching views"), tip(HELP)],
