@@ -133,7 +133,16 @@ export function draw(canvas, view, o) {
     g.imageSmoothingQuality = "high";
     g.drawImage(img, 0, 0, 1, ratio);
   }
-  if (o.marks?.length) {
+  if (o.through && o.marks?.length) {
+    // The painted part shows another picture of the same size.
+    const t = Object.assign(document.createElement("canvas"), { width: W, height: H }), q = t.getContext("2d");
+    q.setTransform(k, 0, 0, k, -x * k, -y * k);
+    strokes(q, o.marks);
+    q.globalCompositeOperation = "source-in";
+    q.drawImage(o.through, 0, 0, 1, ratio);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(t, 0, 0);
+  } else if (o.marks?.length) {
     const t = Object.assign(document.createElement("canvas"), { width: W, height: H }), q = t.getContext("2d");
     q.setTransform(k, 0, 0, k, -x * k, -y * k);
     strokes(q, o.marks);

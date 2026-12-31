@@ -1,14 +1,15 @@
 name = "Golem Studio"
 summary = "From concept art to finished game asset on your own computer: InvokeAI as an on/off systemd user service, run from a desktop app."
 stage = "live"
-next = "Publish 0.9.1 and get it with the Update button, its first real press. Then the scythe."
+next = "Publish 0.10.0, get it with the Update button, and try Matching views on a real character. Then shaping a base mesh to the views."
 category = "Homelab"
 paused = false
 focus = false
 notes = """
-0.9.0 is installed and works: home page, separate projects, slideshow, and one Update button for Golem Studio, InvokeAI and everything under them, with Rollback to the whole previous version.
-0.9.1 is built: the docs and the app describe any computer, and the installer shows the real network address. It's the first update the button can fetch.
-Next: the scythe from start to finish (GLB, tested in Godot). A wiki stored with the tool and custom style presets with your own models come later.
+0.9.1 is installed, through the Update button.
+0.10.0 is built: Matching views (one character from the front, the back and both sides, dressed and as a plain body, approved step by step, with small fixes on every picture) and file names with Copy.
+Next is the 3D side, one part of a character at a time: body, head and face, hair, clothes and armour, surface, movement, animations, game ready (GLB, tested in Godot). Other kinds of assets reuse those parts afterwards.
+Later: a wiki stored with the tool, custom style presets with your own models, and running workflows made in InvokeAI from the page.
 Nothing starts at boot or login; everything lives under $HOME and nothing runs with sudo. It installs only from a release installer.
 Open idea: on import, rename a LoRA's <name>.preview.png to <name>.png so Invoke uses it as the thumbnail.
 """

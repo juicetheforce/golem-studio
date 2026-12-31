@@ -3,7 +3,7 @@
 // InvokeAI validates a graph when it's queued: every node, input, link and value. The models aren't
 // needed for that; the queued items are cancelled straight away. It leaves one small test picture and
 // a board behind, so use a throwaway InvokeAI root.
-import { pickFor, RECIPES, MODELS, SETS, SHAPES, STYLES, ANGLES, batchFor, seedsFrom, cutFor, bigSize } from "../web/recipes.js";
+import { pickFor, RECIPES, MODELS, SETS, SHAPES, STYLES, ANGLES, batchFor, seedsFrom, cutFor, bigSize, VIEW_STEPS, viewRequest } from "../web/recipes.js";
 import { direction, THIS_ONE } from "../web/variety.js";
 
 const base = process.argv[2];
@@ -57,6 +57,7 @@ const cases = [
   ...["moss", "flux", "krea"].map((engine) => ["new", { ...fresh, engine, kind: "new", vary: 4 }]),
   ["change", { ...change, caption: "written by hand", like: { ...picture, box: { x_min: 800, y_min: 60, x_max: 1100, y_max: 330 } } }],
   ["change", { ...change, face: true, like: { ...picture, box: { x_min: 800, y_min: 60, x_max: 1100, y_max: 330 } } }],
+  ["change", { ...change, helper: false, clear: picture.name, like: { ...picture, box: { x_min: 0, y_min: 0, x_max: 800, y_max: 600 } }, also: { ...picture, box: { x_min: 0, y_min: 0, x_max: 800, y_max: 600 } } }],
   ["change", { ...change, face: true, best: true }],
   ["change", { ...change, picture: small, size: bigSize(896, 1152), box: cutFor([100, 100, 2900, 3700], 2987, 3840), bigger: true }],
   ...Object.keys(SHAPES).map((shape) => ["new", { ...fresh, shape }]),
@@ -68,6 +69,7 @@ const cases = [
   ["new", { ...fresh, picture, take: "style", strength: 1.4 }],
   ...Object.values(ANGLES).map((a) => ["angle", { prompt: a.request, shape: "same", pictures: [picture], helper: false }]),
   ["angle", { prompt: "picture 1 and picture 2", shape: "tall", pictures: [picture, picture, picture], helper: true }],
+  ...VIEW_STEPS.map((v) => ["views", { step: v.id, w: v.w, h: v.h, prompt: viewRequest(v.words, "x"), pictures: v.from.map((f) => ({ ...picture, ...(f === "character" ? { box: { x_min: 690, y_min: 0, x_max: 1500, y_max: 1648 } } : {}) })) }]),
   ["big", { picture: small }],
   ["move", { prompt: "x", size: "480", picture }],
   ["move", { prompt: "x", size: "720", picture: { ...picture, width: 1648, height: 2960 } }],
