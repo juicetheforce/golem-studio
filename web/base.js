@@ -45,11 +45,24 @@ export async function api(method, path, body) {
 export const gb = (n) => (n >= 10 ? Math.round(n) : n.toFixed(n < 1 ? 2 : 1)) + " GB";
 export const words = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
+/** Put text on the clipboard. The page is plain http from other computers, where browsers don't offer navigator.clipboard. */
+export async function copyText(text) {
+  if (navigator.clipboard) return navigator.clipboard.writeText(text);
+  const box = el("textarea", { value: text, style: "position:fixed;opacity:0" });
+  document.body.append(box);
+  box.select();
+  const ok = document.execCommand("copy");
+  box.remove();
+  if (!ok) throw new Error("The browser didn't allow copying.");
+  return undefined;
+}
+
 /** Send a picture from this computer (or one drawn here). `where`: a board, or "" for a passing one. */
-export async function upload(file, board, category = "user") {
+export async function upload(file, board, category = "user", metadata = null) {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error("That isn't a PNG, JPEG or WebP picture.");
   const form = new FormData();
   form.append("file", file, file.name || "picture.png");
+  if (metadata) form.append("metadata", JSON.stringify(metadata));
   return api("POST", `v1/images/upload?image_category=${category}&is_intermediate=${!board}${board ? "&board_id=" + encodeURIComponent(board) : ""}`, form);
 }
 

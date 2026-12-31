@@ -1,14 +1,14 @@
 # Golem Studio
 
 From concept art to finished game asset, on your own computer. A page where you make a picture, change any
-part of it and make it move, on top of InvokeAI, which runs as an on/off service: it runs when you
+part of it, make it move and draw it from every side for 3D, on top of InvokeAI, which runs as an on/off service: it runs when you
 turn it on, and when you turn it off it leaves no VRAM, RAM or processes behind. You use it in a
 browser, on that computer or on any other one on the same network.
 
 **The Golem Studio app is the one place to run it:** start and stop, adding models, updates, verify,
 rollback and uninstall. The `golem-studio` commands underneath are the engine the app drives.
 
-> **Status: v0.9.1, in active development.** The design is in [PLAN.md](PLAN.md); progress
+> **Status: v0.10.0, in active development.** The design is in [PLAN.md](PLAN.md); progress
 > is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 **What it needs:** Linux with systemd, and an NVIDIA graphics card with 24 GB of memory and driver 580
@@ -20,7 +20,7 @@ Download the one file on the latest GitHub release, `golem-studio-install-<versi
 then in a terminal:
 
 ```bash
-bash ~/Downloads/golem-studio-install-0.9.1.sh
+bash ~/Downloads/golem-studio-install-0.10.0.sh
 ```
 
 The same command upgrades an existing install in place. Everything else — what it downloads,
@@ -95,7 +95,7 @@ two together when you back up.
 
 ## Versions
 
-InvokeAI 7.0.1 with PyTorch 2.13.0 for CUDA 13.0 (from Invoke's own lock), Python 3.12 managed
+InvokeAI 7.0.2 with PyTorch 2.13.0 for CUDA 13.0 (from Invoke's own lock), Python 3.12 managed
 by uv. The app: PySide6 6.12.1 (Qt 6.12, Qt Quick) on its own Python 3.15, and the Phosphor 2.1.2
 icon font. The exact pins are in `versions.env` and `lock/`. Each release uses the newest versions;
 only the packages inside InvokeAI stay at the ones Invoke tested.

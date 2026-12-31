@@ -1,6 +1,6 @@
 # golem-studio progress (handoff)
 
-Last updated 2026-12-30 (0.9.0 passed on the host; 0.9.1 is built). The host is the computer that runs Golem Studio. Up to 0.5.0 the
+Last updated 2026-12-30 (0.9.0 passed on the host; 0.9.1 passed too; 0.10.0 is built). The host is the computer that runs Golem Studio. Up to 0.5.0 the
 project had another name; older entries below use the new one throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
@@ -147,6 +147,13 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 - **0.9.1**, built 2026-12-30: the public docs, the app's labels and the installer's messages no longer describe one
   particular setup. The installer prints the real network address (`lan_ip`, now in `lib/common.sh`). To check on the
   host: update to it with the Update button, its first real press.
+- **0.10.0**, built 2026-12-30: **Matching views** (`web/matching.js`, `web/fixes.js`, the steps and words in
+  `web/recipes.js`), from a mockup the maintainer approved, and InvokeAI 7.0.2 (the same packages as 7.0.1). The order and
+  words come from test pictures on the host: the back alone from the front (4 of 4 usable), both sides in one picture from the
+  front and back (3 of 4 clean), the plain body as one sheet of four. Naming what is on the character's left and right, and where
+  that is in each view, stopped the armour from changing sides (8 of 8 backs). Redrawing one figure only works when the old one
+  is taken out first (0 of 4, then 4 of 4). Known: a view can come out up to 3% taller than the front, so the 3D step has to scale them.
+  Left out until it's tried: doing the same small fix on the other views by itself. To check on the host: a whole character from start to finish.
 - Later, whenever it's convenient: custom style presets that can use any installed model.
 - Open idea for the maintainer: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the

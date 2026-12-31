@@ -1,7 +1,7 @@
 # The studio page
 
 One picture, and the things you can do to it: change a part, see it from another angle, make it
-move, take it to 4K, or make a new one. Press **Start** in the Golem Studio app and the page opens in
+move, take it to 4K, make a new one, or turn a character into matching views for 3D. Press **Start** in the Golem Studio app and the page opens in
 the browser; **Open the studio page** opens it again. On another computer it's
 `http://<address>:8188/studio/`; the app shows the address at the bottom left. Back to the [README](../README.md).
 
@@ -154,6 +154,38 @@ old they are, and check the result: these must be clearly adults.
 - **Best quality** is MOSS-Image, about 50 seconds a picture. **Quick draft** is FLUX.3, about 7. **Copy closely** and
   **Same character** always use FLUX.3.
 
+## Matching views
+
+Turns one picture of a character into the same character from the front, the back and both sides, all in the same pose and
+at the same height. That is what a 3D model is shaped from. Open the picture, press **Matching views** and go through the steps
+along the top. It uses the **Change a part** set of models.
+
+1. **Character:** drag a box around the character. Leave out most of a weapon and any lettering, or they get drawn again. In
+   **Who is it?**, say what is easy to get wrong. Under **Only on the left side** and **Only on the right side**, name the parts
+   that are on one side of the body (the character's own left and right), or they tend to change sides.
+2. **Front view**, 3. **Back** and 4. **Both sides**, in the outfit.
+5. **Plain body**, without the outfit: a **Blank mannequin**, in **Underwear**, or in **Your own words**.
+6. **Body views:** the plain body from all four sides in one picture.
+
+At every step you get a few tries. Click the best one, fix what's small, and press **Use this …**. The next step is drawn from
+the ones you approved. You can go back to any step; what you made later stays. At the end, **Finish** goes back to the
+project, **Download** saves the five pictures, and **Continue editing** goes back to the last step.
+
+**Fixing something small**, so a picture that's nearly right doesn't have to be drawn again:
+
+- **Change or remove:** paint over it, then say what should be there, or press **Remove it**. Only the painted part changes.
+- **Move:** draw a loop around a part and drag it. The top dot turns it, the corners resize it. If it leaves a gap in the
+  figure, that gets filled in.
+- **Take from another try:** choose the try with the better part and paint over that part to bring it in.
+- **Redraw one view**, where a picture has more than one: the others stay as they are.
+- **Swap the two sides:** for when the picture named **Left side** really shows the character's right side. That happens.
+
+**Lines** splits the figure in eight equal parts from head to feet, to compare the views. With more than one figure in a picture it
+also says how much their heights differ.
+
+An outfit that is different on the left and the right is the hardest part: look at every view, and expect to fix a few things.
+The words of every step can be changed under **The words it uses**; the pose, the plain background and "adult" are always added.
+
 ## Another angle, Make it move, 4K
 
 - **Another angle:** tries of the same character from behind, from either side or from the front.
@@ -172,6 +204,8 @@ one changes only what you change, which is how to compare two settings.
   it counts, without the ones you kept. Click one to open it, or **Compare all** for the whole set side by side.
 - **This picture's family**, right under the editor, is about the picture on screen: what it was made from, and a stack for
   every time you made something from it. Edits are only here, so they don't fill the top row.
+- **About this picture**, at the bottom of the right side, has its size, its seed and its file name with **Copy**. That's the
+  name it gets when you download it, and its last part is how the file in InvokeAI's folder starts.
 - **Edit history**, closed at the bottom of the right side, lists every edit under the picture it was made from,
   back to the first one. Click a line to open it.
 - **Keep** one from a stack and it gets its own place in the top row, with its own family.

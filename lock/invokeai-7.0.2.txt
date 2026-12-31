@@ -1,4 +1,4 @@
-# InvokeAI 7.0.1, extra 'cuda': exported from invoke-ai/InvokeAI@v7.0.1 uv.lock
+# InvokeAI 7.0.2, extra 'cuda': exported from invoke-ai/InvokeAI@v7.0.2 uv.lock
 absl-py==2.4.0 ; (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'darwin' or sys_platform == 'win32' \
     --hash=sha256:88476fd881ca8aab94ffa78b7b6c632a782ab3ba1cd19c9bd423abc4fb4cd28d \
     --hash=sha256:8c6af82722b35cf71e0f4d1d47dcaebfff286e27110a99fc359349b247dfb5d4
@@ -1281,5 +1281,5 @@ zopfli==0.4.3 ; (platform_machine == 'aarch64' and sys_platform == 'linux') or (
     --hash=sha256:d3a50f91a13cea9bafe025de8fd87a005eb26de02a4f0c193127ddbf23ac8ebe \
     --hash=sha256:eb0c9c1d40a8cb1d58762d7e57290ccb753e0828c4d01be8acb59aae5d0ca206
     # via fonttools
-invokeai==7.0.1 \
-    --hash=sha256:cb8b5aca80b02ab7e4e5e0acbc9af904519b0c8a5319aa294aa00b9608e9ebca
+invokeai==7.0.2 \
+    --hash=sha256:bb57a1ecfc038e4f9d50a43d3c5127bf7ecce078758aa58c0c3b01972e5217ca

@@ -9,7 +9,7 @@ Status: **v0.2.0 (InvokeAI) released and proven on the host and from another com
 Admin app (§16) released as 0.3.0 and passed on the host (2026-09-28). Model import
 (docs/IMPORT-PLAN.md), the docs restructure and the app icon released as 0.4.0 and passed on the
 host (2026-09-28). 0.6.0 moved to InvokeAI 7 and the new name and passed on the host (2026-12-29).
-0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the host; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8); 0.9.1 makes the docs and labels general.**
+0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the host; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8); 0.9.1 makes the docs and labels general; 0.10.0 adds Matching views (§18).
 Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; the versions in §3 were checked again on 2026-12-29.
 
@@ -33,7 +33,7 @@ in a node graph.
 
 | Component | Pin | Source / reason |
 |---|---|---|
-| InvokeAI | **7.0.1** | `gh release list -R invoke-ai/InvokeAI`. It has the models the next release needs. 6.14.x can't be installed any more: PyPI removed the mediapipe 0.10.14 it pins. |
+| InvokeAI | **7.0.2** | `gh release list -R invoke-ai/InvokeAI`. It has the models the next release needs. 6.14.x can't be installed any more: PyPI removed the mediapipe 0.10.14 it pins. |
 | Python | **3.12.16**, uv-managed | Invoke requires 3.12 (`pins.json`), so not newer. 3.12.16 is its newest patch. |
 | The app | PySide6 6.12.1 on Python 3.15.3, Phosphor 2.1.2 | The newest of each. |
 | PyTorch | **torch 2.13.0+cu130**, torchvision 0.28.0+cu130 | From the release's frozen `uv.lock`, the set Invoke's own launcher installs. |
@@ -523,14 +523,14 @@ it is in [docs/STUDIO.md](docs/STUDIO.md).
   images and videos on one board per button, and each carries the settings that made it. The controls
   are remembered in the browser.
 - **`web/recipes.js`** holds everything about the models: sources, sizes and the graph each button
-  runs. Models, sources and settings are InvokeAI 7.0.1's own starter models and defaults. Matching
+  runs. Models, sources and settings are InvokeAI 7.0.2's own starter models and defaults. Matching
   parts are fixed there, because a wrong or missing VAE is what broke the maintainer's earlier Wan clips.
 - **Updates:** the page relies on InvokeAI's API and nodes, so the smoke test before every switch
   also checks that `/studio/` answers. It can't check the graphs: run `tests/check-graphs.mjs` against
   a new InvokeAI version before releasing with it.
 - **Not in this version, on purpose:** the Build room, 3D, more sliders, dragging points, marking an
   area, training a style.
-- **Tested without a graphics card:** a real InvokeAI 7.0.1 accepts every graph, and the page works in
+- **Tested without a graphics card:** a real InvokeAI 7.0.2 accepts every graph, and the page works in
   a real browser against it. That the models load, fit in 24 GB and draw what's wanted is for the host.
 
 ## 18. The one-picture screen (0.8.0)
@@ -567,5 +567,6 @@ API, everything about models in `web/recipes.js`, the same checks before a new I
   accounts, on purpose. "From JuiceTheForce" on Home is the maintainer's wording.
 - **Wording (the maintainer's rule):** simple labels that say what the thing does; explanations go behind a "?".
 - **Waits, on purpose:** naming parts by itself, "Follow the steps", a painted finish for faces, anything 3D.
-- **Tested without a graphics card:** `tests/check-graphs.mjs` (a real InvokeAI 7.0.1 accepts every graph)
+- **Tested without a graphics card:** `tests/check-graphs.mjs` (a real InvokeAI 7.0.2 accepts every graph)
   and `tests/check-page.mjs` (every action in a real browser, with the big models swapped for a flat colour).
+  `tests/check-views.mjs` does the same for Matching views, with simple figures.

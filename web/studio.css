@@ -31,6 +31,7 @@ textarea, input[type=text], input[type=number], input[type=password] {
   width: 100%; background: var(--in); border: 1px solid var(--ln); border-radius: 10px; padding: 10px 12px;
 }
 textarea { resize: vertical; min-height: 104px; field-sizing: content; max-height: 40vh; }
+#left, #right { min-height: 44px; }
 input[type=range] { width: 100%; accent-color: var(--ac); min-height: 28px; margin: 0; }
 input[type=checkbox] { accent-color: var(--ac); width: 18px; height: 18px; margin: 0; flex: none; }
 progress { width: 100%; height: 6px; accent-color: var(--ac); }
@@ -94,10 +95,32 @@ main { padding: 4px 18px 16px; }
 #side { grid-column: 2; grid-row: 3 / span 2; }
 footer { grid-column: 1; grid-row: 4; }
 #head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-height: 42px; }
-#tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+#tools { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 #tools button { text-align: left; display: grid; justify-items: start; gap: 1px; align-content: start; background: var(--sf); padding: 8px 13px; }
 #tools button[aria-pressed=true] { background: var(--sel); }
 #tools small { color: var(--dim); font-size: 14px; line-height: 1.3; }
+#tools.steps { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+#tools .step { display: flex; gap: 10px; align-items: center; justify-content: flex-start; min-height: 60px; line-height: 1.2; }
+#tools .step span { display: grid; }
+.step img, .step i { width: 38px; height: 44px; border-radius: 7px; object-fit: cover; object-position: 50% 0; flex: none; font-style: normal; display: grid; place-items: center; background: var(--in); color: var(--dim); }
+.fixes, .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fixes button { justify-items: start; text-align: left; gap: 5px; padding: 10px 12px; background: var(--bg); align-content: start; line-height: 1.2; }
+.fixes button[aria-pressed=true] { background: var(--sel); }
+.fixes svg { width: 24px; height: 24px; stroke: var(--ac); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.panel { display: grid; gap: 12px; background: var(--bg); border: 1px solid var(--ln); border-radius: 12px; padding: 14px; }
+.pair button { padding-left: 8px; padding-right: 8px; min-height: 42px; font-size: 16px; }
+.pictures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pictures button { padding: 0; overflow: hidden; height: 92px; background: #202225; }
+.pictures button[aria-pressed=true] { outline: 3px solid var(--ac); }
+.pictures img { width: 100%; height: 92px; object-fit: contain; display: block; }
+.end { border-top: 1px solid var(--ln); padding-top: 14px; }
+.names button { position: absolute; bottom: 10px; transform: translateX(-50%); background: #0b0f15d9; color: #fff; min-height: 34px; padding: 3px 12px; z-index: 1; font-size: 15px; white-space: nowrap; }
+.names button[aria-pressed=true] { background: var(--ac); color: var(--on); }
+.finals { position: absolute; inset: 0; padding: 12px; display: flex; gap: 10px; align-items: center; }
+.finals figure { margin: 0; display: grid; gap: 6px; justify-items: center; font-size: 14px; }
+.finals img { width: 100%; max-height: calc(54vh - 60px); object-fit: contain; border-radius: 8px; display: block; }
+.copy { min-height: 30px; padding: 2px 9px; font-size: 14px; }
+.file-name { overflow-wrap: anywhere; flex: 1; }
 .two { display: grid; gap: 1px; justify-items: start; text-align: left; padding: 9px 13px; }
 .two small { color: var(--dim); font-size: 14px; line-height: 1.3; }
 
@@ -221,6 +244,6 @@ dialog::backdrop { background: #05080dbb; }
 .model { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; font-size: 14px; }
 .model progress, .model .why { grid-column: 1 / -1; }
 
-@media (max-width: 1180px) { #col { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; } #side, footer { grid-column: 1; grid-row: auto; } #tools { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 1180px) { #col { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; } #side, footer { grid-column: 1; grid-row: auto; } #tools { grid-template-columns: 1fr 1fr; } #tools.steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .low { grid-template-columns: minmax(0, 1fr); } .totals { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 600px) {header, main { padding-left: 12px; padding-right: 12px; } .th label { display: block; } }

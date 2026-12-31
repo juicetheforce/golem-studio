@@ -5,7 +5,7 @@ import { direction } from "./variety.js";
 
 const HF = "https://huggingface.co/";
 
-// Names and sources are InvokeAI 7.0.1's own starter models, so ones installed there count too.
+// Names and sources are InvokeAI 7.0.2's own starter models, so ones installed there count too.
 // The one that isn't (ours: true) is the 4K model, from its author's GitHub release.
 export const MODELS = {
   krea: {
@@ -171,6 +171,59 @@ export const ANGLES = {
   front: { label: "Front", request: angle("directly in front", "standing upright and facing the camera.") },
 };
 
+// Matching views: one character from the front, the back and both sides, first dressed and then as a plain body. Each step
+// is one picture that gets approved, drawn from the approved ones in `from` (picture 1 first). `views` is what it shows,
+// from left to right. The words can be edited on the page; the pose, the plain background and "adult" always go with them.
+export const VIEW_STEPS = [
+  { id: "front", name: "Front view", about: "In the outfit, arms out", one: "front view", from: ["character"], w: 1024, h: 1536, views: ["Front"],
+    words: "The same character as in picture 1, seen from directly in front, facing the camera. The same face, outfit, colours and proportions, and the same painted style. "
+      + "No cape and no loose cloth, no weapon, nothing in the hands and nothing floating around the character." },
+  { id: "back", name: "Back", about: "The same outfit from behind", one: "back view", from: ["front"], w: 1024, h: 1536, views: ["Back"],
+    words: "The same character as in picture 1 with exactly the same height, size and proportions, seen from directly behind, facing away from the camera, the face not visible. "
+      + "The same outfit, each piece on the same side of the body, and the same painted style. No cape and no loose cloth." },
+  { id: "sides", name: "Both sides", about: "Left and right", one: "pair of sides", many: "pairs of sides", from: ["front", "back"], w: 1024, h: 1024, views: ["Left side", "Right side"],
+    words: "The character from picture 1, whose back is picture 2, drawn two times next to each other, both exactly the same height, heads and feet on the same level. "
+      + "On the left: seen from the character's left side in full profile. On the right: seen from the character's right side in full profile. "
+      + "The same outfit, each piece on the same side of the body, and the same painted style. No cape and no loose cloth." },
+  { id: "body", name: "Plain body", about: "Without the outfit", one: "body", many: "bodies", from: ["front"], w: 1024, h: 1536, views: ["Front"],
+    words: "The same character as in picture 1 in exactly the same place, pose, height and body proportions, seen from directly in front. The same face and the same painted style." },
+  { id: "bodies", name: "Body views", about: "Front, sides and back", one: "set", from: ["body"], w: 2048, h: 1024, views: ["Front", "Left side", "Back", "Right side"],
+    words: "A character turnaround sheet: the same character as in picture 1 drawn four times next to each other in one row, all exactly the same height and the same body proportions, "
+      + "heads and feet on the same level. From left to right: from the front, from the character's left side in full profile, from directly behind, from the character's right side in full profile. "
+      + "Dressed exactly as in picture 1, in the same painted style." },
+];
+const VIEW_ALWAYS = "The character is an adult and stands upright and relaxed in an A-pose for a character reference sheet: legs straight and slightly apart, "
+  + "both arms straight and held away from the body, pointing down at 45 degrees, hands open and empty, fingers slightly spread. "
+  + "Eye-level camera far away, no perspective, like a technical drawing. The whole body is visible from the top of the head to the soles of the feet, with empty space above and below. "
+  + "Plain flat light grey background, soft even light, no floor, no shadow, no text.";
+/** How the plain body is drawn. "own" takes the words from the person. */
+export const BODIES = {
+  blank: { label: "Blank mannequin", words: "The character wears one plain, opaque, seamless, skin-tight, matte medium grey full body suit, like the smooth unpainted base body of a game character "
+    + "or a shop-window mannequin: no neckline, no seams, no hems, no folds, no pattern and no shine. No armour, no metal, no cloth and no shoes. Both arms and both legs are ordinary human ones. "
+    + "Long hair is tied up in a tight, small bun, so the neck, shoulders and back are visible." },
+  underwear: { label: "Underwear", words: "The character wears only plain, seamless, matte grey sports underwear. No armour, no metal, no cloth, no shoes, bare feet flat on the ground. "
+    + "Both arms and both legs are ordinary human ones. Long hair is tied up in a tight, small bun, so the neck, shoulders and back are visible." },
+  own: { label: "Your own words", words: "" },
+};
+/**
+ * Where the parts that are only on one side belong in each view. Without this they change sides, above all from behind.
+ * `left` and `right`: what the person says is on the character's own left and right.
+ */
+export function viewSides(views, left = "", right = "") {
+  const [l, r] = [left, right].map((t) => t.trim().replace(/[.\s]+$/, ""));
+  if (!l && !r) return "";
+  const both = (a, b) => [l && `${l} ${a}`, r && `${r} ${b}`].filter(Boolean).join(", and ");
+  const where = {
+    Front: () => `Because the character faces the camera, the character's left side is on the RIGHT side of this picture: ${both("on the right side of the picture", "on the left side of the picture")}.`,
+    Back: () => `Because the character is seen from behind, the character's left side is on the LEFT side of this picture: ${both("on the left side of the picture", "on the right side of the picture")}.`,
+    "Left side": () => (l ? `Where the character's left side is seen, this is nearest the camera: ${l}.` : ""),
+    "Right side": () => (r ? `Where the character's right side is seen, this is nearest the camera: ${r}.` : ""),
+  };
+  return [l && `Only on the character's own left: ${l}.`, r && `Only on the character's own right: ${r}.`, ...views.map((v) => where[v]())].filter(Boolean).join(" ");
+}
+/** Everything a step asks for: its words, what the person said about the character, and what always goes with it. */
+export const viewRequest = (words, more = "") => [words.trim(), more.trim(), VIEW_ALWAYS].filter(Boolean).join(" ");
+
 export const MAX_REFS = 10;     // what FLUX.3 takes
 export const MAX_TRIES = 16;
 export const MAX_SEED = 2147483647;
@@ -246,7 +299,7 @@ class Graph {
 /**
  * A start as FLUX.3 wants it. It counts in noise and spends most of its steps near full noise, so 0.35 there is not
  * the last 65% of the work but the last fifth: too little to change even a colour (seen on the host with 0.8.3). This
- * turns a share of the work into its number, with FLUX3_SCHEDULE_SHIFT from Invoke 7.0.1. Qwen counts in steps already.
+ * turns a share of the work into its number, with FLUX3_SCHEDULE_SHIFT from Invoke 7.0.2. Qwen counts in steps already.
  */
 const fluxStart = (start) => (start ? 1 - (6.93 * (1 - start)) / (1 + 5.93 * (1 - start)) : 0);
 
@@ -387,6 +440,8 @@ export const RECIPES = {
     // s.picture: { name, width, height }. s.mask: a picture of the cut-out, black where it's painted.
     // s.box: the cut-out, in pixels of the finished picture. s.size: that picture's size.
     // s.like: { name, width, height, box }, the area of another picture to go by; the models know it as picture 2.
+    // s.also: one more of those, picture 3. s.clear: the same picture with the painted part emptied, for the model to look at
+    // instead: when a whole figure is redrawn it otherwise copies the old one.
     build(s, m, board) {
       const g = new Graph(), { box, size } = s, bw = box.x_max - box.x_min, bh = box.y_max - box.y_min;
       const { w, h } = sameShape(bw, bh);
@@ -394,16 +449,20 @@ export const RECIPES = {
       if (s.bigger) base = enlarge(g, "bigger", base, m.bigger, size.w, size.h);
       g.add("cut", "crop_image_to_bounding_box", { bounding_box: box });
       g.link(base, "image", "cut", "image");
-      resize(g, "close_up", "cut", w, h);
+      if (s.clear) {
+        g.add("clear_cut", "crop_image_to_bounding_box", { bounding_box: box });
+        g.link(plain(g, "clear", s.clear), "image", "clear_cut", "image");
+      }
+      resize(g, "close_up", s.clear ? "clear_cut" : "cut", w, h);
       g.add("mask", "img_resize", { image: pic(s.mask), width: w, height: h, resample_mode: "bilinear" });
       g.add("soft", "create_gradient_mask", { edge_radius: 16 });
       g.link("mask", "image", "soft", "mask");
       const like = [];
-      if (s.like) {
-        const from = s.like.box, fit = sameShape(from.x_max - from.x_min, from.y_max - from.y_min);
-        g.add("like_cut", "crop_image_to_bounding_box", { bounding_box: from });
-        g.link(plain(g, "like", s.like.name), "image", "like_cut", "image");
-        like.push([resize(g, "like_close_up", "like_cut", fit.w, fit.h), "image"]);
+      for (const [id, other] of [["like", s.like], ["also", s.also]]) if (other) {
+        const from = other.box, fit = sameShape(from.x_max - from.x_min, from.y_max - from.y_min);
+        g.add(`${id}_cut`, "crop_image_to_bounding_box", { bounding_box: from });
+        g.link(plain(g, id, other.name), "image", `${id}_cut`, "image");
+        like.push([resize(g, `${id}_close_up`, `${id}_cut`, fit.w, fit.h), "image"]);
       }
       let prompt = s.prompt.trim();
       if (like.length && !/\bpicture\s+2\b/i.test(prompt)) prompt += " Go by picture 2 for how it should look.";
@@ -465,6 +524,26 @@ export const RECIPES = {
         generation_mode: "flux3_img2img", positive_prompt: s.prompt, width: w, height: h, model: field(m.flux),
         ...(s.caption ? { flux3_caption: s.caption } : {}),
       });
+      return g;
+    },
+  },
+
+  views: {
+    title: "Matching views",
+    count: 3,
+    needs: () => ["flux", "fluxVae", "qwenText"],
+    // s.pictures: { name, width, height, box }, where box (in pixels) is the part to go by, or missing for all of it.
+    build(s, m, board) {
+      const g = new Graph(), { w, h } = s;
+      const pictures = s.pictures.map((p, i) => {
+        const whole = plain(g, `like_${i + 1}`, p.name);
+        if (!p.box) return [whole, "image"];
+        g.add(`cut_${i + 1}`, "crop_image_to_bounding_box", { bounding_box: p.box });
+        g.link(whole, "image", `cut_${i + 1}`, "image");
+        return [`cut_${i + 1}`, "image"];
+      });
+      draw(g, "flux", m, { prompt: s.prompt, w, h, pictures });
+      g.save("new", board, { generation_mode: "flux3_img2img", positive_prompt: s.prompt, width: w, height: h, model: field(m.flux) });
       return g;
     },
   },
