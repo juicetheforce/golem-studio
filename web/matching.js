@@ -107,6 +107,7 @@ export function matching(app) {
   const draw = (id) => app.start("views", settings(id));
   function started(id, step) {
     (run().sets[step] ??= []).push(id);
+    if (V.tool !== "views" || (V.step !== step && V.step !== "character")) { app.save(); return; }      // someone moved on meanwhile
     show(step, { open: false });       // the picked one stays picked: later steps are drawn from it
   }
   /** Approve the open picture and go on. The next step draws its first tries by itself. */
@@ -120,13 +121,23 @@ export function matching(app) {
 
   // --- the small fixes ---------------------------------------------------------------------------------
 
-  /** Save a picture made here, as one made from the open one. */
+  /** Gives a function that says whether this picture is still the open one. To ask again after every wait. */
+  const staying = () => {
+    const id = app.project, step = V.step, name = app.current()?.name;
+    return () => app.project === id && V.tool === "views" && V.step === step && app.current()?.name === name;
+  };
+  /** Save a picture made here, as one made from the open one, and open it. Its name, or null if someone moved on meanwhile. */
   async function saveNew(canvas, ask) {
-    const from = app.current(), step = V.step, id = app.project;
+    const from = app.current(), step = V.step, id = app.project, here = staying();
     const dto = await upload(await fix.fileOf(canvas), id, "general",
       { studio: { recipe: "fix", batch: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), source: from.name, root: root(from.name), ask, step } });
+    if (app.project === id) await app.loadPictures();
     if (app.project !== id) return null;
-    await app.loadPictures();
+    if (!here()) {                     // it waits among the tries of its step
+      ((run().mine ??= {})[step] ??= []).unshift(dto.image_name);
+      app.save();
+      return null;
+    }
     adopt(dto.image_name, step);
     return dto.image_name;
   }
@@ -159,12 +170,14 @@ export function matching(app) {
     const where = { Front: "from directly in front", Back: "from directly behind, facing away from the camera", "Left side": "from the character's left side in full profile", "Right side": "from the character's right side in full profile" }[all[nth()]];
     const back = step.id === "sides" ? picked("back") : null, whole = (q) => q && { name: q.name, width: q.width, height: q.height, box: { x_min: 0, y_min: 0, x_max: q.width, y_max: q.height } };
     const place = [nth() * w, 0, w, p.height / p.width];
+    const here = staying();
     return busyWith("Starting…", async () => {
       const img = full(p);
       if (!front) throw new Error("The picture this goes by is gone. Pick a front view first.");
       if (!img) throw new Error("The picture is still loading. Try again in a moment.");
       // The model gets to see the picture without the old figure, or it copies it.
       const clear = await upload(await fix.fileOf(fix.emptied(img, place)), "", "other");
+      if (!here()) return;
       await change({
         prompt: `Picture 1 is a character sheet with one empty place. Picture 2 shows the character from the front${back ? ", picture 3 from behind" : ""}. Fill the empty place with one figure of this same character, seen ${where}, `
           + `exactly as tall as the other figures in picture 1, head and feet on the same level as theirs. ${S().ask.redraw || ""} ${viewRequest("", ownWords(step, [all[nth()]]))}`,
