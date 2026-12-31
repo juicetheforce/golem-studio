@@ -35,7 +35,7 @@ const figure = async (w, h, views, uneven) => {
     g.fillStyle = "#c8cacf"; g.fillRect(0, 0, w, h);
     for (let i = 0; i < n; i++) {
       const x = ((i + .5) * w) / n, k = h * (uneven && i === 2 ? .95 : 1), foot = h * .95, y = (v) => foot - k * v;
-      g.fillStyle = "#7d6f78"; g.beginPath(); g.arc(x, y(.84), k * .05, 0, 7); g.fill();
+      g.fillStyle = "#7d6f78"; g.beginPath(); g.arc(x, y(.845), k * .05, 0, 7); g.fill();
       g.fillRect(x - k * .06, y(.79), k * .12, k * .39); g.fillRect(x - k * .055, y(.42), k * .045, k * .42); g.fillRect(x + k * .01, y(.42), k * .045, k * .42);
       if (!i) { g.fillStyle = "#a02030"; g.fillRect(x - k * .06, y(.3), k * .055, k * .03); }
     }
@@ -129,9 +129,17 @@ say(like(await pixel(.44, .98), RED), "Undo brings the picture from before back"
 await page.locator("#redo").click(); await page.waitForTimeout(600);
 say(like(await pixel(.44, .98), GREEN), "and Redo the changed one");
 
+const flat = await page.evaluate(async () => {
+  const { lift } = await import(new URL("fixes.js", document.querySelector("script[type=module]").src).href), c = Object.assign(document.createElement("canvas"), { width: 300, height: 300 }), g = c.getContext("2d");
+  g.fillStyle = "#c8c8cd"; g.fillRect(0, 0, 300, 300); g.fillStyle = "#803030"; g.fillRect(105, 105, 90, 90);
+  const loop = (a, b) => [[a, a], [b, a], [b, b], [a, b], [a, a]].map(([x, y]) => [x / 300, y / 300]);
+  return [lift(c, loop(100, 200)).flat, lift(c, loop(120, 200)).flat];
+});
+say(flat[0] && !flat[1], "a loop close around a part needs no filling in, and one through the figure does");
+
 // Move: the head goes up and to the side, over plain background, so nothing has to be drawn.
 await click("Move");
-await drag([[.38, .05], [.62, .05], [.62, .213], [.38, .213], [.38, .05]]);
+await drag([[.38, .05], [.62, .05], [.62, .2363], [.38, .2363], [.38, .05]]);
 await page.getByText("Drag it where you want it").waitFor();
 await drag([[.5, .16], [.8, .2]]);
 await shot("move");
@@ -163,6 +171,12 @@ say(await page.getByRole("button", { name: /^Open try/ }).count() === 3, "the ch
 await firstTry("front view");
 
 // Back and sides.
+const fixed = (await state()).pick.front;
+await click("Back to the tries");
+await click("Open try 2"); await button("Use this front view").waitFor();
+await click("Back to the tries");
+say(await page.locator(`canvas[data-name="${fixed}"]`).count() === 1, "a fixed picture stays among the tries when another is picked");
+await page.locator(`canvas[data-name="${fixed}"]`).click();
 await click("Use this front view");
 await firstTry("back view");
 await shot("back");
@@ -193,8 +207,10 @@ say(/mannequin/.test(queued.at(-1).graph.nodes.words.prompt) && !/gold armour/.t
 await click("Back to the tries");
 await page.getByText("Your own words").click();
 await page.getByLabel("What should the body look like?").fill("Covered in scales.");
+const bodyWas = (await state()).pick.body;
 await click("Make 2 more");
 await button("Open try 4").waitFor({ timeout: 30000 });
+say(!!bodyWas && (await state()).pick.body === bodyWas, "the picked one stays picked while more are drawn");
 say(/Covered in scales\. The character is an adult/.test(queued.at(-1).graph.nodes.words.prompt), "or what the person says, still an adult");
 await shot("body-tries");
 await firstTry("body");

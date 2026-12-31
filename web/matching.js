@@ -2,7 +2,8 @@
 // picture approved and touched up on the way. The steps and their words are in recipes.js.
 //
 // `app` is what studio.js lends: its state (S and V), its tools and its small elements. What has to last is the run, in
-// S.projects[<project>].views: { step, from, box, who, left, right, words, kind, sets: step → [batch], pick: step → picture, swapped: [picture] }.
+// S.projects[<project>].views: { step, from, box, who, left, right, words, kind, sets: step → [batch], pick: step → picture, swapped: [picture],
+// mine: step → [picture with small fixes that was put aside for another] }.
 import { VIEW_STEPS, BODIES, viewRequest, viewSides, ERASE_REQUEST } from "./recipes.js";
 import { $, el, upload, words as count } from "./base.js";
 import * as eye from "./view.js";
@@ -25,9 +26,15 @@ export function matching(app) {
   const stepOf = (id = V.step) => VIEW_STEPS.find((s) => s.id === id) || null;
   const picked = (id) => app.byName(id === "character" ? run().from : run().pick[id]);
   const ready = (step) => step.from.every(picked);
+  const triesOf = (id) => (run().sets[id] || []).flatMap((b) => app.theSet(b)?.items || []);
+  /** A picked picture with small fixes isn't one of the tries. Keep it beside them when another takes its place. */
+  function keepMine(id) {
+    const r = run(), name = r.pick[id], mine = ((r.mine ??= {})[id] ??= []);
+    if (name && !mine.includes(name) && !triesOf(id).some((i) => i.name === name)) mine.unshift(name);
+  }
   /** The tries of a step, and the picked one when that was changed since. */
   const itemsOf = (id) => {
-    const all = (run().sets[id] || []).flatMap((b) => app.theSet(b)?.items || []), now = run().pick[id];
+    const all = [...(run().mine?.[id] || []).filter(app.byName).map((name) => ({ name })), ...triesOf(id)], now = run().pick[id];
     return now && app.byName(now) && !all.some((i) => i.name === now) ? [{ name: now }, ...all] : all;
   };
   const wordsOf = (step) => run().words[step.id] ?? step.words;
@@ -78,6 +85,7 @@ export function matching(app) {
   /** Make `name` the picture of the open step. */
   function adopt(name, id = V.step) {
     const was = run().pick[id];
+    if (!V.open) keepMine(id);
     drop();
     if (was) app.setMarks(was, []);
     const put = (n) => async () => { if (n) run().pick[id] = n; else delete run().pick[id]; app.save(); if (V.tool === "views") app.go({ step: id, open: !!n, batch: null, one: null, edit: n && was ? V.edit : null, on: n }, !!was); };
@@ -99,8 +107,7 @@ export function matching(app) {
   const draw = (id) => app.start("views", settings(id));
   function started(id, step) {
     (run().sets[step] ??= []).push(id);
-    delete run().pick[step];
-    show(step);
+    show(step, { open: false });       // the picked one stays picked: later steps are drawn from it
   }
   /** Approve the open picture and go on. The next step draws its first tries by itself. */
   function use() {
@@ -154,6 +161,7 @@ export function matching(app) {
     const place = [nth() * w, 0, w, p.height / p.width];
     return busyWith("Starting…", async () => {
       const img = full(p);
+      if (!front) throw new Error("The picture this goes by is gone. Pick a front view first.");
       if (!img) throw new Error("The picture is still loading. Try again in a moment.");
       // The model gets to see the picture without the old figure, or it copies it.
       const clear = await upload(await fix.fileOf(fix.emptied(img, place)), "", "other");

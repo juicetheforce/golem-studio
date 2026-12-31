@@ -63,12 +63,13 @@ export function lift(img, loop) {
   g.closePath(); g.clip();
   g.drawImage(base, -x0, -y0);
   const all = g.getImageData(0, 0, w, h), d = all.data;
+  const within = Uint8Array.from({ length: w * h }, (_, n) => d[n * 4 + 3]);      // the loop as drawn: `d` changes below
   let l = w, t = h, r = -1, b = -1, edge = 0, cutEdge = 0;
   for (let i = 0; i < d.length; i += 4) {
     if (!d[i + 3]) continue;
-    const was = d[i + 3], a = Math.max(0, Math.min(255, (far(d, i, sky) - 10) * 14)), n = i / 4, x = n % w, y = (n - x) / w;
+    const n = i / 4, was = within[n], a = Math.max(0, Math.min(255, (far(d, i, sky) - 10) * 14)), x = n % w, y = (n - x) / w;
     // Along the loop itself: does it cut through the figure, or run over plain background?
-    if (was < 255 || !x || !y || x === w - 1 || y === h - 1 || !d[i - 1] || !d[i + 7]) { edge += 1; if (a > 127) cutEdge += 1; }
+    if (was < 255 || !x || !y || x === w - 1 || y === h - 1 || !within[n - 1] || !within[n + 1] || !within[n - w] || !within[n + w]) { edge += 1; if (a > 127) cutEdge += 1; }
     d[i + 3] = Math.min(was, a);
     if (a > 40) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
   }
