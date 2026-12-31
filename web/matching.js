@@ -14,8 +14,9 @@ const WHO = "Such as: a tall woman in her thirties with long pale hair, pale gol
 export function matching(app) {
   const { V, button, tip, helped, more, choices } = app;
   const S = () => app.S;
-  let floating = null, loop = null, held = null, donor = null, chosen = 0, lines = true, busy = "";
+  let floating = null, loop = null, held = null, donor = null, lines = true, busy = "";
 
+  const chosen = {}, nth = () => chosen[V.step] ?? 0;      // which view of a step is the one to redraw
   const run = () => {
     const all = S().projects, id = app.project;
     all[id] ??= {};
@@ -38,6 +39,13 @@ export function matching(app) {
     return run().swapped.includes(root(p.name)) ? step.views.map((v) => flip[v] || v) : step.views;
   };
   const drop = () => { floating = null; loop = null; donor = null; held = null; };
+  /** A lifted part or a chosen other try belongs to one picture and one fix: leaving either, also with Back, lets go of it. */
+  let place = "";
+  function arrived() {
+    const now = [app.project, V.tool, V.step, V.open, V.edit, S()?.current].join("|");
+    if (now !== place) drop();
+    place = now;
+  }
 
   /** Go to a step: its picked picture, or its tries. */
   function show(id, to = {}) {
@@ -141,9 +149,9 @@ export function matching(app) {
   });
   function redraw() {
     const p = app.current(), step = stepOf(), all = viewsOf(p, step), w = 1 / all.length, front = picked(step.id === "bodies" ? "body" : "front");
-    const where = { Front: "from directly in front", Back: "from directly behind, facing away from the camera", "Left side": "from the character's left side in full profile", "Right side": "from the character's right side in full profile" }[all[chosen]];
+    const where = { Front: "from directly in front", Back: "from directly behind, facing away from the camera", "Left side": "from the character's left side in full profile", "Right side": "from the character's right side in full profile" }[all[nth()]];
     const back = step.id === "sides" ? picked("back") : null, whole = (q) => q && { name: q.name, width: q.width, height: q.height, box: { x_min: 0, y_min: 0, x_max: q.width, y_max: q.height } };
-    const place = [chosen * w, 0, w, p.height / p.width];
+    const place = [nth() * w, 0, w, p.height / p.width];
     return busyWith("Starting…", async () => {
       const img = full(p);
       if (!img) throw new Error("The picture is still loading. Try again in a moment.");
@@ -151,7 +159,7 @@ export function matching(app) {
       const clear = await upload(await fix.fileOf(fix.emptied(img, place)), "", "other");
       await change({
         prompt: `Picture 1 is a character sheet with one empty place. Picture 2 shows the character from the front${back ? ", picture 3 from behind" : ""}. Fill the empty place with one figure of this same character, seen ${where}, `
-          + `exactly as tall as the other figures in picture 1, head and feet on the same level as theirs. ${S().ask.redraw || ""} ${viewRequest("", ownWords(step, [all[chosen]]))}`,
+          + `exactly as tall as the other figures in picture 1, head and feet on the same level as theirs. ${S().ask.redraw || ""} ${viewRequest("", ownWords(step, [all[nth()]]))}`,
         marks: [fix.block(place)], clear: clear.image_name, like: whole(front), also: whole(back),
       });
     });
@@ -211,7 +219,7 @@ export function matching(app) {
       g.beginPath(); g.moveTo(0, y); g.lineTo(1, y); g.stroke();
     }
     const all = viewsOf(p);
-    if (V.edit === "redraw" && all.length > 1) { g.strokeStyle = "#7a4dff"; g.lineWidth = 3 * dot; g.strokeRect(chosen / all.length + 2 * dot, 2 * dot, 1 / all.length - 4 * dot, ratio - 4 * dot); }
+    if (V.edit === "redraw" && all.length > 1) { g.strokeStyle = "#7a4dff"; g.lineWidth = 3 * dot; g.strokeRect(nth() / all.length + 2 * dot, 2 * dot, 1 / all.length - 4 * dot, ratio - 4 * dot); }
     for (const [i, e] of [...document.querySelectorAll(".names button")].entries()) {
       const x = ((i + 0.5) / all.length - at.x) * at.k;
       e.style.left = x + "px";
@@ -233,9 +241,9 @@ export function matching(app) {
   const extras = () => {
     const p = app.current(), all = viewsOf(p);
     return [all.length > 1 ? el("div", { class: "names" }, all.map((v, i) => button(v, () => {
-      chosen = i;
+      chosen[V.step] = i;
       if (V.edit === "redraw") app.render(); else app.lookAt([i / all.length, 0, 1 / all.length, p.height / p.width]);
-    }, { "aria-pressed": String(V.edit === "redraw" && chosen === i), title: V.edit === "redraw" ? "Redraw this one" : "Look closer" }))) : null];
+    }, { "aria-pressed": String(V.edit === "redraw" && nth() === i), title: V.edit === "redraw" ? "Redraw this one" : "Look closer" }))) : null];
   };
   const zoomButton = () => button("Lines", () => { lines = !lines; app.drawStage(); }, { "aria-pressed": String(lines), title: "Eight equal parts from head to feet, to compare the views" });
 
@@ -364,8 +372,8 @@ export function matching(app) {
     }
     if (V.edit === "redraw") {
       const all = viewsOf(p, step);
-      return [el("h3", {}, "Which view?"), el("div", { class: "pair" }, all.map((v, i) => button(v, () => { chosen = i; app.render(); }, { "aria-pressed": String(chosen === i) }))),
-        area("redraw", "What should be different?", S().ask.redraw || "", (v) => { S().ask.redraw = v; }, "Leave it empty for a fresh try"), said, button(`Redraw: ${all[chosen]?.toLowerCase()}`, redraw, { disabled: app.sending() }), app.triesChoice()];
+      return [el("h3", {}, "Which view?"), el("div", { class: "pair" }, all.map((v, i) => button(v, () => { chosen[V.step] = i; app.render(); }, { "aria-pressed": String(nth() === i) }))),
+        area("redraw", "What should be different?", S().ask.redraw || "", (v) => { S().ask.redraw = v; }, "Leave it empty for a fresh try"), said, button(`Redraw: ${all[nth()]?.toLowerCase()}`, redraw, { disabled: app.sending() }), app.triesChoice()];
     }
     return null;
   }
@@ -389,7 +397,7 @@ export function matching(app) {
   }
 
   return {
-    enter, choose, show, started, adopt, settings, steps, paints, through, frame, down, extras, zoomButton, chosenStep: () => stepOf(),
+    enter, choose, show, arrived, started, adopt, settings, steps, paints, through, frame, down, extras, zoomButton, chosenStep: () => stepOf(),
     pictures: () => { const v = S().projects[app.project]?.views; return v ? [v.from, ...Object.values(v.pick)].filter(Boolean) : []; },
     tries: () => (V.step && V.step !== "character" && V.step !== "done" && !V.open ? { id: null, recipe: "views", items: itemsOf(V.step) } : null),
     title: () => [el("h2", {}, "Matching views"), tip(HELP)],
