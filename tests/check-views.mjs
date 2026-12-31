@@ -227,7 +227,14 @@ say((await state()).sets.back.length === setsWas.back.length + 2 && await steady
 await page.goto(address);
 await page.getByRole("button", { name: /^Matching views/ }).click();
 await button("Use this back view").waitFor();
-await click("Use this back view");
+// Back shows the picture from before a fix again; using it then approves that one, not the fixed one.
+await moveHead();
+await click("Put it here"); await page.getByText("Draw a loop around the part").waitFor(); await settled(); await settled();
+const moved = (await state()).pick.back;
+await click("← Back"); await settled();
+await click("Use this back view"); await settled(); await settled();
+now = await state();
+say(moved !== backWas && now.pick.back === backWas && now.mine.back.includes(moved), "what's on screen is what gets approved, also after going Back");
 await firstTry("pair of sides");
 const sides = queued.at(-1).graph.nodes;
 say(sides.like_1.image.image_name === (await state()).pick.front && sides.like_2.image.image_name === (await state()).pick.back && /<ref_image_1>/.test(sides.words.prompt), "the sides are drawn from the approved front and back");

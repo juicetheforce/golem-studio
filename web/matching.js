@@ -85,7 +85,7 @@ export function matching(app) {
   /** Make `name` the picture of the open step. */
   function adopt(name, id = V.step) {
     const was = run().pick[id];
-    if (!V.open) keepMine(id);
+    if (!V.open || was !== app.current()?.name) keepMine(id);
     drop();
     if (was) app.setMarks(was, []);
     const put = (n) => async () => { if (n) run().pick[id] = n; else delete run().pick[id]; app.save(); if (V.tool === "views") app.go({ step: id, open: !!n, batch: null, one: null, edit: n && was ? V.edit : null, on: n }, !!was); };
@@ -116,8 +116,10 @@ export function matching(app) {
   }
   /** Approve the open picture and go on. The next step draws its first tries by itself. */
   function use() {
-    const i = VIEW_STEPS.findIndex((s) => s.id === V.step), next = VIEW_STEPS[i + 1];
-    app.keepUsed([app.current()]);
+    const i = VIEW_STEPS.findIndex((s) => s.id === V.step), next = VIEW_STEPS[i + 1], p = app.current();
+    // Back can show the picture from before a small fix. What's on screen is what gets approved.
+    if (run().pick[V.step] !== p.name) { keepMine(V.step); run().pick[V.step] = p.name; app.save(); }
+    app.keepUsed([p]);
     if (!next) { show("done"); return; }
     show(next.id);
     if (!itemsOf(next.id).length) draw(next.id);
