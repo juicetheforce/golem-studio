@@ -301,6 +301,16 @@ await click("Copy");
 await page.getByText("The file name is copied").waitFor();
 say(/^golem-studio-\d{4}-\d\d-\d\d-[0-9a-f]{8}\.png$/.test(name) && await page.evaluate(() => navigator.clipboard.readText()) === name, "a picture shows its file name, and Copy copies it");
 await shot("file-name");
+// Begun again with another character: the tries from before still open, and picking one changes nothing in the new run.
+await page.getByRole("button", { name: /^Matching views/ }).click();
+await click("Character");
+await click("Start over"); await page.waitForTimeout(400);
+await click("✕ Close");
+await page.getByText("Edit history").click();
+await page.locator("#side .tree button", { hasText: "Back" }).filter({ hasText: "tries" }).first().click(); await page.waitForTimeout(500);
+say(await button("Open try 1").count() === 1 && await page.locator("#tools.steps").count() === 0, "after Start over the old tries still open");
+await click("Open try 1"); await page.waitForTimeout(400);
+say(!Object.keys((await state())?.pick || {}).length, "and don't end up in the new run");
 await page.setViewportSize({ width: 420, height: 900 });
 await page.getByRole("button", { name: /^Matching views/ }).click(); await page.waitForTimeout(400);
 say(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "it fits a narrow window");

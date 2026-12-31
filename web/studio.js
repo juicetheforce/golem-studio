@@ -1435,8 +1435,8 @@ function openOne(name) {
 /** Open a set of tries, with the action that made it beside them. */
 function openSet(id, keepView = false) {
   const { recipe, step } = theSet(id);
-  if (recipe === "views") { views.show(step, { open: false }); return; }
-  go({ batch: id, one: null, tool: TOOLS[recipe] && recipe !== "move" ? recipe : "change" }, keepView);
+  if (recipe === "views" && views.has(step, id)) { views.show(step, { open: false }); return; }      // not those from before Start over
+  go({ batch: id, one: null, tool: TOOLS[recipe] && recipe !== "move" && recipe !== "views" ? recipe : "change" }, keepView);
 }
 
 // --- windows ----------------------------------------------------------------------------------------

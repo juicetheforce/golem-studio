@@ -107,6 +107,7 @@ export function matching(app) {
   const draw = (id) => app.start("views", settings(id));
   /** Which character the open project's run is about, for record(). */
   const running = () => S()?.projects?.[app.project]?.views?.from || null;
+  const has = (step, id) => !!run().sets[step]?.includes(id);
   /** Add a set of tries to a step of a project, open or not, unless that has begun with another character since. */
   function record(project, from, step, id) {
     const r = S().projects[project]?.views;
@@ -421,7 +422,7 @@ export function matching(app) {
   }
 
   return {
-    enter, choose, show, arrived, running, record, adopt, settings, steps, paints, through, frame, down, extras, zoomButton, chosenStep: () => stepOf(),
+    enter, choose, show, arrived, running, record, has, adopt, settings, steps, paints, through, frame, down, extras, zoomButton, chosenStep: () => stepOf(),
     pictures: () => { const v = S().projects[app.project]?.views; return v ? [v.from, ...Object.values(v.pick)].filter(Boolean) : []; },
     tries: () => (V.step && V.step !== "character" && V.step !== "done" && !V.open ? { id: null, recipe: "views", items: itemsOf(V.step) } : null),
     title: () => [el("h2", {}, "Matching views"), tip(HELP)],
