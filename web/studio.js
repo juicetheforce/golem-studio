@@ -158,7 +158,7 @@ function back() {
 /** Draw where we are now, and again once what was saved with its picture is known. */
 function arrive() {
   views.arrived();
-  if (!shaping()) shape.left();
+  shape.arrived(shaping());
   render();
   const name = V.one || S.current;
   if (name && !about.has(name)) learn(name).then(render).catch(fail);

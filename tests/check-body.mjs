@@ -165,6 +165,13 @@ say(JSON.stringify((await state()).now) === JSON.stringify(first.now), "Undo bri
 await click("Redo");
 say(JSON.stringify((await state()).now) === JSON.stringify(picked.now), "Redo changes it again");
 await click("Undo");
+await page.mouse.click(room.x + room.width / 2, room.y + room.height * .47);
+await page.locator(".takes button").nth(1).click();
+await page.getByLabel("Height in cm").fill("190"); await page.getByLabel("Height in cm").press("Tab");
+await page.locator(".takes button").nth(2).click();
+say((await state()).now.tall === 1.9, "another version keeps a height set in between");
+for (let i = 0; i < 3; i++) await click("Undo");
+say(JSON.stringify((await state()).now) === JSON.stringify(first.now), "and Undo leads back to the start");
 
 // Points: pull one, lock one, and leave in the middle of a pull.
 await click("Points");
@@ -230,7 +237,7 @@ say(near((await state()).now.sliders.weight, .33, .001), "a slider that was held
 await page.getByLabel("Weight", { exact: true }).fill("0.5");
 say((await state()).now.sliders.weight === .5, "and works afterwards");
 await click("Undo"); await click("Undo");
-say(JSON.stringify((await state()).now) === JSON.stringify(still), "Undo takes both back");
+say(JSON.stringify((await state()).now) === JSON.stringify(still) && (await state()).kept.length === 1, "Undo takes both back, and nothing else");
 
 // The moves.
 for (const move of ["Walk", "Squat and jump", "Sword swings"]) {
@@ -254,6 +261,18 @@ await page.getByLabel("How much").waitFor();
 say(JSON.stringify((await state()).now) !== JSON.stringify(mine), "the versions belong to the body that's being shaped, whatever the views say");
 await click("Undo"); await click("Undo");
 say(JSON.stringify((await state()).now) === JSON.stringify(mine), "and Undo leads back");
+// The other kind of body started, and a kept one of this kind put back: the sliders are those of the body on screen.
+const own = who === "man" ? "pecs" : "bsize", other = who === "man" ? "bsize" : "pecs", shownSlider = (id) => page.locator(`#side [data-id=${id}]`).count();
+await page.getByRole("button", { name: /^Views/ }).click();
+await page.getByText(who === "man" ? "A woman's" : "A man's").click();
+await click("Start from a plain body");
+await button("Approve this body").waitFor();
+say(await shownSlider(other) === 1 && await shownSlider(own) === 0, "the other kind of body has its own sliders");
+await page.getByRole("button", { name: "Version 1", exact: true }).click();
+await page.waitForTimeout(400);
+say((await state()).now.who === mine.who && await shownSlider(own) === 1 && await shownSlider(other) === 0, "and a kept body brings back the sliders of its kind");
+for (let i = 0; i < 3; i++) await click("Undo");
+say(JSON.stringify((await state()).now) === JSON.stringify(mine), "and Undo leads back from there");
 await page.getByRole("button", { name: /^Shape it/ }).click();
 await button("Approve this body").waitFor();
 

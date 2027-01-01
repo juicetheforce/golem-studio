@@ -179,6 +179,7 @@ export function body(app) {
   function setTall(cm) {
     const r = run(), tall = Math.round(Math.max(30, Math.min(400, cm || tallNow() * 100))) / 100;
     r.tall = tall;
+    if (base) base = { ...base, tall };       // what the versions of a part start from
     if (r.now && r.now.tall !== tall) edit((b) => ({ ...b, tall })); else { app.save(); refresh(); }
   }
 
@@ -227,7 +228,7 @@ export function body(app) {
     const all = views(), r = run(), note = Object.fromEntries((fresh(r) ? r.notes : []).map((n) => [n.view, n.text])), figs = Object.fromEntries(VIEWS.map((v) => [v, figure(all[v])]));
     // Every view in a frame of the same shape, so the figures keep their sizes next to each other.
     const high = Math.max(1, ...Object.values(figs).map((f) => f?.h || 0)), wide = Math.max(1, ...Object.values(figs).map((f) => f?.w || 0));
-    once(sheetBox, "sheet", JSON.stringify([app.project, all, note, VIEWS.map((v) => !!figs[v])]), () => VIEWS.map((v) => {
+    once(sheetBox, "sheet", JSON.stringify([app.project, all, note, VIEWS.map((v) => figs[v] && (figs[v].error || true))]), () => VIEWS.map((v) => {
       const f = figs[v];
       return el("figure", { class: note[v] ? "off" : "" },
         el("div", { class: "figure" }, f?.canvas ? framed(f.canvas, wide, high, `${LABEL[v]} view`)
@@ -237,8 +238,8 @@ export function body(app) {
     return sheetBox;
   }
   function triesView() {
-    const r = run();
-    once(work, "work", JSON.stringify(["tries", app.project, r.checked, !!stage]), () => {
+    const r = run(), ready = Object.values(views()).map((f) => !!figure(f));       // the pictures may still be loading
+    once(work, "work", JSON.stringify(["tries", app.project, r.checked, !!stage, ready]), () => {
       const aims = [0, Math.PI / 2, Math.PI].map((a) => Stage.whole(a)), W = 340, H = 480, list = [...r.tries.map((t) => ({ ...plain(r.who), sliders: t.sliders, points: t.points })), plain(r.who)], pics = shot(list, W, H, aims, "try");
       const drawn = el("canvas", { width: W * 3, height: H }), g = drawn.getContext("2d"), all = views();
       ["front", all.left ? "left" : "right", "back"].forEach((v, i) => {
@@ -385,7 +386,7 @@ export function body(app) {
   /** The side of the page. It stays the same element, so nothing under the pointer is swapped while it's used. */
   function side() {
     const r = run(), b = V.step === "done" ? r.done : r.now;
-    const key = JSON.stringify([app.project, V.step, r.who, !!stage, broken, V.step === "views" ? [views(), r.checked, tallNow(), fitting?.project === app.project && [fitting.step, fitting.error]] : V.step === "shape" ? [tool, part, pick, before, stage?.locking, r.kept.length, !!r.start, Object.keys(r.now?.lock || {}).length > 0, part && chosen] : ""]);
+    const key = JSON.stringify([app.project, V.step, r.who, !!stage, broken, V.step === "views" ? [views(), r.checked, tallNow(), fitting?.project === app.project && [fitting.step, fitting.error]] : V.step === "shape" ? [tool, part, pick, before, stage?.locking, r.now?.who, r.kept, !!r.start, Object.keys(r.now?.lock || {}).length > 0, part && chosen] : ""]);
     once(sideBox, "side", key, { views: sideViews, tries: sideTries, shape: () => (stage ? sideShape() : []), done: sideDone }[V.step]);
     if (V.step === "shape" && b && !change) { for (const [i, read] of inputs) i.value = read(b); const t = sideBox.querySelector("[data-id=tall]"); if (t && t !== document.activeElement) t.value = Math.round(b.tall * 100); }
     return sideBox;
@@ -401,6 +402,7 @@ export function body(app) {
   }
 
   function step(id) { run().step = id; letGo(); if (stage?.moving) stage.move(null); app.save(); app.go({ tool: "body", step: id, one: null, batch: null, open: false, edit: null }); }
+  let where = "";
   const can = { views: () => true, tries: () => fresh(), shape: () => !!run().now, done: () => !!run().done };
 
   return {
@@ -419,7 +421,10 @@ export function body(app) {
     side, under: drawMoves,
     /** Every picture this step uses, so the page keeps them at hand. */
     pictures: () => { const b = S().projects[app.project]?.body; return b ? [...Object.values(b.from || {}).map((f) => f?.name), ...(b.extra || [])].filter(Boolean) : []; },
-    /** Leaving the step ends whatever was being dragged. */
-    left: () => { stage?.stopFollowing?.(); done(); if (stage?.moving) stage.move(null); letGo(); },
+    /** Going somewhere else, also to another step of this one, ends whatever was being dragged. here: still on the Body screen. */
+    arrived: (here) => { const now = here ? `${app.project}|${V.step}` : ""; if (now !== where) { where = now; letLoose(); } if (!here) left(); },
+    left,
   };
+  function letLoose() { stage?.stopFollowing?.(); done(); }
+  function left() { letLoose(); if (stage?.moving) stage.move(null); letGo(); }
 }
