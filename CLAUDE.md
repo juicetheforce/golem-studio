@@ -79,7 +79,7 @@ this tool is used. Don't pick versions from memory. Check upstream first:
 - Python: the release's `pins.json`.
 - PyTorch build: Invoke's Linux install docs and its launcher, currently the `cuda` extra
   (torch 2.13.0+cu130) of Invoke's own `uv.lock`. Never resolve Invoke's packages fresh.
-- uv, Python, PySide6 (`app/requirements.in`), Phosphor and the bats submodule: their newest releases.
+- uv, Python, PySide6 (`app/requirements.in`), Phosphor, three.js (`scripts/three.sh`) and the bats submodule: their newest releases.
 - Regenerate `lock/` with `scripts/lock.sh` (and `--admin`) after any pin change, then run
   `scripts/check-lock.sh`: it installs the real CUDA packages with their hashes, which the CPU
   tests can't show.

@@ -10,6 +10,8 @@ import * as eye from "./view.js";
 import * as fix from "./fixes.js";
 
 const HELP = "Turns one picture of a character into the same character from the front, the back and both sides. That is what a 3D model is shaped from.";
+/** The names of the views as the 3D body knows them. */
+const SIDE = { Front: "front", Back: "back", "Left side": "left", "Right side": "right" };
 const WHO = "Such as: a tall woman in her thirties with long pale hair, pale gold armour and dark grey shorts.";
 
 export function matching(app) {
@@ -418,8 +420,9 @@ export function matching(app) {
   }
   const finals = () => VIEW_STEPS.map((s) => picked(s.id)).filter(Boolean);
   function sideDone() {
-    return [el("h2", {}, "Your views are ready"), el("p", {}, "They are kept in this project, ready for the 3D step."),
-      button("Finish", () => app.go({ tool: "change", step: null, open: false, edit: null, one: null, batch: null, on: picked("front")?.name }), { class: "main" }),
+    return [el("h2", {}, "Your views are ready"), el("p", {}, "They are kept in this project."),
+      button("Shape the 3D body", () => app.openBody(), { class: "main" }),
+      button("Finish", () => app.go({ tool: "change", step: null, open: false, edit: null, one: null, batch: null, on: picked("front")?.name })),
       button("Download", () => app.download(finals())), button("Continue editing", () => show(VIEW_STEPS.at(-1).id))];
   }
 
@@ -428,6 +431,11 @@ export function matching(app) {
     pictures: () => { const v = S().projects[app.project]?.views; return v ? [v.from, ...Object.values(v.pick)].filter(Boolean) : []; },
     tries: () => (V.step && V.step !== "character" && V.step !== "done" && !V.open ? { id: null, recipe: "views", items: itemsOf(V.step) } : null),
     title: () => [el("h2", {}, "Matching views"), tip(HELP)],
+    /** The approved plain body, for the 3D body: { name, views: what it shows from left to right }. */
+    sheet: () => { const s = ["bodies", "body"].map((id) => stepOf(id)).find((v) => picked(v.id)), p = s && picked(s.id); return p ? { name: p.name, views: viewsOf(p, s).map((v) => SIDE[v]) } : null; },
+    /** Every other approved picture, one entry for each view in it: { label, name, i, n, view }. */
+    approved: () => [...(picked("character") ? [{ label: "Your picture", name: run().from, i: 0, n: 1, view: null }] : []),
+      ...["front", "back", "sides"].flatMap((id) => { const p = picked(id), all = p ? viewsOf(p, stepOf(id)) : []; return all.map((v, i) => ({ label: v, name: p.name, i, n: all.length, view: SIDE[v] })); })],
     cursor: () => (V.step === "character" || V.edit === "move" ? "pick" : "hand"),
     done: () => (V.step === "done" ? el("div", { class: "finals" }, VIEW_STEPS.filter((s) => picked(s.id)).map((s) => el("figure", { style: `flex:${s.w / s.h}` }, el("img", { src: picked(s.id).url, alt: s.name }), el("figcaption", {}, s.name)))) : null),
     side: () => {

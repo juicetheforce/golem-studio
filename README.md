@@ -1,14 +1,14 @@
 # Golem Studio
 
 From concept art to finished game asset, on your own computer. A page where you make a picture, change any
-part of it, make it move and draw it from every side for 3D, on top of InvokeAI, which runs as an on/off service: it runs when you
+part of it, make it move, draw it from every side and shape its body in 3D, on top of InvokeAI, which runs as an on/off service: it runs when you
 turn it on, and when you turn it off it leaves no VRAM, RAM or processes behind. You use it in a
 browser, on that computer or on any other one on the same network.
 
 **The Golem Studio app is the one place to run it:** start and stop, adding models, updates, verify,
 rollback and uninstall. The `golem-studio` commands underneath are the engine the app drives.
 
-> **Status: v0.10.0, in active development.** The design is in [PLAN.md](PLAN.md); progress
+> **Status: v0.11.0, in active development.** The design is in [PLAN.md](PLAN.md); progress
 > is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 **What it needs:** Linux with systemd, and an NVIDIA graphics card with 24 GB of memory and driver 580
@@ -20,7 +20,7 @@ Download the one file on the latest GitHub release, `golem-studio-install-<versi
 then in a terminal:
 
 ```bash
-bash ~/Downloads/golem-studio-install-0.10.0.sh
+bash ~/Downloads/golem-studio-install-0.11.0.sh
 ```
 
 The same command upgrades an existing install in place. Everything else — what it downloads,
@@ -82,7 +82,7 @@ two together when you back up.
 
 ## Guides
 
-- [docs/STUDIO.md](docs/STUDIO.md): the studio page: its models, changing a part, new pictures, 4K, licences.
+- [docs/STUDIO.md](docs/STUDIO.md): the studio page: its models, changing a part, new pictures, matching views, the 3D body, 4K, licences.
 - [docs/FIRST-IMAGE.md](docs/FIRST-IMAGE.md): your first image in Invoke — the Civitai page's
   settings, prompting in Danbooru tags, a standard negative, sizes, reference images, widening a
   picture on the Canvas.
