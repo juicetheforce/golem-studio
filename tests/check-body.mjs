@@ -217,6 +217,21 @@ say((await state()).kept.length === 0, "a kept version can be removed");
 await click("Undo");
 say((await state()).kept.length === 1, "and brought back");
 
+// Leaving while a slider is held: the change counts, and the sliders work afterwards.
+const muscle = await page.getByLabel("Weight", { exact: true }), still = (await state()).now;
+if (!(await muscle.isVisible())) await page.locator("summary", { hasText: "Build" }).click();
+await muscle.evaluate((i) => { i.value = .33; i.dispatchEvent(new Event("input", { bubbles: true })); });
+await page.keyboard.press("Escape");
+await page.waitForTimeout(400);
+await page.getByRole("button", { name: /^Body/ }).first().click().catch(() => {});
+await page.getByRole("button", { name: /^Shape it/ }).click();
+await button("Approve this body").waitFor();
+say(near((await state()).now.sliders.weight, .33, .001), "a slider that was held while leaving keeps its value");
+await page.getByLabel("Weight", { exact: true }).fill("0.5");
+say((await state()).now.sliders.weight === .5, "and works afterwards");
+await click("Undo"); await click("Undo");
+say(JSON.stringify((await state()).now) === JSON.stringify(still), "Undo takes both back");
+
 // The moves.
 for (const move of ["Walk", "Squat and jump", "Sword swings"]) {
   await click(move);
@@ -226,6 +241,21 @@ for (const move of ["Walk", "Squat and jump", "Sword swings"]) {
   await shot(`move-${move.split(" ")[0].toLowerCase()}`);
 }
 await click("Stand");
+
+// The other kind of body chosen for the views, while this one is still being shaped: its own versions keep working.
+const mine = (await state()).now;
+await page.getByRole("button", { name: /^Views/ }).click();
+await page.getByText(who === "man" ? "A woman's" : "A man's").click();
+await page.getByRole("button", { name: /^Shape it/ }).click();
+await click("Pick a part");
+await page.locator("[data-id=part-chest]").click();
+await page.locator(".takes button").nth(3).click();        // one that only this kind of body has
+await page.getByLabel("How much").waitFor();
+say(JSON.stringify((await state()).now) !== JSON.stringify(mine), "the versions belong to the body that's being shaped, whatever the views say");
+await click("Undo"); await click("Undo");
+say(JSON.stringify((await state()).now) === JSON.stringify(mine), "and Undo leads back");
+await page.getByRole("button", { name: /^Shape it/ }).click();
+await button("Approve this body").waitFor();
 
 // Another project and back: nothing of this one shows there.
 await page.locator("#home-open").click();

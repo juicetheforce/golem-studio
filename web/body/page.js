@@ -131,6 +131,7 @@ export function body(app) {
   function begin() { before = false; change = { was: run().now, project: app.project }; }
   function live(b, quick = false) { run(change.project).now = b; paint(quick); }
   function done() {
+    if (!change) return;
     const { was, project } = change, now = run(project).now;
     change = null;
     if (same(was, now)) { run(project).now = was; paint(); refresh(); return; }
@@ -158,7 +159,7 @@ export function body(app) {
     refresh();
   }
   function pickVersion(name) {
-    const v = versionsOf(part, run().who).find(([n]) => n === name)?.[1], now = v ? withVersion(base, v, much) : base;
+    const v = versionsOf(part, run().now.who).find(([n]) => n === name)?.[1], now = v ? withVersion(base, v, much) : base;
     pick = v ? name : null;
     begin(); live(now); done();
   }
@@ -313,9 +314,8 @@ export function body(app) {
   /** A slider of the body: what it shows, and what a move of it changes. */
   function slide(label, id, lo, hi, read, write) {
     const i = el("input", { type: "range", min: lo, max: hi, step: .01, value: read(run().now), "data-id": id });
-    let moving = false;
-    i.addEventListener("input", () => { if (!moving) { if (stage.moving && tool === "points") play(null); moving = true; begin(); part = pick = base = null; } live(write(clone(run().now), +i.value), true); });
-    i.addEventListener("change", () => { if (moving) { moving = false; done(); } });
+    i.addEventListener("input", () => { if (!change) { if (stage.moving && tool === "points") play(null); begin(); part = pick = base = null; } live(write(clone(run().now), +i.value), true); });
+    i.addEventListener("change", done);
     inputs.push([i, read]);
     return el("label", { class: "slide" }, label, i);
   }
@@ -362,17 +362,16 @@ export function body(app) {
       tool === "grab" ? range("Size", "size", 3, 20, .5, stage.size, (e) => { stage.size = +e.target.value; }, { title: "How much skin comes along" }) : null,
       el("div", {}, GROUPS.map(([name, , keysFor]) => group(name, [name === "Build" ? height() : null, keysFor(who).map((k) => slide(SLIDERS[k][0], k, SLIDERS[k][1], SLIDERS[k][2], (b) => b.sliders[k] || 0, (b, v) => { b.sliders[k] = v; return b; }))])),
         group("Bones and muscles under the skin", DETAIL_NAMES.map(([k, name]) => slide(name, "d-" + k, 0, MAX_DETAIL, (b) => b.details[k] || 0, (b, v) => { b.details[k] = v; return b; })))),
-      el("div", { class: "stack" }, el("h3", {}, "Versions"), el("div", { class: "row" }, button("Keep this one", keep), pressed("Show the first try", "before", before, () => { before = !before; refresh(); }, { disabled: !r.start })),
+      el("div", { class: "stack" }, el("h3", {}, "Versions"), el("div", { class: "row" }, button("Keep this one", keep, { disabled: before }), pressed("Show the first try", "before", before, () => { before = !before; refresh(); }, { disabled: !r.start })),
         r.kept.length ? el("div", { class: "takes kept" }, shot(r.kept.map((k) => k.b), 110, 220, [Stage.whole(.3)], "kept").map((c, i) => el("div", {}, button([c, el("span", {}, r.kept[i].name)], () => { const b = clone(r.kept[i].b); edit(() => b); letGo(); refresh(); }, { title: "Go back to this one" }),
           button("×", () => { const was = r.kept; set(app.project, { kept: was.filter((_, n) => n !== i) }, { kept: was }); }, { class: "x", "aria-label": `Remove ${r.kept[i].name}` })))) : null),
-      button("Approve this body", approve, { class: "main" }),
+      button("Approve this body", approve, { class: "main", disabled: before }),
     ];
   }
   /** How strong the picked version is. */
   function muchSlider() {
-    const v = versionsOf(part, run().who).find(([n]) => n === pick)[1];
-    let moving = false;
-    const i = el("input", { type: "range", min: 0, max: 2.5, step: .05, value: much, "data-id": "much", oninput: () => { if (!moving) { moving = true; begin(); } much = +i.value; live(withVersion(base, v, much), true); }, onchange: () => { if (moving) { moving = false; done(); } } });
+    const v = versionsOf(part, run().now.who).find(([n]) => n === pick)[1];
+    const i = el("input", { type: "range", min: 0, max: 2.5, step: .05, value: much, "data-id": "much", oninput: () => { if (!change) begin(); much = +i.value; live(withVersion(base, v, much), true); }, onchange: done });
     return el("label", { class: "slide" }, "How much", i);
   }
   function keep() {
@@ -421,6 +420,6 @@ export function body(app) {
     /** Every picture this step uses, so the page keeps them at hand. */
     pictures: () => { const b = S().projects[app.project]?.body; return b ? [...Object.values(b.from || {}).map((f) => f?.name), ...(b.extra || [])].filter(Boolean) : []; },
     /** Leaving the step ends whatever was being dragged. */
-    left: () => { stage?.stopFollowing?.(); if (stage?.moving) stage.move(null); letGo(); },
+    left: () => { stage?.stopFollowing?.(); done(); if (stage?.moving) stage.move(null); letGo(); },
   };
 }

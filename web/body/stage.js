@@ -57,6 +57,7 @@ export class Stage {
     this.el = el("div", { class: "room" }, this.canvas, this.lines, this.dots, this.label);
     const r = (this.renderer = new T.WebGLRenderer({ canvas: this.canvas, antialias: true }));
     r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.toneMapping = T.AgXToneMapping; r.toneMappingExposure = 1.25;
+    this.canvas.addEventListener("webglcontextrestored", () => { this.dirty = true; });
     this.scene = new T.Scene();
     this.scene.background = new T.Color("#232b3d");
     const cam = (this.camera = new T.PerspectiveCamera(12, 1, .5, 60)), ctl = (this.controls = new OrbitControls(cam, this.canvas));
