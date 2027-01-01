@@ -61,7 +61,7 @@ const card = (name) => page.locator("#home .project", { has: page.locator("stron
 const cards = async () => (await page.locator("#home").isVisible() ? page.locator("#home .project strong").allInnerTexts() : []);
 const open = (name) => card(name).locator(".open").click(), options = (name) => card(name).locator(".options").click();
 const until = async (test, what) => { for (let i = 0; i < 60; i++) { if (await test()) return true; await wait(150); } console.log("   waited for:", what); return false; };
-const tiles = (n) => until(async () => await page.locator("#strip .tile").count() === n, `${n} pictures`);
+const tiles = (n) => until(async () => await page.locator("#strip .tile, .gallery .tile").count() === n, `${n} pictures`);      // in the row, or the ones to choose from
 const has = (names) => until(async () => JSON.stringify((await cards()).sort()) === JSON.stringify([...names].sort()), names.join(", "));
 const name = async (value, go) => { await page.locator("#name").fill(value); await dialog(go).click(); };
 
@@ -109,23 +109,24 @@ await open("Scythe");
 say(await tiles(4) && await page.locator("#inside").innerText() === "Big game" && await page.locator("#which option:checked").innerText() === "Scythe", "a task opens with its own pictures, and its project beside it");
 await shot("04-task");
 // What's typed belongs to the task. Up to 0.11.0 it was the same everywhere, and came with words for one particular character.
-const tool = (name) => page.locator("#tools button", { hasText: name }).click(), want = page.locator("#want");
-await page.locator(".th button").first().click(); await tool("New picture");
+const want = page.locator("#want");
+say(await page.locator(".gallery").isVisible() && await button("Matching views").getAttribute("aria-disabled") === "true", "nothing in it was kept, so it opens with its pictures to choose from");
 say(await want.inputValue() === "", "another task doesn't get the words typed for the one opened last");
 await want.fill("A wooden crate");
 await page.locator("#which").selectOption({ label: "Hero" });
 say(await tiles(2), "the list goes to another task");
-await page.locator(".th button").first().click(); await tool("New picture");
 say(await want.inputValue() === "A knight with a dented shield", "that one keeps them");
-await tool("Another angle");
+await button("Keep").first().click(); await button("Go on with what you kept").click(); await button("No changes needed").click();
+await button("Another angle, as one loose picture").click();
 say(/^The same character as in picture 1, seen from directly behind\./.test(await want.inputValue()), "Another angle asks for the character, not for the one it used to come with");
 await page.getByText("Left side", { exact: true }).click();
 say(/plain red sky/.test(await want.inputValue()), "but a request that someone changed is kept");
-await tool("Make it move");
+await button("Animations").click();
 say(/^The character, an adult, walks slowly/.test(await want.inputValue()), "and so does Make it move");
-await page.goBack(); await tiles(4); await tool("New picture");
+await page.goBack(); await tiles(4);
 say(await want.inputValue() === "A wooden crate", "each task has its own words again when you come back");
 await page.goForward(); await tiles(2);
+say(await page.getByText("Draw a box around the character").isVisible(), "a task opens where its work is");
 await page.goBack(); await tiles(4); await page.goBack();
 say(await has(["Hero", "Start", "Scythe", "Walks"]), "the browser's Back goes back the same way");
 await open("Hero"); await tiles(2);
@@ -266,18 +267,17 @@ await third.close();
 for (const gone of ["Runs", "Walks"]) { await options(gone); await dialog("Delete").click(); await dialog("Delete it").click(); await card(gone).waitFor({ state: "detached" }); }
 await options("Jogs"); await dialog("Rename").click(); await name("Walks", "Save"); await has(["Big game 2 / 100% & #1", "Other game", "Walks"]);
 // What only changes the page doesn't wait for the engine.
-await open("Other game"); await page.locator(".th button").first().click();
-await page.route("**/api/v1/images/star", async (r) => { await wait(2500); await r.continue(); });
-await button("Keep").click();
-await page.locator("#tools button", { hasText: "Change a part" }).click();
+await open("Other game"); await button("Keep").click(); await button("Go on with what you kept").click();
+await page.route("**/api/v1/images/unstar", async (r) => { await wait(2500); await r.continue(); });
+await button("Kept").click();
 const middle = await page.locator("#cv").boundingBox();
 await page.mouse.move(middle.x + middle.width / 2, middle.y + middle.height / 2); await page.mouse.down(); await page.mouse.move(middle.x + middle.width / 2 + 30, middle.y + middle.height / 2 + 10, { steps: 3 }); await page.mouse.up();
 await wait(200);
-say(await button("Clear").isEnabled() && await button("Keep").count() === 1, "painting works at once while Keep is still being saved");
+say(await button("Clear").isEnabled() && await button("Kept").count() === 1, "painting works at once while Kept is still being changed");
 await page.keyboard.press("Control+z"); await wait(200);
 say(await button("Clear").isDisabled(), "and so does taking it back");
-await button("Kept").waitFor();
-await page.unroute("**/api/v1/images/star");
+await button("Keep").waitFor();
+await page.unroute("**/api/v1/images/unstar");
 await page.locator("#home-open").click(); await has(["Big game 2 / 100% & #1", "Other game", "Walks"]);
 
 // Narrow, and deleting.

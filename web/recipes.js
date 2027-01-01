@@ -88,7 +88,7 @@ export const FLUX_LICENCE_PAGE = HF + "black-forest-labs/flux-3-image-klein-comf
 // What can be added and removed on its own. Sets share models, and removing one keeps what the others use.
 export const SETS = {
   change: {
-    title: "Change a part, other angles, quick drafts", makes: "FLUX.3 and its request helper",
+    title: "Editing, matching views, quick drafts", makes: "FLUX.3 and its request helper",
     models: ["flux", "fluxHelper", "fluxVae", "qwenText"],
   },
   best: { title: "New pictures", makes: "MOSS-Image", models: ["moss", "mossText", "fluxVae"] },

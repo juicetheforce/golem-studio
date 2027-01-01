@@ -3,6 +3,18 @@
 One section per version, newest first, in plain words. The app's Updates page shows the sections
 newer than what's installed.
 
+## 0.13.0
+- Four stages at the top, in order: Pictures, Matching views, Body, Animations. Under them are the steps of the stage you're in,
+  with a check mark on the ones that are done. A stage opens once the one it builds on is done, and it stays open when you go back.
+- Pictures has two steps. In Make or add you make or bring in pictures and keep the ones you like. In Edit you fine-tune the design, or
+  press No changes needed.
+- Another angle is now in Matching views, and Make it move in Animations.
+- Every step has a button that goes one step back.
+- Matching views says what to write in its boxes, and why. The small question marks have the details.
+- Already have pictures of the plain body? I already have body views brings them straight to the Body stage.
+- Generate 3D bodies, and then Choose a body, replace First tries.
+- A task you open again starts at the stage you got to.
+
 ## 0.12.0
 - A project now holds tasks: a character, a weapon, a test. Home only shows your projects; click one to see its tasks.
 - Group projects, on Home, puts projects you already have together into one. Each becomes a task, with everything in it.

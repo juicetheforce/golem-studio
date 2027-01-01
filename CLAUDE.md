@@ -26,7 +26,7 @@ anything.
 - **The docs are written for the user, including rebuilding after a reformat:**
   README.md (a short front page, about 100 lines), SETUP.md (install, upgrade, update,
   uninstall, reformat recovery, development) and the guides in docs/: STUDIO.md (the studio page:
-  changing a part, new pictures), FIRST-IMAGE.md
+  its stages and every setting), FIRST-IMAGE.md
   (using Invoke), MODELS.md (Civitai types, base models, v-pred, adding models),
   TROUBLESHOOTING.md and COMMANDS.md (the command reference, an internal appendix). Update every
   one that's affected, together and in the same commit, whenever behaviour, paths, versions or

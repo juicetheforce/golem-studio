@@ -25,21 +25,21 @@ const LOOKS = {
   dusk: ["Dusk", "Plum with sky blue", ["#1a1529", "#271f3b", "#33386a", "#7fb2ff"]],
   reef: ["Reef", "Deep sea green with lilac", ["#0d1f26", "#143039", "#35356b", "#a99bff"]],
 };
-/** The ones with a number are the steps to a 3D character, in their order. The others help along the way. */
-const TOOLS = {
-  new: ["New picture", "A fresh one in the style you choose.", 1],
-  views: ["Matching views", "Front, back and sides of a character, ready for 3D.", 2],
-  body: ["Body", "A 3D body shaped from the matching views.", 3],
-  change: ["Change a part", "Paint over an area and say what should be different. The rest stays as it is."],
-  angle: ["Another angle", "The same character from behind, the side or the front."],
-  move:["Make it move", "A five-second clip that starts from this picture."],
-};
+/** The stages from a picture to a moving character. A stage opens once the one in `after` is done. `tools`: what V.tool is in it. */
+const STAGES = [
+  { id: "pictures", name: "Pictures", tools: ["new", "change"], about: "Draw or add a picture, and edit it until it looks the way you want." },
+  { id: "views", name: "Matching views", tools: ["views", "angle"], after: "pictures", about: "Turns your picture into the same character from the front, the back and both sides. That is what a 3D model is shaped from." },
+  { id: "body", name: "Body", tools: ["body"], after: "views", about: "Makes the plain 3D body, with a skeleton inside. Clothes, hair and the face come on top of it later." },
+  { id: "move", name: "Animations", tools: ["move"], after: "pictures", about: "Makes a five-second video clip that starts from your picture." },
+];
+/** The steps of the first stage. The others keep theirs themselves. */
+const PICTURE_STEPS = [["new", "Make or add", "Keep the ones you like"], ["change", "Edit", "Fine-tune your design"]];
 
 // --- what lasts (S) and where you are (V) ------------------------------------------------------------
 
 const fresh = () => ({
   look: "lagoon", current: null, ref: null, batches: [],
-  projects: {},           // task id → { current, ref, ask, cover, opened, and for the first one its name and project }
+  projects: {},           // task id → { current, ref, ask, cover, opened, edited, ownViews, and for the first one its name and project }; edited and ownViews: see "how far a task is"
   home: { tips: true, picture: null, newest: false },
   style: "semi-realistic", words: {},
   ask: { change: "", new: "", like: "", move: MOVE_REQUEST, angle: {} },       // what's typed in the boxes of the open task
@@ -65,13 +65,13 @@ const reference = () => { const p = byName(S.ref) || (away?.name === S.ref ? awa
 const copying = () => !!reference() && S.opt.take === "close";
 const redrawn = () => REDRAW.reduce((a, b) => (Math.abs(b[0] - S.opt.amount) < Math.abs(a[0] - S.opt.amount) ? b : a));
 // step is for Matching views and for Body. open and edit are for Matching views: whether the step's picked picture is open, and which fix.
-const V = { tool: "change", batch: null, one: null, step: null, open: false, edit: null };
+const V = { tool: "new", batch: null, one: null, step: null, open: false, edit: null };
 let trail = [], view = null, brush = 16, mode = "paint", finding = 0, cut = 50, compare = false, full = false, showAll = false;
 let marks = [];                 // what's painted on S.current
 const painted = new Map();      // what was painted on the others, for when they come back
 let extra = { like: null, more: [], caption: "", captionOf: null };   // pictures added to a request, and the helper's words once edited, with the batch they were edited beside
 let pics = [], total = 0, bin = [], loaded = false, limit = PAGE;
-let selected = [], lastPicked = null;
+let selected = [], lastPicked = null, lastKept = null;
 const inTask = { past: [], future: [] }, onHome = { past: [], future: [] };      // what can be undone: in the open task, and with projects and tasks
 const steps = () => (project ? inTask : onHome);
 let performed = null;           // the last thing done that can be undone
@@ -144,8 +144,11 @@ const setMarks = (name, list) => { if (name === S.current) marks = list; else pa
 function go({ on, ...to }, keepView = false) {
   trail.push({ ...V, on: S.current });
   if (trail.length > 60) trail.shift();
+  if (to.tool && to.tool !== V.tool) selected = [];      // other pictures are on screen there
   Object.assign(V, to);
   work(on || (to.batch && batchNow()?.source));
+  // Pressing the step you're in goes nowhere, so there's nothing for Back to return from.
+  if (JSON.stringify({ ...V, on: S.current }) === JSON.stringify(trail.at(-1))) trail.pop();
   if (!V.one) compare = false;
   if (!keepView) view = null;
   message = "";
@@ -348,7 +351,8 @@ function enter({ project: id, folder: name }) {
   hush();
   spread.strip = spread.family = null;
   extra = { like: null, more: [], caption: "", captionOf: null };
-  Object.assign(V, { tool: "change", batch: null, one: null, step: null, open: false, edit: null });
+  Object.assign(V, { tool: "new", batch: null, one: null, step: null, open: false, edit: null });
+  lastKept = null;
   // Undo stays with the task it was done in.
   if (id && id !== last) forget(inTask);
   loaded = false;
@@ -568,8 +572,9 @@ async function star(p, on) {
   if (now) now.used = on;
   inOrder(pics);
 }
-/** Mark one as kept, so "Select the ones I didn't keep" leaves it alone. */
+/** Mark one as kept: the next steps go on with those, and "Select the ones I didn't keep" leaves them alone. */
 function keep(p, on) {
+  lastKept = on ? p.name : null;
   perform(async () => { await star(p, on); }, async () => { await star(p, !on); }, inTurn);
 }
 /** What you build on or download is kept without asking. */
@@ -631,7 +636,9 @@ async function addFiles(files) {
   if (!added || project !== to) return;
   hush();
   save();
-  go({ tool: "change", one: null, batch: null, on: added.name });
+  if (stageNow().id !== "pictures") { toast(list.length === 1 ? "The picture is in the row below" : `${list.length} pictures are in the row below`); render(); return; }
+  // One is ready to be edited. With more there is something to choose first.
+  go(list.length === 1 ? { tool: "change", one: null, batch: null, on: added.name } : { tool: "new", one: null, batch: null });
 }
 
 const filePicker = (label, take, many = false, kind = "file") => el("label", { class: kind }, label,
@@ -805,9 +812,11 @@ async function look() {
       if (news) save();
       if (!home || news || theirs) { await loadHome(); render(); }
     } else if (!loaded || news || theirs) {
+      const first = !loaded;
       await loadPictures();
       if (news) { save(); opened(); }
       await learn(S.current);
+      if (first && loaded) land();
       arrive();
     }
     await tidy();
@@ -862,42 +871,112 @@ function render() {
   }
   fill($("inside"), now?.project);
   fill($("which"), taskList(project));
-  if (!loaded) { fill($("stage"), el("div", { class: "empty" }, el("p", {}, "Starting…"))); return; }
-  drawHead(); drawStage(); drawSide(); drawStrip(); drawBar();
+  if (!loaded) { for (const id of ["stages", "tools", "side", "under", "bar", "strip"]) fill($(id)); $("behind").hidden = true; fill($("stage"), el("div", { class: "empty" }, el("p", {}, "Starting…"))); return; }
+  drawSteps(); drawStage(); drawSide(); drawStrip(); drawBar();
 }
 
 /** The name of the one picture on screen. None while tries or a new picture's settings are there. */
 const onScreen = () => V.one || (V.batch || V.tool === "new" || V.tool === "body" || (V.tool === "views" && !V.open && V.step !== "character") ? null : S.current);
 
-/** Start an action on the picture on screen. */
-function pickTool(tool) {
-  if (tool === "views") { views.enter(isImage(byName(V.one)) ? V.one : S.current); return; }
-  if (tool === "body") { shape.enter(); return; }
-  const on = tool !== "new" && isImage(byName(V.one)) ? V.one : undefined;
-  go({ tool, one: null, batch: null, on }, !!on && !!view);
+// --- how far a task is ------------------------------------------------------------------------------------
+//
+// It's read from what is in the task, so one made before there were stages opens where its work is. Two things can't be
+// read from that and are kept with the task: `edited`, that its picture is the way it should be, and `ownViews`, that
+// the person brings the pictures of the plain body instead of having them drawn.
+
+const own = () => S.projects[project] || {};
+const begun = (id) => ({ views: views.begun(), body: shape.begun() || !!own().ownViews, move: pics.some((p) => p.video) })[id] || false;
+/** Whether a picture was made in Matching views. Those aren't pictures to choose from or to edit in the first stage. */
+const ofViews = (p) => { const made = madeAs(p.name); return !!(made?.step || madeAs(made?.root)?.step); };
+/** A kept picture, or one the person added themselves. */
+const counts = (p) => isImage(p) && (p.used || p.mine) && !ofViews(p);
+const kept = () => pics.filter(counts);
+/** For each step of a stage, whether it's done. */
+const stepsDone = { pictures: () => [kept().length > 0, !!own().edited || begun("views") || begun("body")], views: () => views.progress(), body: () => shape.progress(), move: () => [] };
+const isDone = (id) => { const all = stepsDone[id](); return all.length > 0 && all.every(Boolean); };
+const isOpen = (s) => !s.after || isDone(s.after) || begun(s.id);
+const stageNow = () => STAGES.find((s) => s.tools.includes(V.tool));
+/** What a stage that isn't open yet waits for. */
+const waitsFor = (s) => (s.after === "views" ? `Finish the matching views first. Still to do: ${views.left().join(", ")}.` : !kept().length ? "Keep a picture first."
+  : "Finish the pictures first: edit yours, or press “No changes needed”.");
+
+/** The picture the next steps go on with. */
+function design() {
+  const fits = (p) => (isImage(p) && !ofViews(p) ? p : null);
+  return fits(byName(V.one)) || fits(current()) || fits(byName(views.running())) || kept()[0] || pics.find(fits) || null;
+}
+/** Remember something about the open task, in a way that can be undone. `home`: the tool it belongs to, to go back to on Undo. */
+function note(key, tool) {
+  const id = project, put = (v) => { S.projects[id] = { ...S.projects[id], [key]: v }; save(); };
+  return perform(async () => put(true), async () => { put(false); if (project === id) pickTool(tool); });
 }
 
-function drawHead() {
-  const b = batchNow(), p = shown(), one = V.one;
-  $("tools").className = (V.tool === "views" && !one) || shaping() ? "steps" : "";
-  if (shaping()) {
-    fill($("head"), shape.title(), el("span", { class: "sp" }), button("✕ Close", () => go({ tool: "change", step: null })));
-    $("tools").hidden = false;
-    fill($("tools"), shape.steps());
-    return;
-  }
-  if (V.tool === "views" && !one) {
-    fill($("head"), views.title(), el("span", { class: "sp" }), V.batch ? button("✕ Leave these", () => go({ batch: null }, true)) : button("✕ Close", () => go({ tool: "change", step: null, open: false, edit: null })));
-    $("tools").hidden = false;
-    fill($("tools"), views.steps());
-    return;
-  }
-  const title = one ? (p?.video ? "Clip" : "One picture") : b ? RECIPES[b.recipe].title : V.tool === "change" && !p ? "Start here" : TOOLS[V.tool][0];
-  fill($("head"), el("h2", {}, title), el("span", { class: "sp" }),
-    b ? button("✕ Leave these", () => go({ one: null, batch: null })) : one || V.tool !== "change" ? button("✕ Close", () => go({ tool: "change", one: null })) : null);
-  $("tools").hidden = !pics.length;
-  fill($("tools"), Object.entries(TOOLS).map(([id, [name, text, step]]) => button([el("span", {}, step ? el("i", { "aria-hidden": "true" }, step) : null, name), el("small", {}, text)], () => pickTool(id),
-    { class: step ? "numbered" : null,"aria-pressed": String(id === V.tool && !one && !b), disabled: id !== "new" && id !== "body" && (!current() || !!shown()?.video) })));
+/** Where a task opens: where its work is. */
+function land() {
+  if (shape.begun()) shape.enter();
+  else if (begun("views") || own().edited) views.enter(design()?.name);
+  else if (kept().length) { V.tool = "change"; work(design().name); }
+  trail = [];
+}
+
+/** Go to a tool, with the picture on screen if it can use that. */
+function pickTool(tool) {
+  if (tool === "views") { views.enter(design()?.name); return; }
+  if (tool === "body") { shape.enter(); return; }
+  const on = tool === "new" ? undefined : design()?.name;
+  go({ tool, one: null, batch: null, on }, !!on && on === V.one && !!view);
+}
+const pickStage = (s) => pickTool(s.id === "pictures" && kept().length ? "change" : s.tools[0]);
+
+/** From the kept pictures on to editing one: the one kept last, or the one that was open. */
+const editKept = () => { const p = [byName(lastKept), current()].find((x) => x && counts(x)) || kept()[0]; go({ tool: "change", one: null, batch: null, on: p.name }); };
+/** The picture is the way it should be: on to the matching views with it, unless those already have theirs. */
+function editingDone() {
+  const p = design();
+  keepUsed([p]);
+  if (!own().edited) note("edited", "change");
+  if (begun("views")) views.enter(); else views.choose(p.name);
+}
+/** For someone who has pictures of the plain body already. */
+function bringViews() {
+  if (!own().ownViews) note("ownViews", "views");
+  shape.enter();
+}
+
+/** One step back from here: what that is called, and how to get there. Null at the very beginning. */
+function behind() {
+  const here = { new: "your pictures", change: "Edit", angle: "Another angle", move: "Make it move", views: views.stepName(), body: shape.stepName() }[V.tool];
+  const to = (name, act) => ({ name, act });
+  if (V.one && V.batch && batchNow()?.items.length > 1) return to("the tries", () => go({ one: null }, true));
+  if (V.one || V.batch) return to(here, () => go({ one: null, batch: null }, V.tool === "views"));
+  if (V.tool === "new") return null;
+  if (V.tool === "change") return to("Make or add", () => pickTool("new"));
+  if (V.tool === "angle") return to("Your character", () => views.show("character"));
+  if (V.tool === "views") return views.behind() || to("Edit", () => pickTool("change"));
+  if (V.tool === "body") return shape.behind() || to("Matching views", () => pickTool("views"));
+  return isOpen(STAGES[2]) ? to("Body", () => pickTool("body")) : to("Edit", () => pickTool("change"));
+}
+
+/** A step in the row under the stages. */
+const stepButton = ({ name, about: text, thumb: pic, done, now, disabled }, i, act) => button([pic ? el("img", { src: pic, alt: "" }) : el("i", {}, i + 1), el("span", {}, name, el("small", {}, text)), done ? el("b", { "aria-label": "Done" }, "✓") : null],
+  act, { class: "step", disabled, "aria-pressed": String(now), "aria-label": name });
+
+function drawSteps() {
+  const at = stageNow(), back = behind();
+  fill($("stages"), STAGES.map((s, i) => {
+    const open = isOpen(s) || s === at, all = stepsDone[s.id](), done = isDone(s.id), says = open ? null : explains(waitsFor(s));
+    return button([el("i", { "aria-hidden": "true" }, done ? "✓" : i + 1), el("span", {}, el("strong", {}, s.name), el("small", {}, !all.length ? "Video clips" : done ? "Done" : `${all.filter(Boolean).length} of ${all.length} done`))],
+      open ? () => pickStage(s) : says.onfocus, { class: done ? "ok" : null, "aria-current": s === at ? "step" : null, "aria-label": s.name, ...(open ? { title: s.about } : { "aria-disabled": "true", ...says }) });
+  }));
+  $("tools").hidden = V.tool === "move";
+  fill($("tools"), { pictures: pictureSteps, views: views.steps, body: shape.steps, move: () => null }[at.id]());
+  $("behind").hidden = !back;
+  if (back) { $("behind").textContent = `← Back to ${back.name}`; goBehind = back.act; }
+}
+let goBehind = null;
+function pictureSteps() {
+  const done = stepsDone.pictures(), p = kept().find((x) => x === current()) || kept()[0];
+  return PICTURE_STEPS.map(([tool, name, text], i) => stepButton({ name, about: text, thumb: i ? null : p?.thumb, done: done[i], now: V.tool === tool, disabled: tool === "change" && !done[0] && V.tool !== tool }, i, () => pickTool(tool)));
 }
 
 const lens = () => $("cv") || document.querySelector(".tries canvas");
@@ -921,7 +1000,7 @@ function drawStage() {
     document.body.classList.remove("full");
     return;
   }
-  stage.className = painting() ? mode : V.tool === "views" && !V.one && !V.batch ? views.cursor() : "hand";
+  stage.className = painting() ? mode : choosing() ? "choosing" : V.tool === "views" && !V.one && !V.batch ? views.cursor() : "hand";
   if (V.one && p?.video) {
     if (stage.dataset.clip !== p.name) {
       stage.dataset.clip = p.name;
@@ -944,13 +1023,14 @@ function drawStage() {
     fill(stage, el("div", { class: "empty" }, el("p", { class: "dim" }, "The tries appear here")));
   } else if (b && !V.one) {
     fill(stage, el("div", { class: "tries", style: `grid-template-columns:repeat(${Math.ceil(Math.sqrt(b.items.length))},minmax(0,1fr))` }, b.items.map((i, n) => tryTile(b, i, n))), b.items.some((i) => byName(i.name)) ? zoomer() : null);
-  } else if (V.tool === "new" && !V.one) {
-    const style = STYLES[S.style];
-    fill(stage, reference() ? el("img", { class: "whole", src: reference().url, alt: "The reference picture" })
-      : el("div", { class: "empty" }, example(S.style, "big"), el("p", {}, `${style.label}: ${style.note.toLowerCase()}`)));
+  } else if (choosing()) {
+    const list = toChoose(), row = list.map((q) => ({ pics: [q], batch: null })), edits = madeFrom(pics, madeAs), top = stage.querySelector(".gallery")?.scrollTop || 0;
+    fill(stage, list.length ? el("div", { class: `gallery${selected.length ? " picking" : ""}` }, row.map((t) => el("div", { class: "choice" }, thumb(t, row, { edits: edits.get(t.pics[0].name) }),
+      t.pics[0].mine && !t.pics[0].used ? el("span", { class: "dim sm" }, "✓ Added") : keeper(t.pics[0]))), total > pics.length ? button("Older ones", older) : null)
+      : el("div", { class: "empty" }, el("h2", {}, "Start with a picture"), el("p", { class: "dim" }, "Describe one on the right, or add one from this computer. You can also drop it here."), filePicker("Add a picture", addFiles, true)));
+    if (stage.firstChild) stage.firstChild.scrollTop = top;
   } else if (!p) {
-    fill(stage, el("div", { class: "empty" }, el("h2", {}, "Start with a picture"), el("p", { class: "dim" }, "Add one from this computer, or drop it here. Or have one drawn."),
-      el("div", { class: "row" }, filePicker("Add a picture", addFiles, true), button("Draw a new one", () => go({ tool: "new" }), { class: "main" }))));
+    fill(stage, el("div", { class: "empty" }, el("p", {}, "There's no picture to work on yet."), button("Make or add one", () => pickTool("new"), { class: "main" })));
   } else {
     const both = compare && canCompare();
     fill(stage, el("canvas", { id: "cv", "aria-label": "The picture" }),
@@ -969,9 +1049,20 @@ function example(id, kind = "") {
   return el("img", { src: `styles/${id}.jpg`, alt: "", class: kind, onerror: (e) => { e.target.hidden = true; } });
 }
 
+/** Whether the pictures to choose from are on the stage. */
+const choosing = () => V.tool === "new" && !V.one && !V.batch;
+/** The pictures to choose from, newest first. An edit that wasn't kept is with the picture it was made from, and a matching view in its own stage. */
+function toChoose() {
+  const { own: single, sets } = topRow(pics.filter((p) => isImage(p) && !ofViews(p)), madeAs);
+  return [...single, ...sets].flatMap((t) => t.pics).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}
+/** Keep, on a picture among others. */
+const keeper = (p, name = "") => button(p.used ? "✓ Kept" : "Keep", () => keep(p, !p.used), { class: "keeps", "aria-pressed": String(!!p.used), ...(name ? { "aria-label": `Keep ${name}` } : {}) });
+
 function tryTile(b, i, n) {
-  const p = byName(i.name);
-  if (p) return button(el("canvas", { "data-name": p.name }), () => { if (moved) return; if (V.tool === "views") views.adopt(p.name, b.step); else go({ one: p.name }, true); }, { "aria-label": `Open try ${n + 1}` });
+  const p = byName(i.name), inViews = V.tool === "views";
+  if (p) return el("div", {}, button(el("canvas", { "data-name": p.name }), () => { if (moved) return; if (inViews) views.adopt(p.name, b.step); else go({ one: p.name }, true); }, { class: "open", "aria-label": `Open try ${n + 1}` }),
+    inViews || p.video ? null : keeper(p, `try ${n + 1}`));
   if (i.error) return el("div", {}, el("div", { class: "words sm", role: "alert" }, el("strong", {}, "This one failed"), el("span", {}, i.error)));
   if (i.name || i.over) return el("div", {}, el("div", { class: "words dim" }, i.name ? "Not here any more" : "Cancelled"));
   const now = previews.get(i.id), working = jobs.get(i.id) === "in_progress";
@@ -1011,8 +1102,14 @@ function drawUnder() {
     fill(under, all.length > 1 ? [button("← Previous", () => flip(-1)), button("Next →", () => flip(1))] : null,
       canCompare() ? [button("Before and after", () => { compare = !compare; drawStage(); }, { "aria-pressed": String(compare) }), holder()] : null,
       full ? button("Download", () => download([p])) : null,
-      full ? [all.length > 1 ? button("All of them", allTries) : null, button("Delete", () => remove([p.name])), keepButton(p)] : null);
-  } else fill(under);
+      full ? [all.length > 1 ? button("All of them", allTries) : null, button("Delete", () => remove([p.name])), keepButton(p)] : null, V.tool === "new" ? goOn() : null);
+  } else fill(under, V.tool === "new" && pics.length ? goOn() : null);
+}
+
+/** From choosing pictures to editing one. */
+function goOn() {
+  const n = kept().length;
+  return [el("span", { class: "sp" }), el("span", { class: "dim" }, n ? `${n} kept` : "Keep at least one to go on"), button("Go on with what you kept", editKept, { class: "main", disabled: !n })];
 }
 
 function holder() {
@@ -1202,8 +1299,8 @@ function askForPicker(trouble = "") {
 
 // --- the panel on the right -----------------------------------------------------------------------------
 
-/** A small question mark that explains the thing beside it, while the pointer or the keyboard is on it. */
-function tip(text) {
+/** What makes an element say `text` while the pointer or the keyboard is on it. */
+function explains(text) {
   const hide = () => { $("tip").hidden = true; };
   const show = (e) => {
     const t = $("tip"), at = e.currentTarget.getBoundingClientRect();
@@ -1212,7 +1309,12 @@ function tip(text) {
     t.style.left = Math.max(8, Math.min(at.left - 20, innerWidth - t.offsetWidth - 8)) + "px";
     t.style.top = (at.bottom + t.offsetHeight + 14 > innerHeight ? at.top - t.offsetHeight - 6 : at.bottom + 6) + "px";
   };
-  return button("?", (e) => { e.preventDefault(); show(e); }, { class: "tip", "aria-label": text, onpointerenter: show, onfocus: show, onpointerleave: hide, onblur: hide });
+  return { onpointerenter: show, onfocus: show, onpointerleave: hide, onblur: hide };
+}
+/** A small question mark that explains the thing beside it. */
+function tip(text) {
+  const says = explains(text);
+  return button("?", (e) => { e.preventDefault(); says.onfocus(e); }, { class: "tip", "aria-label": text, ...says });
 }
 const helped = (title, help) => (help ? el("div", { class: "row" }, title, tip(help)) : title);
 
@@ -1296,7 +1398,7 @@ function starter(tool, label) {
     message ? el("p", { class: "note bad", role: "alert" }, message) : null,
     lacking.length ? el("div", { class: "note" }, el("p", {}, coming ? "Its models are downloading." : `This needs models that aren't here yet: about ${gb(models.sizeOf(lacking))}.`),
       button(coming ? "See the progress" : "Get the models", models.open)) : null,
-    button(sending ? "Starting…" : label(howMany()), () => start(tool), { class: "main", id: "go", disabled: sending || !models.known() || lacking.length > 0 }),
+    button(sending ? "Starting…" : label(howMany()), () => start(tool), { class: tool === "change" ? null : "main", id: "go", disabled: sending || !models.known() || lacking.length > 0 }),
     RECIPES[tool].count > 1 ? triesChoice(tool, label) : null,
     settings(tool).kind ? varietyChoice(tool) : null,
   ];
@@ -1316,9 +1418,17 @@ function slot(p, label, remove) {
 const eraseButton = (label) => button([el("span", {}, label), el("small", {}, "Fills it in to match what's around it")],
   () => start("change", { prompt: ERASE_REQUEST, kind: "part", vary: 0, face: false, best: false, amount: 1, caption: "", like: null }), { class: "two", disabled: sending });
 
+/** At the top of Edit: what says that the picture is ready. */
+function readyButton() {
+  const made = pics.some((p) => { const m = madeAs(p.name); return m?.recipe === "change" && !m.step; });
+  return button(own().edited ? "Go on to Matching views" : made ? "Done editing" : "No changes needed", editingDone, { class: "main", title: "Goes on to the matching views with the picture that's open" });
+}
+
 function sideChange() {
   const { opt, ask } = S, p = current();
   return [
+    readyButton(),
+    keepRow(p),
     box("What should change?", ask.change, (v) => { ask.change = v; extra.caption = ""; }, opt.face ? "A tired smile, one eyebrow raised" : "A long red coat with a high collar"),
     choices("face", "What is it?", [["no", "Clothes, gear, anything else"], ["yes", "A face"]], opt.face ? "yes" : "no", (v) => set("face")(v === "yes")),
     opt.face ? choices("best", "", [["quick", "Quick, about 20 s each"], ["best", "Best quality, about 2½ min each"]], opt.best ? "best" : "quick", (v) => set("best")(v === "best")) : null,
@@ -1389,8 +1499,8 @@ const keepRow = (p) => [el("div", { class: "row keep" },
   isImage(p) && small(p) ? button("Make it 4K", () => start("big", { picture: p }), { title: "Enlarges it with a model made for that. About 15 seconds." }) : null,
   button("Download", () => download([p]), { title: "Saves it on this computer, full size" }),
   keepButton(p)),
-isImage(p) ? button("Use as reference", () => { S.ref = p.name; extra.caption = ""; save(); go({ tool: "new", batch: null, one: null }); }, { title: "Opens New picture with this one as its reference picture" }) : null];
-const keepButton = (p) => button(p.used ? "Kept" : "Keep", () => keep(p, !p.used), { "aria-pressed": String(!!p.used), title: "Puts it at the front of your pictures, and “Select the ones I didn't keep” leaves it alone. Pictures you build on or download are kept by themselves." });
+isImage(p) ? button("Use as reference", () => { S.ref = p.name; extra.caption = ""; save(); go({ tool: "new", batch: null, one: null }); }, { title: "Makes new pictures with this one as their reference picture" }) : null];
+const keepButton = (p) => button(p.used ? "Kept" : "Keep", () => keep(p, !p.used), { "aria-pressed": String(!!p.used), title: "The next steps go on with the kept ones, and “Select the ones I didn't keep” leaves it alone. Pictures you build on or download are kept by themselves." });
 
 /** Paint the area again that was painted on `source`, now on `p`. */
 function again(p, source) {
@@ -1408,14 +1518,13 @@ function askAgain(b) {
   const words = tool === "new" && copying() ? "like" : tool;      // which of the kept requests this is
   const ask = tool === "angle" ? S.ask.angle[S.opt.angle] ?? ANGLES[S.opt.angle].request : S.ask[words];
   if (!again || V.tool !== tool || (b.source && b.source !== S.current)) return null;      // its picture may be in the bin
-  if (b.ask === ERASE_REQUEST) return [eraseButton("Erase it again"), button("Go back to painting", () => go({ batch: null, one: null }, true))];
+  if (b.ask === ERASE_REQUEST) return eraseButton("Erase it again");
   // The words in the box belong to the newest set. An older one shows its own instead.
   if (S.batches.find((x) => x.recipe === tool && ours(x))?.id !== b.id) return first ? [itsRequest(byName(first.name)), promptAgain(byName(first.name))] : null;
   return [
     box("Not quite? Change the words", ask, (v) => { if (tool === "angle") S.ask.angle[S.opt.angle] = v; else S.ask[words] = v; extra.caption = ""; tellVariety(tool); }),
     said ? more("caption", ["What the helper wrote", tool !== "angle" ? "For the first of them. Change it here and the next ones all use your words exactly, without Variety." : "Change it here and the next ones use your words exactly."], el("textarea", { value: editedCaption(b.id) || said, "aria-label": "What the helper wrote", oninput: (e) => { extra.caption = e.target.value; extra.captionOf = b.id; tellVariety(tool); } })) : null,
     starter(tool, (n) => `Make ${n} more`),
-    button(tool === "change" ? "Go back to painting" : "Go back to the settings", () => go({ batch: null, one: null }, true)),
   ];
 }
 
@@ -1470,12 +1579,13 @@ function promptAgain(p) {
     }
     save();
     go({ tool: made.recipe, one: null, batch: null, on: made.source });
-  }, { title: made.recipe === "new" ? "The words, style and seed go back into New picture" : "The words go back into Change a part" });
+  }, { title: made.recipe === "new" ? "The words, style and seed go back into Make or add" : "The words go back into Edit" });
 }
 
 function sideOne(p) {
   const meta = about.get(p.name) || {}, made = meta.studio;
   return [
+    V.tool === "change" && isImage(p) && p.name !== S.current ? button("Use this one", () => { keepUsed([p]); go({ one: null, batch: null, on: p.name }, true); }, { class: "main", title: "Keeps it, and you go on with this one" }) : null,
     keepRow(p),
     made?.recipe === "change" && byName(made.source) && strokesOn(made.source).length ? button("Keep changing the same area", () => again(p, made.source), { title: "Your painted area comes along, so you can go again on this one." }) : null,
     setOf(p),
@@ -1493,7 +1603,7 @@ function drawSide() {
   if (shaping()) { const now = shape.side(); $("side").hidden = false; if ($("side").firstChild !== now || $("side").childNodes.length > 1) fill($("side"), now); return; }
   const side = $("side"), b = batchNow(), p = shown(), field = side.contains(document.activeElement) && document.activeElement.matches("textarea[id]") ? document.activeElement : null, typing = field && [field.id, field.selectionStart, field.selectionEnd];
   const open = [...side.querySelectorAll("details[open]")].map((d) => d.dataset.id);
-  const act = () => [keepRow(p), { change: sideChange, angle: sideAngle, move: sideMove }[V.tool](), more("about", ["About this picture"], sizeOf(p), setOf(p), itsRequest(p, true), moveButton(p), button("Delete it", () => remove([p.name])))];
+  const act = () => [V.tool === "change" ? null : keepRow(p), { change: sideChange, angle: sideAngle, move: sideMove }[V.tool](), more("about", ["About this picture"], sizeOf(p), setOf(p), itsRequest(p, true), moveButton(p), button("Delete it", () => remove([p.name])))];
   const inside = V.one && p ? sideOne(p) : V.tool === "views" ? views.side() || (b && [sideTries(b), button("None of these", () => go({ batch: null }, true))]) : b ? sideTries(b) : V.tool === "new" ? sideNew() : p ? act() : null;
   side.hidden = !inside;
   fill(side, inside || [], inside ? historyOf(onScreen() || b?.source) : null);
@@ -1518,17 +1628,19 @@ function historyOf(name) {
 
 // --- the strip of pictures ----------------------------------------------------------------------------
 
-const unused = () => pics.filter((p) => !p.used && !p.mine && p.name !== S.current).map((p) => p.name);
+/** What nobody kept, of the pictures that can be seen: all of them in the strip, or those to choose from. */
+const unused = () => (choosing() ? toChoose() : pics.filter((p) => V.tool === "new" || p.name !== S.current)).filter((p) => !p.used && !p.mine).map((p) => p.name);
+const older = () => { limit += PAGE; loadPictures().then(render).catch(fail); };
 
 function drawBar() {
   const n = selected.length, spare = unused(), busy = waiting().filter((i) => ours(i.batch)), b = busy[0]?.batch;
   fill($("bar"), n ? [el("strong", {}, `${n} selected`), button("Download", () => download(selected.map(byName))), button("Move to…", () => moveOut(selected)), button("Delete", () => remove(selected)),
-    button("Cancel", () => { selected = []; drawBar(); drawStrip(); }), el("span", { class: "dim sm" }, "Shift-click selects a run")]
-    : [el("h3", {}, "Pictures"), el("span", { class: "dim" }, String(total)),
+    button("Cancel", () => { selected = []; drawPictures(); }), el("span", { class: "dim sm" }, "Shift-click selects a run")]
+    : [el("h3", {}, "Pictures"), el("span", { class: "dim" }, String(choosing() ? toChoose().length : total)),
       b && b.id !== V.batch ? button(`${busy.length} being drawn: see them`, () => openSet(b.id)) : null,
-      spare.length ? button(`Select the ${spare.length} I didn't keep`, () => { selected = spare; drawBar(); drawStrip(); }) : null, el("span", { class: "sp" }),
+      spare.length ? button(`Select the ${spare.length} I didn't keep`, () => { selected = spare; drawPictures(); }) : null, el("span", { class: "sp" }),
       filePicker("Add a picture from this computer", addFiles, true),
-      showAll || $("strip").querySelectorAll(".tile").length > 8 ? button(showAll ? "One row" : "See all", () => { showAll = !showAll; drawBar(); drawStrip(); }, { class: "quiet" }) : null,
+      choosing() ? null : showAll || $("strip").querySelectorAll(".tile").length > 8 ? button(showAll ? "One row" : "See all", () => { showAll = !showAll; drawBar(); drawStrip(); }, { class: "quiet" }) : null,
       bin.length ? button(`Bin (${bin.length})`, openBin, { class: "quiet" }) : null]);
 }
 
@@ -1540,9 +1652,10 @@ function pick(tile, row, run) {
   if (run && from >= 0) selected = [...new Set([...selected, ...row.slice(Math.min(from, to), Math.max(from, to) + 1).flatMap(inTile)])];
   else selected = names.every((n) => selected.includes(n)) ? selected.filter((n) => !names.includes(n)) : [...new Set([...selected, ...names])];
   lastPicked = keyOf(tile);
-  drawBar();
-  drawStrip();
+  drawPictures();
 }
+/** The rows of pictures, and those to choose from: after another one is selected. */
+function drawPictures() { drawBar(); drawStrip(); if (choosing()) drawStage(); }
 
 /** What a set or a picture is called under its tile. */
 function nameOf(p) {
@@ -1596,11 +1709,13 @@ function thumb(tile, row, more = {}) {
 }
 
 function drawStrip() {
+  $("strip").hidden = choosing();       // the same pictures are on the stage then, larger
+  if (choosing()) { fill($("strip")); drawFamily(); return; }
   const strip = $("strip"), left = strip.scrollLeft, top = strip.scrollTop, { own, sets: piles } = topRow(pics, madeAs), edits = madeFrom(pics, madeAs), sets = laidOut("strip", piles), row = [...own, ...flat(sets)];
   strip.className = [showAll ? "all" : "", selected.length ? "picking" : ""].join(" ").trim();
   fill(strip, own.map((t) => thumb(t, row, { edits: edits.get(t.pics[0].name) })), own.length && sets.length ? el("div", { class: "line" }) : null,
     sets.map((t) => pile("strip", t, row, { label: nameOf(t.pics[0]), editsOf: edits })),
-    total > pics.length ? button("Older ones", () => { limit += PAGE; loadPictures().then(render).catch(fail); }) : null);
+    total > pics.length ? button("Older ones", older) : null);
   strip.scrollLeft = left;
   strip.scrollTop = top;
   drawFamily();
@@ -1639,7 +1754,7 @@ function openOne(name) {
 function openSet(id, keepView = false) {
   const { recipe, step } = theSet(id);
   if (recipe === "views" && views.has(step, id)) { views.show(step, { open: false }); return; }      // not those from before Start over
-  go({ batch: id, one: null, tool: TOOLS[recipe] && recipe !== "move" && recipe !== "views" ? recipe : "change" }, keepView);
+  go({ batch: id, one: null, tool: ["new", "angle", "move"].includes(recipe) ? recipe : "change" }, keepView);
 }
 
 // --- windows ----------------------------------------------------------------------------------------
@@ -1748,7 +1863,7 @@ function pickPicture(title, area = false, only = null) {
       dialog("Drag a box around the area", el("div", { class: "area" }, canvas), el("div", { class: "row" }, ok, button("Use the whole picture", () => give(p))));
       requestAnimationFrame(redraw);
     };
-    const add = async ([f]) => { if (!f) return; try { const p = known(await upload(f, from)); if (from === project) { await loadPictures(); drawBar(); drawStrip(); } chosen(p); } catch (e) { fail(e); } };
+    const add = async ([f]) => { if (!f) return; try { const p = known(await upload(f, from)); if (from === project) { await loadPictures(); render(); } chosen(p); } catch (e) { fail(e); } };
     // The pictures of the open project first; another one's are a choice away.
     const thumbs = el("div", { class: "thumbs" });
     const show = async () => {
@@ -1851,7 +1966,7 @@ document.addEventListener("keydown", (e) => {
   if (ctrl && !typing && (key === "z" || key === "y")) { e.preventDefault(); return key === "y" || e.shiftKey ? redo() : undo(); }
   if (!project) return undefined;
   if (ctrl && e.key === "Enter" && typing) { e.preventDefault(); return $("go")?.click(); }
-  if (e.key === "Escape") return full ? fullScreen() : selected.length ? (selected = [], drawBar(), drawStrip()) : trail.length ? back() : undefined;
+  if (e.key === "Escape") return full ? fullScreen() : selected.length ? (selected = [], drawPictures()) : trail.length ? back() : undefined;
   if (typing || ctrl) return undefined;
   if (e.key === "Delete") return selected.length ? remove(selected) : V.one ? remove([V.one]) : undefined;
   if (V.one && !t.matches("input") && /^Arrow(Left|Right)$/.test(e.key)) return flip(e.key === "ArrowRight" ? 1 : -1);
@@ -1875,24 +1990,25 @@ $("inside").addEventListener("click", up);
 $("task-new").addEventListener("click", () => newTask(task(project).project));
 $("which").addEventListener("change", (e) => visit(e.target.value));
 $("back").addEventListener("click", back);
+$("behind").addEventListener("click", () => goBehind());
 $("undo").addEventListener("click", undo);
 $("redo").addEventListener("click", redo);
 $("settings").addEventListener("click", openSettings);
 $("models-open").addEventListener("click", models.open);
-$("guide-open").addEventListener("click", () => dialog("How to make a 3D character", guide(project && pics.length ? V.tool : null)));
+$("guide-open").addEventListener("click", () => dialog("How to make a 3D character", guide(project ? stageNow().id : null)));
 for (const id of ["models", "dialog"]) $(id).addEventListener("click", (e) => { if (e.target === $(id)) $(id).close(); });
 models.onChange(() => { if (loaded) drawSide(); });
 
 const views = matching({
-  V, button, tip, helped, more, choices, byName, theSet, current, go, perform, start, cancel, save, frames, render, drawStage, drawSide, starter, toast, fail, download, keepUsed, loadPictures, pickPicture, setMarks,
+  V, button, stepButton, bringViews, tip, helped, more, choices, byName, theSet, current, go, perform, start, cancel, save, frames, render, drawStage, drawSide, starter, toast, fail, download, keepUsed, loadPictures, pickPicture, setMarks,
   get S() { return S; }, get project() { return project; },
   about: (name) => about.get(name), marks: () => marks, message: () => message, sending: () => sending, setMode: (m) => { mode = m; },
   triesChoice: () => triesChoice("change", () => "Change it"),
-  lookAt: (at) => { view = at; frames(); }, openBody: () => shape.enter(),
+  lookAt: (at) => { view = at; frames(); }, openBody: () => shape.enter(), openAngle: () => pickTool("angle"),
 });
 const shape = body({
-  V, button, tip, helped, choices, byName, go, perform, save, render, drawStage, drawSide, loadPictures, pickPicture,
-  get S() { return S; }, get project() { return project; }, projectName: () => nameOfTask(project),
+  V, button, stepButton, tip, helped, choices, byName, go, perform, save, render, drawStage, drawSide, loadPictures, pickPicture,
+  get S() { return S; }, get project() { return project; }, projectName: () => nameOfTask(project), ownViews: () => !!own().ownViews,
   sheet: views.sheet, approved: views.approved, openViews: () => pickTool("views"),
 });
 

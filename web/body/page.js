@@ -17,9 +17,8 @@ import { Pictures } from "./pictures.js";
 import { glbOf } from "./glb.js";
 import * as data from "./data.js";
 
-const HELP = "Makes the plain 3D body of a character, with a skeleton inside. Clothes, hair and the face come on top of it later.";
 const VIEWS = ["front", "left", "back", "right"], LABEL = { front: "Front", left: "Left", back: "Back", right: "Right" };
-const STEPS = [["views", "Views", "Check that they match"], ["tries", "First tries", "Pick a start"], ["shape", "Shape it", "Change anything"], ["done", "Approve", "Save the body"]];
+const STEPS = [["views", "Views", "Check that they match"], ["tries", "Choose a body", "Pick one to start from"], ["shape", "Shape it", "Change anything"], ["done", "Approve", "Save the body"]];
 const TOOLS = [["part", "Pick a part", "Click the part that bothers you and pick from a few versions of it."], ["points", "Points", "Drag a point in or out. Turn the body to reach the others."], ["grab", "Grab skin", "Grab the skin anywhere and pull. Both sides follow."]];
 const clone = (x) => structuredClone(x), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -331,17 +330,17 @@ export function body(app) {
     return [
       choices("who", "Whose body is it?", [["Woman", "A woman's"], ["Man", "A man's"]], r.who, (v) => { const was = { who: r.who, tall: r.tall }; if (v !== r.who) set(app.project, { who: v, tall: null }, was); }),
       r.who ? height() : null,
-      none ? [el("p", {}, "There are no plain body views yet."), button("Make matching views", () => app.openViews(), { class: "main" })] : null,
+      none ? app.ownViews() ? helped(el("h3", {}, "Choose your body views"), "One picture for each side you have: the whole body without the outfit, on a plain background, arms held away from it. The front alone is enough to begin, but each side makes the body more like yours.")
+        : [el("p", {}, "There are no plain body views yet."), button("Make matching views", () => app.openViews())] : null,
       busy?.error || broken ? [el("p", { class: "note bad", role: "alert" }, busy?.error || broken), button("Try again", () => { if (broken) prepare(true); if (busy?.error) check(true); app.render(); })] : null,
-      busy && !busy.error ? el("div", { class: "stack", role: "status" }, el("span", {}, "Checking the views and making first tries"), el("progress", { max: 1, value: busy.step })) : null,
+      busy && !busy.error ? el("div", { class: "stack", role: "status" }, el("span", {}, "Checking that the views match"), el("progress", { max: 1, value: busy.step })) : null,
       ok && !r.notes.length ? el("p", { role: "status" }, "The views match each other.") : null,
       ok && r.notes.length ? el("div", { class: "note bad" }, r.notes.map((n) => el("p", {}, n.text)), el("span", { class: "sm" }, "Redraw that view or choose another picture for it. You can also go on.")) : null,
-      none ? null : button("See the first tries", () => step("tries"), { class: "main", disabled: !ok }),
+      button("Generate 3D bodies", () => step("tries"), { class: "main", disabled: !ok, title: ok ? "" : none ? "First choose your body views" : !r.who ? "First say whose body it is" : "" }),
       plainStart(), bringIn()];
   }
   function sideTries() {
-    return [helped(el("h3", {}, "Click the one you like best"), "Each one is only a start. Everything about it can still be changed."),
-      button("Back to the views", () => step("views"))];
+    return helped(el("h3", {}, "Click the one you like best"), "Each one is only a start. Everything about it can still be changed.");
   }
   function sideShape() {
     const r = run(), who = r.now.who, parts = Object.entries(PARTS_OF);
@@ -381,12 +380,12 @@ export function body(app) {
   }
   function sideDone() {
     return [el("h2", {}, "The body is approved"), el("p", {}, "It's kept in this task, with its skeleton."),
-      button("Download it as GLB", save, { class: "main", title: "For Godot, Blender and other 3D programs" }), button("Continue editing", () => step("shape"))];
+      button("Download it as GLB", save, { class: "main", title: "For Godot, Blender and other 3D programs" })];
   }
   /** The side of the page. It stays the same element, so nothing under the pointer is swapped while it's used. */
   function side() {
     const r = run(), b = V.step === "done" ? r.done : r.now;
-    const key = JSON.stringify([app.project, V.step, r.who, !!stage, broken, V.step === "views" ? [views(), r.checked, tallNow(), fitting?.project === app.project && [fitting.step, fitting.error]] : V.step === "shape" ? [tool, part, pick, before, stage?.locking, r.now?.who, r.kept, !!r.start, Object.keys(r.now?.lock || {}).length > 0, part && chosen] : ""]);
+    const key = JSON.stringify([app.project, V.step, r.who, !!stage, broken, V.step === "views" ? [views(), app.ownViews(), r.checked, tallNow(), fitting?.project === app.project && [fitting.step, fitting.error]] : V.step === "shape" ? [tool, part, pick, before, stage?.locking, r.now?.who, r.kept, !!r.start, Object.keys(r.now?.lock || {}).length > 0, part && chosen] : ""]);
     once(sideBox, "side", key, { views: sideViews, tries: sideTries, shape: () => (stage ? sideShape() : []), done: sideDone }[V.step]);
     if (V.step === "shape" && b && !change) { for (const [i, read] of inputs) i.value = read(b); const t = sideBox.querySelector("[data-id=tall]"); if (t && t !== document.activeElement) t.value = Math.round(b.tall * 100); }
     return sideBox;
@@ -404,11 +403,17 @@ export function body(app) {
   function step(id) { run().step = id; letGo(); if (stage?.moving) stage.move(null); app.save(); app.go({ tool: "body", step: id, one: null, batch: null, open: false, edit: null }); }
   let where = "";
   const can = { views: () => true, tries: () => fresh(), shape: () => !!run().now, done: () => !!run().done };
+  /** The body of the open task, without starting one. */
+  const sofar = () => S().projects[app.project]?.body;
+  const begun = () => { const r = sofar(); return !!r && !!(r.start || r.now || r.done || Object.keys(r.from || {}).length); };
+  const progress = () => { const r = sofar(); return r ? [!!r.now || fresh(r), !!r.now, !!r.done, !!r.done] : STEPS.map(() => false); };
 
   return {
     enter: () => { const r = run(); step(r.step && can[r.step]?.() ? r.step : r.now ? "shape" : "views"); },
-    title: () => [el("h2", {}, "Body"), tip(HELP)],
-    steps: () => STEPS.map(([id, name, about], i) => button([el("i", {}, i + 1), el("span", {}, name, el("small", {}, about))], () => step(id), { class: "step", disabled: !can[id](), "aria-pressed": String(V.step === id), "aria-label": name })),
+    steps: () => { const done = progress(); return STEPS.map(([id, name, about], i) => app.stepButton({ name, about, done: done[i], now: V.step === id, disabled: !can[id]() }, i, () => step(id))); },
+    begun, progress, stepName: () => STEPS.find(([id]) => id === V.step)?.[1] || "Body",
+    /** The step before this one. */
+    behind: () => { const at = STEPS.findIndex(([id]) => id === V.step), to = STEPS.slice(0, Math.max(0, at)).filter(([id]) => can[id]()).at(-1); return to ? { name: to[1], act: () => step(to[0]) } : null; },
     /** What goes on the stage, in the one element it always uses for that. */
     stage: () => {
       prepare();
