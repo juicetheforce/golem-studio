@@ -73,6 +73,7 @@ let selected = [], lastPicked = null;
 const inTask = { past: [], future: [] }, onHome = { past: [], future: [] };      // what can be undone: in the open task, and with projects and tasks
 const steps = () => (project ? inTask : onHome);
 let performed = null;           // the last thing done that can be undone
+let turn = null;                // what is being done or undone now, as a promise
 let jobs = new Map(), previews = new Map(), litter = new Set(), sending = false, message = "";
 const about = new Map();        // picture → what was saved with it
 
@@ -172,21 +173,38 @@ function arrive() {
 /** Do something that can be undone. `act` and `undo` may take a while. */
 async function perform(act, undo) {
   message = "";
-  const { past, future } = steps(), item = { act, undo };
+  const { past, future } = steps(), item = { act, undo, failed: false };
   past.push(item);
   if (past.length > 80) past.shift();
   future.length = 0;
   performed = item;
-  try { await act(); } catch (e) { if (past.includes(item)) past.splice(past.indexOf(item), 1); fail(e); }
+  await inTurn(async () => {
+    try { await act(); } catch (e) { item.failed = true; drop(past, item); drop(future, item); fail(e); }
+  });
   render();
 }
 async function step(from, to, which) {
   const item = from.pop();
   if (!item) return;
+  to.push(item);
   hush();
-  try { await item[which](); to.push(item); } catch (e) { from.push(item); fail(e); }
+  await inTurn(async () => {
+    if (item.failed) return;       // it was still going on when Undo was pressed, and then came to nothing
+    try { await item[which](); } catch (e) { if (drop(to, item)) from.push(item); fail(e); }
+  });
   render();
 }
+const drop = (list, item) => { const at = list.indexOf(item); if (at >= 0) list.splice(at, 1); return at >= 0; };
+/** One after the other, or an Undo could overtake what it takes back. With nothing going on it starts at once. */
+async function inTurn(what) {
+  const before = turn;
+  let done;
+  const mine = turn = new Promise((r) => { done = r; });
+  if (before) await before;
+  try { await what(); } finally { if (turn === mine) turn = null; done(); }
+}
+/** Forget what could be undone. New lists, so that something still going on doesn't add itself to them. */
+const forget = (lists) => Object.assign(lists, { past: [], future: [] });
 const undo = () => { const { past, future } = steps(); return step(past, future, "undo"); };
 const redo = () => { const { past, future } = steps(); return step(future, past, "act"); };
 
@@ -322,7 +340,7 @@ function enter({ project: id, folder: name }) {
   extra = { like: null, more: [], caption: "", captionOf: null };
   Object.assign(V, { tool: "change", batch: null, one: null, step: null, open: false, edit: null });
   // Undo stays with the task it was done in.
-  if (id && id !== last) { inTask.past.length = 0; inTask.future.length = 0; }
+  if (id && id !== last) forget(inTask);
   loaded = false;
   if (project || id) home = null;
   project = id;
@@ -406,7 +424,7 @@ async function removeTasks(list, name) {
   try {
     for (const t of list) { await store.deleteTask(t.id); delete S.projects[t.id]; }
     // An undo can't bring back what it would name.
-    onHome.past.length = 0; onHome.future.length = 0;
+    forget(onHome);
     toast(list.some((t) => t.pictures + t.clips) ? `${name} is deleted. Its pictures are in the bin.` : `${name} is deleted`);
   } catch (e) { fail(e); }
   save();
@@ -1594,7 +1612,7 @@ function openBin() {
       if (images.length) await api("POST", "v1/images/delete", { image_names: images });
       if (videos.length) await api("POST", "v1/videos/delete", { video_names: videos });
       // An undo can't bring back what's gone for good.
-      inTask.past.length = 0; inTask.future.length = 0;
+      forget(inTask);
       await loadPictures();
       $("dialog").close();
       render();

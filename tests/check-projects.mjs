@@ -206,6 +206,20 @@ say(await page.locator("#toast button").count() === 0 && await page.locator("#wh
 await page.unroute("**/api/v1/boards/*");
 await page.locator("#home-open").click(); await has(["Big game 2 / 100% & #1", "Other game", "Walks"]);
 
+// Undo pressed while it's still going on, and then also Redo.
+await page.route("**/api/v1/boards/*", async (r) => { if (r.request().method() === "PATCH") await wait(400); await r.continue(); });
+const settled = await named();
+await options("Big game 2 / 100% & #1"); await dialog("Rename").click(); await name("Too soon", "Save");
+await page.keyboard.press("Control+z");
+await wait(400 * 12);
+say(JSON.stringify(await named()) === JSON.stringify(settled) && await has(["Big game 2 / 100% & #1", "Other game", "Walks"]), "Undo waits for what it takes back");
+await page.keyboard.press("Control+y"); await page.keyboard.press("Control+z"); await page.keyboard.press("Control+y");
+await wait(400 * 18);
+say((await named()).some((n) => /Too soon/.test(n)) && await has(["Too soon", "Other game", "Walks"]), "and Redo, Undo and Redo in one go end in the right place");
+await page.keyboard.press("Control+z");
+await has(["Big game 2 / 100% & #1", "Other game", "Walks"]);
+await page.unroute("**/api/v1/boards/*");
+
 // Narrow, and deleting.
 await page.setViewportSize({ width: 420, height: 900 });
 say(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Home fits a narrow window");
