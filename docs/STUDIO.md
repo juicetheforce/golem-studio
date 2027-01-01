@@ -1,7 +1,7 @@
 # The studio page
 
-One picture, and the things you can do to it: change a part, see it from another angle, make it
-move, take it to 4K, make a new one, or turn a character into matching views and then into a 3D body. Press **Start** in the Golem Studio app and the page opens in
+From a picture to a 3D character, in stages: make or add pictures and edit them, turn the character into matching views, shape the
+3D body, and make short clips. Press **Start** in the Golem Studio app and the page opens in
 the browser; **Open the studio page** opens it again. On another computer it's
 `http://<address>:8188/studio/`; the app shows the address at the bottom left. Back to the [README](../README.md).
 
@@ -13,9 +13,9 @@ count, so coming from 0.7.0 you download less.
 
 | Set | Model | Needed for |
 |---|---|---|
-| Change a part, other angles, quick drafts | FLUX.3 Klein and its request helper | Everything except best-quality new pictures and clips |
-| New pictures | MOSS-Image | New picture at **Best quality** |
-| Faces | Qwen Image Edit 2511 | A face in **Change a part** |
+| Editing, matching views, quick drafts | FLUX.3 Klein and its request helper | Everything except best-quality new pictures and clips |
+| New pictures | MOSS-Image | **Make or add** at **Best quality** |
+| Faces | Qwen Image Edit 2511 | A face in **Edit** |
 | 4K | 4xNomos2 | **Make it 4K**, and large painted areas |
 | Make it move | Wan 2.2 14B with its 4-step add-on | Clips |
 | Krea look (optional) | Krea 2 Turbo | The other 3D animated look, and taking the style of a picture |
@@ -63,14 +63,20 @@ back to it from anywhere.
 
 ## Getting around
 
-- **Top:** the steps to a 3D character, with their numbers: **New picture**, **Matching views**, **Body**. The tools without a
-  number help with any picture, at any time. **Guide**, at the top right, has the steps in short; [GUIDE.md](GUIDE.md) has them with pictures.
+- **Top:** the four stages: **1 Pictures**, **2 Matching views**, **3 Body** and **4 Animations**, with how far each one is. Under
+  them are the steps of the stage you're in. A finished step gets a check mark. **Guide**, at the top right, has the steps in
+  short; [GUIDE.md](GUIDE.md) has them with pictures.
+- **Grey stages and steps** open once the one they build on is done. Hold the pointer over one to see what it waits for. Matching views and
+  Animations need the pictures to be done, and the Body needs the matching views, or body views of your own. Once a stage is open, going back to
+  an earlier one doesn't close it, and nothing you made is lost.
+- **Opening a task** brings you to the stage you got to.
+- **The question marks** explain what a box or button is for.
 - What you type in the boxes belongs to the task you're in. Another task has its own words, and a new one starts empty.
 - **Middle:** the picture, or the tries of one set. The picture you click is the one on screen, and
-  every action works on that one. If an action is open, it carries on with the picture you click.
+  the step you're in works on that one.
 - **Below:** your pictures. The ones you keep come first, marked **Kept**; the rest follow, newest first.
-- **Right:** the controls of what you're doing.
-- **Back** leaves where you are, in the end to Home. **Undo** and **Redo** cover painting, keeping and deleting.
+- **Right:** the controls of the step you're in. **← Back to …** above them goes one step back.
+- **Back**, at the top, returns to where you were before, in the end to Home. **Undo** and **Redo** cover painting, keeping and deleting.
 - **Keep** puts a picture at the front and protects it when you clean up. Pictures you build on or
   download are kept by themselves; press **Kept** to let one go again.
 
@@ -84,7 +90,28 @@ back to it from anywhere.
 | Ctrl+Enter in a text box | Make it |
 | Delete, Escape | Delete the open or selected pictures, go back |
 
-## Change a part
+## Pictures: Make or add
+
+Describe what you want to see, choose a style, and press **Make 4 pictures**. Or press **Add a picture** for one you already have.
+For characters, say how old they are, and check the result: these must be clearly adults.
+
+**Keep** the ones you like: the button is on every picture. A picture you add is kept already. **Go on with what you kept** leads to Edit.
+
+- **Style:** Semi-realistic, Realistic, Anime, 3D animated, Cartoon or Comic book. Each has starting
+  words that go in front of your request. You can edit them, and put the original words back.
+- **Reference picture**, right under the style: go on from a picture you like. Choose one there, or press
+  **Use as reference** beside any open picture. Then say how to use it:
+  - **Copy closely:** the same picture, with only the changes you ask for. With nothing in the box you get small
+    variations of it. It keeps the picture's own style and shape, so those choices go away.
+  - **Same character:** the same design and gear, in a new picture.
+  - **Style only:** the colours and finish, for anything you ask for. It needs the Krea set, and a slider says how
+    strongly.
+- **Best quality** is MOSS-Image, about 50 seconds a picture. **Quick draft** is FLUX.3, about 7. **Copy closely** and
+  **Same character** always use FLUX.3.
+
+## Pictures: Edit
+
+Fine-tune the design here. Nothing to change? Press **No changes needed**. Otherwise:
 
 1. Paint over what should change, or let **Pick a piece** paint it for you (below).
 2. Say what you want there, in plain sentences.
@@ -92,7 +119,9 @@ back to it from anywhere.
    button goes from 1 to 16 and says about how long that takes; new pictures and other angles have it
    too, and it stays where you leave it. The tries zoom and move together, and
    **100%** shows one pixel of the picture as one pixel of the screen.
-4. Open one. **Before and after** puts a slider on it; **Hold to see before** switches.
+4. Open one. **Before and after** puts a slider on it; **Hold to see before** switches. **Use this one** keeps it, and you go on
+   editing that one.
+5. Press **Done editing** when it looks the way you want. The picture that's open goes on to the matching views.
 
 **Pick a piece** paints along a thing's own edges, so you don't need a steady hand. Drag a loose box around
 it, or click on it; a click where the mouse slips a little is still a click. A box is usually more exact, and for
@@ -132,7 +161,7 @@ Every step to the right adds one more thing, and the words beside the slider say
 
 | | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
-| **New picture** (starts at 2) | pose | + camera | + expression | + light |
+| **Make or add** (starts at 2) | pose | + camera | + expression | + light |
 | **A face** (starts at 1) | where the head and eyes point | + expression | + the face itself | |
 | **Clothes, gear, anything else** (starts at 0) | finish | + shape | | |
 
@@ -147,39 +176,26 @@ Every step to the right adds one more thing, and the words beside the slider say
   what the helper wrote, your words are used as they are and Variety is off for those.
 - **Another angle** has no Variety, because the views have to match.
 
-## New picture
-
-Choose a style, say what you want to see, and press **Make 4 pictures**. For characters, say how
-old they are, and check the result: these must be clearly adults.
-
-- **Style:** Semi-realistic, Realistic, Anime, 3D animated, Cartoon or Comic book. Each has starting
-  words that go in front of your request. You can edit them, and put the original words back.
-- **Reference picture**, right under the style: go on from a picture you like. Choose one there, or press
-  **Use as reference** beside any open picture. Then say how to use it:
-  - **Copy closely:** the same picture, with only the changes you ask for. With nothing in the box you get small
-    variations of it. It keeps the picture's own style and shape, so those choices go away.
-  - **Same character:** the same design and gear, in a new picture.
-  - **Style only:** the colours and finish, for anything you ask for. It needs the Krea set, and a slider says how
-    strongly.
-- **Best quality** is MOSS-Image, about 50 seconds a picture. **Quick draft** is FLUX.3, about 7. **Copy closely** and
-  **Same character** always use FLUX.3.
-
 ## Matching views
 
 Turns one picture of a character into the same character from the front, the back and both sides, all in the same pose and
-at the same height. That is what a 3D model is shaped from. Open the picture, press **Matching views** and go through the steps
-along the top. It uses the **Change a part** set of models.
+at the same height. That is what a 3D model is shaped from. It uses the **Editing, matching views, quick drafts** set of models.
 
-1. **Character:** drag a box around the character. Leave out most of a weapon and any lettering, or they get drawn again. In
-   **Who is it?**, say what is easy to get wrong. Under **Only on the left side** and **Only on the right side**, name the parts
-   that are on one side of the body (the character's own left and right), or they tend to change sides.
+1. **Your character:** who is drawn. Drag a box around the character. Leave out most of a weapon and any lettering, or they get drawn
+   again. **What does the character look like?** is for one or two sentences about what is easy to get wrong: age, build, hair, and what
+   the outfit is made of. A name or a life story doesn't help. Under **Is anything only on one side?**, name things such as a metal hand or a
+   tattoo on one arm. Without that they tend to change sides in the back and side views. It's the character's own left and right.
 2. **Front view**, 3. **Back** and 4. **Both sides**, in the outfit.
 5. **Plain body**, without the outfit: a **Blank mannequin**, in **Underwear**, or in **Your own words**.
 6. **Body views:** the plain body from all four sides in one picture.
 
 At every step you get a few tries. Click the best one, fix what's small, and press **Use this …**. The next step is drawn from
-the ones you approved. You can go back to any step; what you made later stays. At the end, **Shape the 3D body** goes on to the next step, **Finish** goes back to the
-project, **Download** saves the five pictures, and **Continue editing** goes back to the last step.
+the ones you approved. You can go back to any step; what you made later stays. At the end, **Shape the 3D body** goes on to the next stage,
+and **Download** saves the five pictures.
+
+**I already have body views**, in the first step, skips the drawing: it opens the Body stage, where you choose your own pictures of the plain body.
+**Another angle, as one loose picture** makes tries of the same character from behind, from either side or from the front, without
+matching them to anything. The request for each angle goes with any character. You can edit it, and **Put the example back** restores it.
 
 **Fixing something small**, so a picture that's nearly right doesn't have to be drawn again:
 
@@ -199,17 +215,16 @@ The words of every step can be changed under **The words it uses**; the pose, th
 ## Body
 
 Turns the plain body views into a 3D body with a skeleton, which you change until you like it and then approve. It works for
-characters with two arms and two legs. Press **Body** at the top of the project, or **Shape the 3D body** at the end of
-Matching views. It needs no extra models and no graphics card memory: it runs in the browser of the computer you're sitting at.
+characters with two arms and two legs. It needs no extra models and no graphics card memory: it runs in the browser of the computer you're sitting at.
 
 1. **Views.** Choose whether it's a woman's or a man's body, and the height. Golem compares the views and says which one can't be
    the same body as the others. Redraw that one in Matching views, or press **Use another picture** under it. You can go on without
-   fixing it, and you can use pictures from somewhere else: one figure on a plain background for each side.
-2. **First tries.** A few bodies made from your views, next to your own pictures, and the plain body. Click the one you like best.
-   It takes about a quarter of a minute.
+   fixing it, and you can use pictures from somewhere else: one figure on a plain background for each side. **Generate 3D bodies** makes
+   the bodies, in about a quarter of a minute.
+2. **Choose a body.** A few bodies made from your views, next to your own pictures, and the plain body. Click the one you like best.
 3. **Shape it.** Change anything, in any order. **Undo** takes back every step.
-4. **Approve.** The body is kept in the project, and **Download it as GLB** saves it with its skeleton. **Continue editing** goes
-   back to shaping.
+4. **Approve.** The body is kept in the task, and **Download it as GLB** saves it with its skeleton. **← Back to Shape it** goes on
+   shaping.
 
 **Ways to change it:**
 
@@ -232,13 +247,11 @@ These moves are for checking only; they aren't in the GLB.
 Hair, a face of its own, clothes and the character's own moves come in later steps. Very heavy bodies with a lot of muscle as well can get
 sharp folds at the hips; turn down one of the two.
 
-## Another angle, Make it move, 4K
+## Animations and 4K
 
-- **Another angle:** tries of the same character from behind, from either side or from the front.
-  The request for each angle goes with any character. You can edit it, and **Put the example back** restores it.
 - **Make it move:** a clip of about five seconds that starts on this picture, at 480p (about 100
-  seconds) or 720p (longer).
-- **Make it 4K:** the same picture with its long side at 3840 pixels, in about 15 seconds.
+  seconds) or 720p (longer). It's a video and doesn't move the 3D body, so it only needs the pictures to be done.
+- **Make it 4K**, beside an open picture: the same picture with its long side at 3840 pixels, in about 15 seconds.
 
 **Seed** is the number a result starts from. A new one each time gives something different; keeping
 one changes only what you change, which is how to compare two settings.

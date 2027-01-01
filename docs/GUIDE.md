@@ -1,35 +1,57 @@
 # From a picture to a 3D character
 
-The buttons with a number are the way there: **1 New picture**, **2 Matching views**, **3 Body**. You can stop after any step and
-go on later; everything is kept. The character in the pictures here is a simple stand-in. The **Guide** button at the top of the
-page has the same steps in short, and [STUDIO.md](STUDIO.md) explains every setting.
+The four big buttons at the top are the stages: **1 Pictures**, **2 Matching views**, **3 Body** and **4 Animations**. Under them are the
+steps of the stage you're in. A finished step gets a check mark, and a stage opens once the one it builds on is done; hold the
+pointer over a grey one to see what it waits for. You can stop after any step and go on later; everything is kept.
 
-![The buttons at the top, with an open picture](guide/1-start.jpg)
+The character in the pictures here is a simple stand-in. The **Guide** button at the top of the page has the same steps in short, the
+small question marks on the page explain the control they're next to, and [STUDIO.md](STUDIO.md) explains every setting.
 
-## 1. New picture
+On **Home**, press **New project**, or open a project and press **New task**. Give each character a task of its own.
 
-1. On **Home**, press **New project**, or open a project and press **New task**. Give each character a task of its own.
-2. Press **Add a picture** to use one you have, or **Draw a new one**.
+## 1. Pictures
+
+### Make or add
+
+![Four pictures to choose from, each with a Keep button](guide/1-make.jpg)
+
+1. Describe your character at the right and press **Make 4 pictures**, or press **Add a picture** to use one you have.
+2. Press **Keep** on the ones you like. A picture you add is kept already.
+3. Press **Go on with what you kept**.
 
 The best picture to start from has one character in it, standing, seen from the front, from head to feet. A weapon or a cape is fine;
-you leave those out in the next step.
+you leave those out in the next stage.
 
-Something in it you don't like? **Change a part** is the quickest way: paint over it and say what should be there.
+### Edit
+
+![Edit, with a picture open](guide/1-edit.jpg)
+
+Fine-tune the design until it looks the way you want:
+
+1. Kept more than one? Click the one you want to go on with, in the row below.
+2. Paint over what should be different, say what should be there, and press **Make 4 tries**.
+3. Open the best one and press **Use this one**. Do that as often as you like.
+4. Press **Done editing**. If the picture was right from the start, press **No changes needed** instead.
 
 ## 2. Matching views
 
 This draws your character again from the front, the back and both sides, all in the same pose. The body is shaped from that.
 
-### Character
+Do you have pictures of the plain body from several sides already? Press **I already have body views** in the first step. It opens the Body
+stage, where you choose them.
+
+### Your character
 
 ![A box around the character](guide/2-character.jpg)
 
-1. Open the picture and press **Matching views**.
-2. Drag a box around the character, from head to feet. Leave out most of a weapon, a cape and any lettering, or they get drawn
-   again. They can become pieces of their own later.
-3. In **Who is it?**, say what is easy to get wrong: age, build, hair, and what the outfit is made of.
-4. In **Only on the left side** and **Only on the right side**, name what is on one side only, such as a metal hand. It's the character's own
-   left and right. When the character faces you, their left is on your right.
+This step says who is drawn.
+
+1. Drag a box around the character, from head to feet. Everything outside it is left out. Leave out most of a weapon, a cape and any
+   lettering too, or they get drawn again. They can become pieces of their own later.
+2. **What does the character look like?** One or two sentences, not a name or a life story. Say what is easy to get wrong: age, build, hair,
+   and what the outfit is made of. You can leave it empty.
+3. **Is anything only on one side?** Name it, such as a metal hand or a tattoo on one arm. Otherwise the AI often puts it on the wrong side
+   once it draws the back and the sides. It's the character's own left and right: when they face you, their left is on your right.
 
 ### Front view, Back and Both sides
 
@@ -63,10 +85,10 @@ At the end, press **Shape the 3D body**.
 ## 3. Body
 
 1. **Views.** Say whose body it is, and the height. Golem tells you if one of the views can't be the same body as the others. You can redraw
-   that one, use another picture, or go on.
-2. **First tries.** Click the one that is closest to your character.
+   that one, use another picture, or go on. Press **Generate 3D bodies**.
+2. **Choose a body.** Click the one that is closest to your character.
 
-   ![The first tries](guide/5-tries.jpg)
+   ![Bodies to choose from](guide/5-tries.jpg)
 
 3. **Shape it.** Change anything, in any order. **Undo** takes back every step.
 
@@ -82,16 +104,15 @@ At the end, press **Shape the 3D body**.
 4. **Approve.** Press **Approve this body**, then **Download it as GLB**. The skeleton is in the file. Blender, Godot and most other 3D programs
    open it.
 
-This is as far as it goes for now. The head, hair, clothes and animations come in later versions.
+This is as far as the 3D part goes for now. The head, hair, clothes and moves of its own come in later versions.
 
-## The other buttons
+## 4. Animations
 
-- **Change a part** works on any picture, at any time.
-- **Another angle** draws one loose picture of the character from another side. Matching views doesn't need it.
-- **Make it move** makes a five-second video clip from a picture. It doesn't move the 3D body.
+**Make it move** makes a five-second video clip that starts from your picture. It doesn't move the 3D body yet, so it only needs the
+pictures to be done. Say what should happen and press **Make the clip**.
 
 ## When you get stuck
 
-- **Undo** and **Back** are at the top, in every step.
-- Nothing you made is lost when you go back a step.
+- **← Back to …**, at the top of the right side, goes one step back from wherever you are. **Undo** is at the top of the page.
+- Nothing you made is lost when you go back a step, and no stage closes again.
 - [When something goes wrong](STUDIO.md#when-something-goes-wrong) has the rest.

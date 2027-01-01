@@ -9,10 +9,11 @@ import { $, el, upload, words as count } from "./base.js";
 import * as eye from "./view.js";
 import * as fix from "./fixes.js";
 
-const HELP = "Turns one picture of a character into the same character from the front, the back and both sides. That is what a 3D model is shaped from.";
 /** The names of the views as the 3D body knows them. */
 const SIDE = { Front: "front", Back: "back", "Left side": "left", "Right side": "right" };
 const WHO = "Such as: an old wizard with a long grey beard, a dark blue robe and bare feet.";
+/** The first step, in front of those in VIEW_STEPS. */
+const FIRST = { id: "character", name: "Your character", about: "Who is drawn" };
 
 export function matching(app) {
   const { V, button, tip, helped, more, choices } = app;
@@ -81,7 +82,7 @@ export function matching(app) {
   /** Begin again with another character. The pictures made so far stay in the project. */
   function startOver() {
     const old = run(), id = app.project;
-    app.perform(async () => { S().projects[id].views = undefined; enter(app.current()?.name); }, async () => { S().projects[id].views = old; enter(); });
+    app.perform(async () => { Object.assign(S().projects[id], { views: undefined, edited: true }); enter(app.current()?.name); }, async () => { S().projects[id].views = old; enter(); });
   }
 
   /** Make `name` the picture of the open step. */
@@ -328,13 +329,21 @@ export function matching(app) {
 
   // --- the top row and the side ---------------------------------------------------------------------------
 
-  function steps() {
-    const all = [{ id: "character", name: "Character", about: "Draw a box around it" }, ...VIEW_STEPS];
-    return all.map((s, i) => {
-      const p = picked(s.id), can = !i || ready(s) || !!itemsOf(s.id).length;
-      return button([p ? el("img", { src: p.thumb, alt: "" }) : el("i", {}, i + 1), el("span", {}, s.name, el("small", {}, p && i ? "Picked" : s.about))], () => show(s.id),
-        { class: "step", disabled: !can, "aria-pressed": String(V.step === s.id), "aria-label": s.name });
-    });
+  const STEPS = [FIRST, ...VIEW_STEPS];
+  const steps = () => {
+    const done = progress(), now = V.tool === "angle" ? "character" : V.step;
+    return STEPS.map((s, i) => app.stepButton({ name: s.name, about: s.about, thumb: picked(s.id)?.thumb, done: done[i], now: now === s.id, disabled: i > 0 && !itemsOf(s.id).length && !(done[0] && ready(s)) }, i, () => show(s.id)));
+  };
+  /** The run of the open task, without starting one. */
+  const sofar = () => S().projects[app.project]?.views;
+  /** Whether anything was drawn or picked yet. */
+  const begun = () => { const r = sofar(); return !!r && (Object.keys(r.sets).length > 0 || Object.keys(r.pick).length > 0); };
+  const progress = () => (sofar() ? [begun() && !!picked("character"), ...VIEW_STEPS.map((s) => !!picked(s.id))] : STEPS.map(() => false));
+  /** What comes before what's on screen: the tries of an open picture, or else the step before. */
+  function behind() {
+    const i = STEPS.findIndex((s) => s.id === V.step), before = V.step === "done" ? STEPS.at(-1) : STEPS[i - 1];
+    if (V.open && itemsOf(V.step).length) return { name: "the tries", act: () => { drop(); app.go({ open: false, edit: null, batch: null }); } };
+    return before ? { name: before.name, act: () => show(before.id) } : null;
   }
 
   const area = (id, label, value, oninput, placeholder = "", help = "") => el("div", { class: "stack" }, helped(el("label", { htmlFor: id }, label), help),
@@ -346,9 +355,11 @@ export function matching(app) {
     return [
       step.id === "body" || step.id === "bodies" ? [
         choices("kind", "Body", Object.entries(BODIES).map(([k, b]) => [k, b.label]), r.kind, (v) => { r.kind = v; app.save(); app.drawSide(); }, "Blank mannequin is the easiest to shape and dress in 3D. Every choice draws an adult."),
-        r.kind === "own" ? area("own", "What should the body look like?", r.own || "", (v) => { r.own = v; }) : null] : area("who", "Who is it?", r.who, (v) => { r.who = v; }, WHO, "Say what is easy to get wrong. The picture says the rest."),
-      bare(step) ? null : [["left", "Only on the left side"], ["right", "Only on the right side"]].map(([k, label], i) => area(k, label, r[k] || "", (v) => { r[k] = v; }, i ? "Such as: a tattoo on the upper arm" : "Such as: a metal hand",
-        i ? "" : "Parts that are on one side of the body. It means the character's own left, which is on your right when they face you.")),
+        r.kind === "own" ? area("own", "What should the body look like?", r.own || "", (v) => { r.own = v; }) : null] : area("who", "What does the character look like?", r.who, (v) => { r.who = v; }, WHO,
+          "One or two sentences about how they look, not a name or a life story. Say what is easy to get wrong, such as the hair, the clothes or bare feet. You can leave it empty: the picture says the rest."),
+      bare(step) ? null : [helped(el("h3", {}, "Is anything only on one side?"), "Such as one metal hand, or a tattoo on one arm. The AI easily puts those on the wrong side once it draws the back and the sides, so say here where they belong. Leave both empty if the two sides are the same."),
+        ...[["left", "On the left"], ["right", "On the right"]].map(([k, label], i) => area(k, label, r[k] || "", (v) => { r[k] = v; }, i ? "Such as: a tattoo on the upper arm" : "Such as: a metal hand",
+          `The character's own ${k}, which is on your ${i ? "left" : "right"} when they face you.`))],
       more("words", ["The words it uses", "The pose, the plain background and “adult” are always added."], el("textarea", { value: now, "aria-label": "The words it uses", oninput: (e) => { r.words[step.id] = e.target.value; app.save(); } }),
         now !== step.words ? button("Put the original words back", () => { delete r.words[step.id]; app.save(); app.drawSide(); }) : null),
     ];
@@ -356,13 +367,15 @@ export function matching(app) {
 
   function sideCharacter() {
     const r = run(), step = VIEW_STEPS[0], from = picked("character");
-    if (!from) return [el("h3", {}, "Choose a picture of your character"), button("Choose a picture", another, { class: "main" })];
+    const have = button("I already have body views", app.bringViews, { title: "For when you have pictures of the plain body, without the outfit. It opens the Body stage, where you choose them." });
+    if (!from) return [el("h3", {}, "Choose a picture of your character"), button("Choose a picture", another, { class: "main" }), have];
     return [
-      helped(el("h3", {}, "Draw a box around the character"), "Leave out most of a weapon and any lettering, or they get drawn again."),
+      helped(el("h3", {}, "Draw a box around the character"), "Drag on the picture. Everything outside the box is left out, so the AI draws only this character. Leave out most of a weapon and any lettering too, or they get drawn again."),
       el("div", { class: "row" }, button("Choose another picture", another), r.box ? button("Use all of it", () => { r.box = null; app.save(); app.render(); }) : null),
       wordsBox(step),
       app.starter("views", (n) => `Make ${n} ${plural(step, n)}`),
       Object.keys(r.sets).length ? button("Start over", startOver, { title: "Empties the steps for another character. The pictures stay in the task." }) : null,
+      el("div", { class: "stack end" }, have, button("Another angle, as one loose picture", app.openAngle, { title: "One picture of the same character from another side. The matching views don't need it." })),
     ];
   }
   function sideTries(step) {
@@ -415,22 +428,22 @@ export function matching(app) {
       busy ? el("p", { role: "status" }, busy) : open ? el("div", { class: "panel" }, open) : null,
       many ? helped(button("Swap the two sides", swap), "For when the picture named “Left side” really shows the character's right side.") : null,
       gap === null || gap === undefined ? null : el("p", { class: "why" }, gap < 0.1 ? "All figures are the same height." : `The heights differ by ${gap}%.`),
-      el("div", { class: "stack end" }, button(`Use this ${step.one}`, use, { class: "main", disabled: !!floating || !!busy || app.sending() }), button("Back to the tries", () => { drop(); app.go({ open: false, edit: null, batch: null }); }), button("Download", () => app.download([p]))),
+      el("div", { class: "stack end" }, button(`Use this ${step.one}`, use, { class: "main", disabled: !!floating || !!busy || app.sending() }), button("Download", () => app.download([p]))),
     ];
   }
   const finals = () => VIEW_STEPS.map((s) => picked(s.id)).filter(Boolean);
   function sideDone() {
     return [el("h2", {}, "Your views are ready"), el("p", {}, "They are kept in this task."),
       button("Shape the 3D body", () => app.openBody(), { class: "main" }),
-      button("Finish", () => app.go({ tool: "change", step: null, open: false, edit: null, one: null, batch: null, on: picked("front")?.name })),
-      button("Download", () => app.download(finals())), button("Continue editing", () => show(VIEW_STEPS.at(-1).id))];
+      button("Download", () => app.download(finals()))];
   }
 
   return {
     enter, choose, show, arrived, running, record, has, adopt, settings, steps, paints, through, frame, down, extras, zoomButton, chosenStep: () => stepOf(),
     pictures: () => { const v = S().projects[app.project]?.views; return v ? [v.from, ...Object.values(v.pick)].filter(Boolean) : []; },
     tries: () => (V.step && V.step !== "character" && V.step !== "done" && !V.open ? { id: null, recipe: "views", items: itemsOf(V.step) } : null),
-    title: () => [el("h2", {}, "Matching views"), tip(HELP)],
+    begun, progress, behind, left: () => { const done = progress(); return STEPS.filter((_, i) => !done[i]).map((s) => s.name); },
+    stepName: () => (V.step === "done" ? "the finished views" : STEPS.find((s) => s.id === V.step)?.name || FIRST.name),
     /** The approved plain body, for the 3D body: { name, views: what it shows from left to right }. */
     sheet: () => { const s = ["bodies", "body"].map((id) => stepOf(id)).find((v) => picked(v.id)), p = s && picked(s.id); return p ? { name: p.name, views: viewsOf(p, s).map((v) => SIDE[v]) } : null; },
     /** Every other approved picture, one entry for each view in it: { label, name, i, n, view }. */

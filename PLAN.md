@@ -9,7 +9,7 @@ Status: **v0.2.0 (InvokeAI) released and proven on the host and from another com
 Admin app (§16) released as 0.3.0 and passed on the host (2026-09-28). Model import
 (docs/IMPORT-PLAN.md), the docs restructure and the app icon released as 0.4.0 and passed on the
 host (2026-09-28). 0.6.0 moved to InvokeAI 7 and the new name and passed on the host (2026-12-29).
-0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the host; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8); 0.9.1 makes the docs and labels general; 0.10.0 adds Matching views (§18); 0.11.0 adds the Body step (§19); 0.12.0 puts tasks inside projects (§18).
+0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the host; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8); 0.9.1 makes the docs and labels general; 0.10.0 adds Matching views (§18); 0.11.0 adds the Body step (§19); 0.12.0 puts tasks inside projects, and 0.13.0 puts the work in four stages (§18).
 Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; the versions in §3 were checked again on 2026-12-29.
 
@@ -577,6 +577,14 @@ API, everything about models in `web/recipes.js`, the same checks before a new I
   task, like its open picture.
 - **0.12.0, finding the way:** the maintainer's choice is numbers on the three steps to a 3D character, and a **Guide** button with the steps in short and a link
   to `docs/GUIDE.md`. No path, no Next button: those clutter the screen.
+- **0.13.0, stages** (the maintainer's design, after two mockups). Four stages in place of the row of tools: Pictures (Make or add, Edit), Matching
+  views, Body and Animations, each with its steps under it. `STAGES` in `studio.js` has them; `matching.js` and `body/page.js` report their own progress.
+  - **How far a task is** is read from what's in it: a kept picture, picked views, a body. Only two things are stored with the task, because nothing else shows them:
+    that editing is done (`edited`) and that the body views come from somewhere else (`ownViews`). So older tasks open at the right stage by themselves.
+  - **A stage opens when the one it builds on is done.** There's no "mark as done" without anything in it, on purpose: a body stage without a
+    body leads nowhere. Who has body views already presses **I already have body views**.
+  - **Every step has its own way back**, above the controls: the step before it, which isn't always where you came from. The **Back** at the top is that one.
+  - **Explanations** of what a box is for and why go behind its "?", never on the screen.
 - **Wording (the maintainer's rule):** simple labels that say what the thing does; explanations go behind a "?".
 - **Waits, on purpose:** naming parts by itself, "Follow the steps", a painted finish for faces, anything 3D.
 - **Tested without a graphics card:** `tests/check-graphs.mjs` (a real InvokeAI 7.0.2 accepts every graph)

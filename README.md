@@ -8,7 +8,7 @@ browser, on that computer or on any other one on the same network.
 **The Golem Studio app is the one place to run it:** start and stop, adding models, updates, verify,
 rollback and uninstall. The `golem-studio` commands underneath are the engine the app drives.
 
-> **Status: v0.12.0, in active development.** The design is in [PLAN.md](PLAN.md); progress
+> **Status: v0.13.0, in active development.** The design is in [PLAN.md](PLAN.md); progress
 > is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 **What it needs:** Linux with systemd, and an NVIDIA graphics card with 24 GB of memory and driver 580
@@ -20,7 +20,7 @@ Download the one file on the latest GitHub release, `golem-studio-install-<versi
 then in a terminal:
 
 ```bash
-bash ~/Downloads/golem-studio-install-0.12.0.sh
+bash ~/Downloads/golem-studio-install-0.13.0.sh
 ```
 
 The same command upgrades an existing install in place. Everything else — what it downloads,
@@ -35,7 +35,7 @@ Open **Golem Studio** from the app launcher. Launching it again while it's open 
    **Start anyway**.
 2. The studio page opens in the browser. The first time, press **Models** there and download what the
    page needs (about 111 GB). **Open the studio page** in the app opens it again.
-3. Make a picture, or add one and change it: [docs/STUDIO.md](docs/STUDIO.md). For
+3. Go through the stages at the top, from a picture to a 3D body: [docs/GUIDE.md](docs/GUIDE.md). For
    everything else, **Open the engine** is Invoke itself: [docs/FIRST-IMAGE.md](docs/FIRST-IMAGE.md).
 4. **Stop** when you're done. If Invoke is generating, it asks: **wait for the queue, then stop**,
    or **cancel the queue and stop** (the image in progress and the queued ones, so nothing runs by
@@ -83,7 +83,7 @@ two together when you back up.
 ## Guides
 
 - [docs/GUIDE.md](docs/GUIDE.md): from a picture to a 3D character, step by step, with pictures. Start here.
-- [docs/STUDIO.md](docs/STUDIO.md): the studio page: its models, changing a part, new pictures, matching views, the 3D body, 4K, licences.
+- [docs/STUDIO.md](docs/STUDIO.md): the studio page: its models, making and editing pictures, matching views, the 3D body, clips, 4K, licences.
 - [docs/FIRST-IMAGE.md](docs/FIRST-IMAGE.md): your first image in Invoke — the Civitai page's
   settings, prompting in Danbooru tags, a standard negative, sizes, reference images, widening a
   picture on the Canvas.

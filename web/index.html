@@ -14,7 +14,7 @@
   <button class="quiet" id="inside" type="button" title="All tasks of this project" hidden></button>
   <select id="which" aria-label="Task" hidden></select>
   <button class="quiet" id="task-new" type="button" title="Another character, weapon or anything else for this project" hidden>New task</button>
-  <button class="quiet" id="back" type="button">← Back</button>
+  <button class="quiet" id="back" type="button" title="To where you were before this">← Back</button>
   <button class="quiet" id="undo" type="button">Undo</button>
   <button class="quiet" id="redo" type="button">Redo</button>
   <span class="sp"></span>
@@ -26,14 +26,17 @@
 <div id="home"></div>
 <main>
   <div id="col" hidden>
-    <div id="head"></div>
-    <div id="tools"></div>
+    <nav id="stages" aria-label="Stages"></nav>
+    <nav id="tools" aria-label="Steps"></nav>
     <div id="work">
       <section id="stage" aria-label="Picture"></section>
       <div id="under"></div>
       <section id="family" aria-label="This picture's family" hidden></section>
     </div>
-    <section id="side" aria-label="What to do"></section>
+    <div id="aside">
+      <button id="behind" type="button" hidden></button>
+      <section id="side" aria-label="What to do"></section>
+    </div>
     <footer><div id="bar"></div><div id="strip"></div></footer>
   </div>
 </main>
