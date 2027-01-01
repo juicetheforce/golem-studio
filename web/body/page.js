@@ -29,7 +29,7 @@ export function body(app) {
   const run = (id = app.project) => { const all = S().projects; all[id] ??= {}; return (all[id].body ??= { step: "views", who: null, tall: null, from: null, kept: [], extra: [] }); };
   const on = () => V.tool === "body" && !V.one;
   let m = null, stage = null, pictures = null, loading = null, broken = "";
-  let tool = "part", part = null, pick = null, much = 1, base = null, before = false, open = "Build", showPictures = innerWidth > 900;
+  let tool = "part", part = null, pick = null, much = 1, base = null, before = false, open = "Build", chosen = 0, showPictures = innerWidth > 900;
   let change = null;            // what is being dragged: { was, project }
 
   // --- the views ----------------------------------------------------------------------------------------
@@ -154,7 +154,7 @@ export function body(app) {
   function choosePart(name) {
     if (stage.moving) play(null);
     letGo();
-    part = name; much = 1; base = run().now; cards = null;
+    part = name; much = 1; base = run().now; cards = null; chosen++;
     refresh();
   }
   function pickVersion(name) {
@@ -382,12 +382,11 @@ export function body(app) {
   /** The side of the page. It stays the same element, so nothing under the pointer is swapped while it's used. */
   function side() {
     const r = run(), b = V.step === "done" ? r.done : r.now;
-    const key = JSON.stringify([app.project, V.step, r.who, !!stage, broken, V.step === "views" ? [views(), r.checked, tallNow(), fitting?.project === app.project && [fitting.step, fitting.error]] : V.step === "shape" ? [tool, part, pick, before, stage?.locking, r.kept.length, !!r.start, Object.keys(r.now?.lock || {}).length > 0, part && versionKey()] : ""]);
+    const key = JSON.stringify([app.project, V.step, r.who, !!stage, broken, V.step === "views" ? [views(), r.checked, tallNow(), fitting?.project === app.project && [fitting.step, fitting.error]] : V.step === "shape" ? [tool, part, pick, before, stage?.locking, r.kept.length, !!r.start, Object.keys(r.now?.lock || {}).length > 0, part && chosen] : ""]);
     once(sideBox, "side", key, { views: sideViews, tries: sideTries, shape: () => (stage ? sideShape() : []), done: sideDone }[V.step]);
     if (V.step === "shape" && b && !change) { for (const [i, read] of inputs) i.value = read(b); const t = sideBox.querySelector("[data-id=tall]"); if (t && t !== document.activeElement) t.value = Math.round(b.tall * 100); }
     return sideBox;
   }
-  const versionKey = () => JSON.stringify(base).length + part;
   function drawMoves() {
     if (!stage || (V.step !== "shape" && V.step !== "done")) { keys.moves = ""; return null; }
     once(underBox, "moves", JSON.stringify([stage.moving, stage.paused]), () => [
