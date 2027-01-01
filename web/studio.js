@@ -382,10 +382,20 @@ function askName(title, value, label, done, wrong = () => "") {
 /** Two projects can't have the same name, or they would be one. `but`: those that are about to get it. */
 const taken = (but = []) => (name) => { const found = tasks.find((t) => t.project.toLowerCase() === name.toLowerCase() && !but.includes(t.project)); return found ? `There's already a project called ${found.project}` : ""; };
 
+/**
+ * A task was made or deleted. Undo on Home puts names back as they were, and that only goes well while there are the same
+ * tasks: a new one could have the old name by now. A page open on another computer forgets its own steps too.
+ */
+function rearranged() {
+  forget(onHome);
+  S.arranged = Date.now();
+}
+
 /** Make a task in a project, which starts with it if there's no such project yet, and give its id. */
 async function makeTask(inside, name) {
   const id = await store.createTask(inside, name);
   S.projects[id] = { current: null, ref: null, opened: Date.now() };
+  rearranged();
   save();
   await loadTasks();
   return id;
@@ -442,10 +452,9 @@ const isBusy = (list) => waiting().some((i) => list.some((t) => t.id === (i.batc
 async function removeTasks(list, name) {
   $("dialog").close();
   await inTurn(async () => {
+    rearranged();
     try {
       for (const t of list) { await store.deleteTask(t.id); delete S.projects[t.id]; }
-      // An undo can't bring back what it would name.
-      forget(onHome);
       toast(list.some((t) => t.pictures + t.clips) ? `${name} is deleted. Its pictures are in the bin.` : `${name} is deleted`);
     } catch (e) { fail(e); }
     save();
@@ -769,8 +778,9 @@ async function look() {
     let shared = null;
     if (theirs) {
       const base = fresh();
-      const { current: here, ref } = S;
+      const { current: here, ref, arranged } = S;
       S = { ...base, ...theirs, ask: { ...base.ask, ...theirs.ask }, opt: { ...base.opt, ...theirs.opt }, home: { ...base.home, ...theirs.home } };
+      if (S.arranged !== arranged) forget(onHome);              // names changed there: undoing ours could mix them up
       if (!Object.values(S.projects).some((p) => p.ask)) shared = S.ask;
       if (loaded) Object.assign(S, { current: here, ref, ask: askOf(project) });      // what another browser has on screen is its own business
       S.opt.vary = { ...base.opt.vary, ...S.opt.vary };

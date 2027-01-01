@@ -4,7 +4,7 @@
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 import { deflateSync } from "node:zlib";
-import { OLD_MOVE } from "../web/recipes.js";
+import { OLD_ANGLES, OLD_MOVE } from "../web/recipes.js";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const [base, out] = process.argv.slice(2);
@@ -48,7 +48,7 @@ const make = async (name, n, colour) => { const { board_id } = await api("POST",
 const first = await make("Golem Studio", 3, [60, 90, 160]), hero = await make("Golem Studio: Hero", 2, [170, 80, 90]), scythe = await make("Golem Studio: Scythe", 4, [70, 150, 120]);
 await make("Golem Studio: Walks", 0, []); await make("Golem Studio: Other game", 1, [150, 130, 60]);
 await api("POST", KEY.replace("%s", "set"), JSON.stringify({ projects: { [first]: { current: null, ref: null, opened: 5, name: "Start" }, [hero]: { current: null, ref: null, opened: 9 } },
-  ask: { change: "", new: "A knight with a dented shield", like: "", move: OLD_MOVE, angle: { behind: "The same woman and the same armour as in picture 1, a bit closer." } } }));
+  ask: { change: "", new: "A knight with a dented shield", like: "", move: OLD_MOVE, angle: { behind: OLD_ANGLES[0], left: OLD_ANGLES[1].replace("blue-grey", "red") } } }));
 const untouched = await named();
 
 const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1500, height: 1050 } }), errors = [];
@@ -119,6 +119,8 @@ await page.locator(".th button").first().click(); await tool("New picture");
 say(await want.inputValue() === "A knight with a dented shield", "that one keeps them");
 await tool("Another angle");
 say(/^The same character as in picture 1, seen from directly behind\./.test(await want.inputValue()), "Another angle asks for the character, not for the one it used to come with");
+await page.getByText("Left side", { exact: true }).click();
+say(/plain red sky/.test(await want.inputValue()), "but a request that someone changed is kept");
 await tool("Make it move");
 say(/^The character, an adult, walks slowly/.test(await want.inputValue()), "and so does Make it move");
 await page.goBack(); await tiles(4); await tool("New picture");
@@ -246,6 +248,23 @@ say(await has(["Big game 2 / 100% & #1", "Other game", "Runs"]), "Undo goes back
 await page.keyboard.press("Control+z");
 await has(["Big game 2 / 100% & #1", "Other game", "Walks"]);
 await page.unroute("**/api/v1/boards/*");
+// A new project can take the old name. Undoing the rename would then put the two together.
+await options("Walks"); await dialog("Rename").click(); await name("Runs", "Save"); await has(["Big game 2 / 100% & #1", "Other game", "Runs"]);
+say(await page.locator("#undo").isEnabled(), "a rename can be undone");
+await page.locator("#home").getByRole("button", { name: "New project" }).click(); await name("Walks", "Create it");
+await page.getByText("Start with a picture").waitFor();
+await page.locator("#home-open").click(); await has(["Big game 2 / 100% & #1", "Other game", "Runs", "Walks"]);
+say(await page.locator("#undo").isDisabled(), "but not once there's a new project, which can have the old name");
+await options("Runs"); await dialog("Rename").click(); await name("Jogs", "Save"); await has(["Big game 2 / 100% & #1", "Other game", "Jogs", "Walks"]);
+const third = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+await third.goto(base + "/studio/");
+await third.locator("#home").getByRole("button", { name: "New project" }).click(); await third.locator("#name").fill("Runs"); await third.locator("#dialog").getByRole("button", { name: "Create it" }).click();
+await third.getByText("Start with a picture").waitFor();
+await has(["Big game 2 / 100% & #1", "Other game", "Jogs", "Runs", "Walks"]);
+say(await page.locator("#undo").isDisabled(), "also when it was made on another computer");
+await third.close();
+for (const gone of ["Runs", "Walks"]) { await options(gone); await dialog("Delete").click(); await dialog("Delete it").click(); await card(gone).waitFor({ state: "detached" }); }
+await options("Jogs"); await dialog("Rename").click(); await name("Walks", "Save"); await has(["Big game 2 / 100% & #1", "Other game", "Walks"]);
 // What only changes the page doesn't wait for the engine.
 await open("Other game"); await page.locator(".th button").first().click();
 await page.route("**/api/v1/images/star", async (r) => { await wait(2500); await r.continue(); });

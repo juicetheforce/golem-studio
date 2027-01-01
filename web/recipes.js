@@ -148,12 +148,20 @@ const OLD_NEW = "A bored war goddess, a tall adult woman in her thirties with lo
   + "Full body from head to feet, plain slate blue background.";
 export const OLD_MOVE ="The woman, an adult in her early thirties, walks slowly forward with steady, confident steps. "
   + "Her long hair and cloth train move gently behind her. Her face, armour and weapon stay the same. The camera stays still.";
+const oldAngle = (where, pose) => `The same woman and the same armour as in picture 1, seen from ${where}. She is an adult in her early thirties. Full body, standing upright${pose} `
+  + "Same metal, colours, boots, cloth train and curved scythe as in picture 1. Same plain blue-grey sky, wet reflective ground and light. Clean, smooth finish.";
+export const OLD_ANGLES = [
+  oldAngle("directly behind", " and facing away from the camera, her face not visible. Her long platinum hair hangs down her back."),
+  oldAngle("her left side, in full profile", ", her left arm and left leg nearest the camera."),
+  oldAngle("her right side, in full profile", ", her right arm and right leg nearest the camera."),
+  oldAngle("directly in front", " and facing the camera."),
+];
 /** What was typed, without the requests that came with an older version. */
 export const withoutOld = (ask) => ({
   ...ask,
   new: [OLD_NEW, OLD_NEW.replace("she carries an", "she leans on an").replace("feet, plain", "feet, low camera angle, plain")].includes(ask.new) ? "" : ask.new,
   move: ask.move === OLD_MOVE ? MOVE_REQUEST : ask.move,
-  angle: Object.fromEntries(Object.entries(ask.angle || {}).filter(([, v]) => !v.startsWith("The same woman and the same armour as in picture 1"))),
+  angle: Object.fromEntries(Object.entries(ask.angle || {}).filter(([, v]) => !OLD_ANGLES.includes(v))),
 });
 
 // What "Copy closely" asks for, before what should be different.

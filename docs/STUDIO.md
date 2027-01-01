@@ -48,7 +48,8 @@ back to it from anywhere.
   becomes a task in it, with everything it had. Up to 0.11.0 every task was a project of its own, so this is how to tidy those up.
 - **⋯ on a card:** rename it, choose its cover, move a task to another project, or delete it. Deleting puts the pictures in
   the bin. The very first one can be renamed and moved, but not deleted.
-- **Undo** on Home takes back names and moves of projects and tasks. In a task it takes back what you did there.
+- **Undo** on Home takes back names and moves of projects and tasks, until you make or delete one. In a task it takes back what
+  you did there.
 - **Moving pictures:** tick them in the strip and press **Move to…**, or use **Move it elsewhere** beside an open one.
 - **Using one from another task**, as a reference or to copy from: the window that asks for a picture has a list of all
   tasks at the top.

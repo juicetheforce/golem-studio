@@ -570,7 +570,8 @@ API, everything about models in `web/recipes.js`, the same checks before a new I
   the ▸ when both have the same name, which is how a project starts and what every older project is. The first board keeps its name;
   its task and project names are in the page's state. So nothing has to be converted, and after a Rollback every task is still there. InvokeAI 7 has
   projects of its own, but each carries its editor's own versioned document, so the page leaves those alone. Undo has two lists: one for the
-  open task, one for names and moves on Home. A change to several tasks is done for all of them or none. `tests/check-projects.mjs` covers it.
+  open task, one for names and moves on Home. What changes the engine goes in turn, so an Undo can't overtake what it takes back. Making or deleting a
+  task clears the list on Home, on every computer, because putting old names back could then join two projects. A change to several tasks is done for all of them or none. `tests/check-projects.mjs` covers it.
 - **0.12.0, for any character:** the page grew up around one character, and its requests and labels still described her. They now go with
   anyone, and `withoutOld` in `recipes.js` takes the old ones out of what was saved, where nobody changed them. What's typed (`ask`) is kept for each
   task, like its open picture.
