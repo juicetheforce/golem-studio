@@ -1,0 +1,242 @@
+// Cloud sessions only (needs node and Playwright): go through the Body step in a real browser against a real, running InvokeAI, from
+// the drawn views to the downloaded GLB. The views are drawn here, from a body whose sliders are known, so the fit can be measured.
+// Use a throwaway root: it empties the page's boards first.
+//   node tests/check-body.mjs http://127.0.0.1:9190 <folder for screenshots> [a picture with four plain body views to use instead]
+import { createRequire } from "node:module";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { load, matrices, skin } from "../web/body/mesh.js";
+import { cover, posed } from "../web/body/fit.js";
+import { Builder, SIZE, plain } from "../web/body/shape.js";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const [base, out, sheet] = process.argv.slice(2);
+if (!out) { console.error("usage: node tests/check-body.mjs <InvokeAI address> <folder> [picture]"); process.exit(64); }
+mkdirSync(out, { recursive: true });
+let failed = 0;
+const say = (ok, what) => { console.log(`${ok ? "ok" : "NOT OK"}  ${what}`); if (!ok) failed += 1; };
+async function api(method, path, body) {
+  const r = await fetch(base + "/api/" + path, { method, body: body && JSON.stringify(body), headers: body ? { "Content-Type": "application/json" } : {} });
+  const text = await r.text();
+  if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${text.slice(0, 400)}`);
+  return text ? JSON.parse(text) : null;
+}
+const KEY = "v1/client_state/default/%s_by_key?key=golem-studio";
+for (const b of await api("GET", "v1/boards/?all=true")) if (/^Golem Studio/.test(b.board_name)) await api("DELETE", `v1/boards/${b.board_id}?include_images=true`);
+await api("POST", KEY.replace("%s", "delete"));
+
+// The drawn views: a strong man in an A pose, as four flat figures on a plain background.
+const folder = new URL("../web/body/", import.meta.url), packed = gunzipSync(readFileSync(new URL("body.bin.gz", folder)));
+const m = load(JSON.parse(readFileSync(new URL("body.json", folder))), packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength)), builder = new Builder(m);
+const truth = { ...plain("Man"), sliders: { muscle: .9, shoulders: .8, legs: .5, waist: -.3 } };
+const WIDE = 2048, HIGH = 1024, MARGIN = 60;
+function figures(bodies) {
+  const on = new Uint8Array(WIDE * HIGH), k = (HIGH - 2 * MARGIN) / SIZE;
+  [["front", 1, 0], ["left", 0, -1], ["back", -1, 0], ["right", 0, 1]].forEach(([view, ax, az], n) => {
+    const S = builder.build(bodies[view] || bodies.all), flat = ax !== 0, q = skin(S.p, m.hi, m.hw, matrices(m, S, posed(m, S, flat ? { arm_l: -4, arm_r: -2, leg_l: 2 } : {})), m.n), at = new Float32Array(m.n * 2);
+    for (let i = 0; i < m.n; i++) { at[i * 2] = WIDE * (n + .5) / 4 + (q[i * 3] * ax + q[i * 3 + 2] * az) * k; at[i * 2 + 1] = HIGH - MARGIN - q[i * 3 + 1] * k; }
+    cover(at, m.idx, m.tris, WIDE, HIGH, on);
+  });
+  return on;
+}
+const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
+const page = await (await browser.newContext({ viewport: { width: 1600, height: 1050 }, acceptDownloads: true })).newPage();
+page.setDefaultTimeout(15000);
+const errors = [];
+page.on("pageerror", (e) => errors.push(String(e)));
+page.on("console", (c) => { if (c.type() === "error" && !/404/.test(c.text())) errors.push(c.text()); });
+
+const upload = async (file, board) => {
+  const form = new FormData();
+  form.append("file", new Blob([file], { type: "image/png" }), "sheet.png");
+  return (await (await fetch(`${base}/api/v1/images/upload?image_category=user&is_intermediate=false&board_id=${board}`, { method: "POST", body: form })).json()).image_name;
+};
+const pngOf = async (on) => Buffer.from(await page.evaluate(([w, h, text]) => {
+  const c = Object.assign(document.createElement("canvas"), { width: w, height: h }), g = c.getContext("2d"), d = g.createImageData(w, h), on = atob(text);
+  for (let i = 0; i < w * h; i++) d.data.set(on.charCodeAt(i) ? [125, 111, 120, 255] : [200, 202, 207, 255], i * 4);
+  g.putImageData(d, 0, 0);
+  return c.toDataURL("image/png").split(",")[1];
+}, [WIDE, HIGH, Buffer.from(on).toString("base64")]), "base64");
+
+await page.goto(base + "/studio/");
+await page.getByRole("button", { name: /^My first project/ }).click();
+await page.getByText("Start with a picture").waitFor();
+const project = new URL(page.url()).hash.replace("#project-", "");
+const good = await upload(sheet ? readFileSync(sheet) : await pngOf(figures({ all: truth })), project);
+const odd = sheet ? null : await upload(await pngOf(figures({ all: truth, back: { ...truth, sliders: { ...truth.sliders, hipw: 1.2, weight: .8 } } })), project);
+const state = async () => { await page.waitForTimeout(600); return JSON.parse(await api("GET", KEY.replace("%s", "get"))).projects[project].body; };
+const views = (name) => ({ step: "done", from: null, box: null, who: "", words: {}, kind: "blank", sets: {}, pick: { bodies: name }, swapped: [] });
+const all = JSON.parse((await api("GET", KEY.replace("%s", "get"))) || "{}");
+const put = (name) => { all.projects = { ...all.projects, [project]: { ...all.projects?.[project], views: views(name) } }; return api("POST", KEY.replace("%s", "set"), JSON.stringify(all)); };
+
+let shots = 0;
+const shot = async (name) => {
+  const stray = (await page.evaluate(() => document.body.innerText)).match(/\b(null|undefined|NaN|\[object)\b/);
+  if (stray) say(false, `${name} shows a stray "${stray[0]}"`);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${out}/b${String(++shots).padStart(2, "0")}-${name}.png` });
+};
+const button = (name) => page.getByRole("button", { name, exact: true }), click = (name) => button(name).click();
+const near = (a, b, d) => Math.abs((a || 0) - (b || 0)) <= d;
+
+// A view that doesn't belong to the others.
+const open = async () => { await page.goto("about:blank"); await page.goto(`${base}/studio/#project-${project}`); await page.getByRole("button", { name: /^Body/ }).click(); await page.getByText("Whose body is it?").waitFor(); };
+if (!sheet) {
+  await put(odd);
+  await open();
+  await page.getByText("A man's").click();
+  await page.getByText("The back doesn't match the other views.").first().waitFor({ timeout: 90000 });
+  say(await page.locator(".views figure.off").count() === 1, "a back view of another body is named, and the rest isn't");
+  await shot("views-odd");
+}
+// Views that do. Leaving the step while it works doesn't stop it.
+await put(good);
+await open();
+say(await page.getByText("The views match each other.").count() === 0, "another picture is checked again");
+await page.getByText("A man's").click();
+await page.getByText("Checking the views and making first tries").waitFor();
+await click("✕ Close");
+await page.waitForTimeout(1500);
+await page.getByRole("button", { name: /^Body/ }).click();
+if (!sheet) await page.getByText("The views match each other.").waitFor({ timeout: 90000 });
+await button("See the first tries").waitFor({ timeout: 90000 });
+await page.waitForFunction(() => ![...document.querySelectorAll("button")].find((b) => b.textContent === "See the first tries")?.disabled, null, { timeout: 90000 });
+await shot("views");
+await click("See the first tries");
+await page.locator(".bodies button.one").first().waitFor();
+say(await page.locator(".bodies button.one").count() === 5, "four first tries and a plain body");
+await shot("tries");
+await page.locator(".bodies button.one").first().click();
+await button("Approve this body").waitFor();
+await page.waitForTimeout(800);
+await shot("shape");
+const first = await state();
+if (!sheet) {
+  const b = first.now, right = builder.build(truth).p, got = builder.build(b).p;
+  let sum = 0;
+  for (let i = 0; i < m.body; i++) sum += Math.hypot(right[i * 3] - got[i * 3], right[i * 3 + 1] - got[i * 3 + 1], right[i * 3 + 2] - got[i * 3 + 2]);
+  say((sum / m.body) * 1000 < 6, `the first try is ${((sum / m.body) * 1000).toFixed(1)} mm from the body that was drawn`);
+}
+
+// The same place over the picture and over the body.
+await click("Grid");
+const overlay = page.getByLabel("Character overlay");
+await overlay.fill("0.5");
+await page.waitForTimeout(500);
+await shot("overlay");
+await overlay.fill("0");
+await click("Left");
+await page.waitForTimeout(300);
+await shot("left");
+await click("Grid");
+await click("Front");
+
+// A part: click it on the body, pick a version, change how much, go back.
+const room = await page.locator(".room").boundingBox();
+await page.mouse.click(room.x + room.width / 2, room.y + room.height * .47);
+await page.locator(".takes button").first().waitFor();
+await shot("part");
+const names = await page.locator(".takes button").allInnerTexts();
+await page.locator(".takes button").nth(1).click();
+await page.getByLabel("How much").waitFor();
+const picked = await state();
+say(JSON.stringify(picked.now) !== JSON.stringify(first.now), `a version of a part changes the body (${names.join(", ")})`);
+await page.getByLabel("How much").fill("2");
+say(JSON.stringify((await state()).now) !== JSON.stringify(picked.now), "how much of it can be changed");
+await click("Undo"); await click("Undo");
+say(JSON.stringify((await state()).now) === JSON.stringify(first.now), "Undo brings the body back");
+await click("Redo");
+say(JSON.stringify((await state()).now) === JSON.stringify(picked.now), "Redo changes it again");
+await click("Undo");
+
+// Points: pull one, lock one, and leave in the middle of a pull.
+await click("Points");
+await page.waitForTimeout(400);
+const dot = page.getByRole("button", { name: "Waist", exact: true }), at = async (d) => { const b = await d.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+const pull = async (d, dx, dy = 0, up = true) => { const [x, y] = await at(d); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 3 }); await page.mouse.move(x + dx, y + dy, { steps: 3 }); if (up) await page.mouse.up(); };
+await pull(dot, 14);
+const wide = (await state()).now.points.side;
+say(wide[3] - first.now.points.side[3] > .5 && wide[2] > first.now.points.side[2] && near(wide[14], first.now.points.side[14], .01), "a pulled point takes its neighbours along, and not the calf");
+await shot("points");
+await click("Lock points");
+await dot.click();
+await click("Lock points");
+await pull(page.getByRole("button", { name: "Hip bone", exact: true }), 14);
+const locked = (await state()).now;
+say(locked.lock.side?.[0] === 3 && locked.points.side[3] === wide[3] && locked.points.side[5] > wide[5], "a locked point stays where it is");
+const before = JSON.stringify(locked);
+await pull(page.getByRole("button", { name: "Widest hip", exact: true }), 10, 0, false);
+await page.keyboard.press("Escape");
+await page.mouse.up();
+await page.waitForTimeout(400);
+say(errors.length === 0, "leaving in the middle of a pull breaks nothing");
+await page.getByRole("button", { name: /^Body/ }).first().click().catch(() => {});
+await page.getByRole("button", { name: /^Shape it/ }).click();
+await button("Approve this body").waitFor();
+const kept = await state();
+say(JSON.stringify(kept.now) !== before && kept.now.points.side.every(Number.isFinite), "what was pulled until then is kept");
+await click("Undo");
+say(JSON.stringify((await state()).now) === before, "and can be undone");
+
+// Grabbing the skin, and a slider.
+await click("Grab skin");
+await page.mouse.move(room.x + room.width / 2 + 20, room.y + room.height * .5); await page.mouse.down(); await page.mouse.move(room.x + room.width / 2 + 45, room.y + room.height * .5, { steps: 4 }); await page.mouse.up();
+say((await state()).now.grabs.length === 1, "the skin can be grabbed and pulled");
+await page.getByLabel("Muscle", { exact: true }).fill("1.2");
+say((await state()).now.sliders.muscle === 1.2, "a slider changes the body");
+await page.locator("summary", { hasText: "Arms" }).click();
+await page.waitForTimeout(200);
+say(await page.locator("#side details[open]").count() === 1, "one group of sliders is open at a time");
+await shot("grab-and-slider");
+await click("Keep this one");
+await page.locator(".takes.kept").waitFor();
+await click("Show the first try");
+await page.waitForTimeout(300);
+await shot("first-try");
+await click("Show the first try");
+await page.getByRole("button", { name: "Version 1", exact: true }).waitFor();
+await page.getByLabel("Remove Version 1").click();
+say((await state()).kept.length === 0, "a kept version can be removed");
+await click("Undo");
+say((await state()).kept.length === 1, "and brought back");
+
+// The moves.
+for (const move of ["Walk", "Squat and jump", "Sword swings"]) {
+  await click(move);
+  await page.waitForTimeout(700);
+  await click("Pause");
+  await page.getByLabel("Moment").fill(move === "Walk" ? "0.25" : "0.45");
+  await shot(`move-${move.split(" ")[0].toLowerCase()}`);
+}
+await click("Stand");
+
+// Another project and back: nothing of this one shows there.
+await page.locator("#home-open").click();
+await click("New project");
+await page.getByLabel("Name").fill("Second");
+await click("Create it");
+await page.getByText("Start with a picture").waitFor();
+await page.evaluate((id) => { location.hash = "project-" + id; }, project);
+await page.getByRole("button", { name: /^Body/ }).click();
+await button("Approve this body").waitFor();
+
+// Approving and downloading.
+await click("Approve this body");
+await page.getByText("The body is approved").waitFor();
+await shot("approved");
+const [file] = await Promise.all([page.waitForEvent("download"), click("Download it as GLB")]), glb = `${out}/body.glb`;
+await file.saveAs(glb);
+const bytes = readFileSync(glb), json = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
+say(bytes.readUInt32LE(8) === bytes.length && json.skins[0].joints.length === m.bones.length && near(json.accessors[0].max[1], 1.8, .01) && near(json.accessors[0].min[1], 0, .01), `the GLB is ${Math.round(bytes.length / 1e5) / 10} MB, 1.80 m tall, with ${json.skins[0].joints.length} bones`);
+writeFileSync(`${out}/state.json`, JSON.stringify(await state()));
+say(JSON.stringify((await state()).done) === JSON.stringify((await state()).now), "what's approved is what was on screen");
+await page.reload();
+await page.getByRole("button", { name: /^Body/ }).click();
+await page.getByText("The body is approved").waitFor();
+await click("Continue editing");
+await button("Approve this body").waitFor();
+
+say(!errors.length, `no errors on the page${errors.length ? ": " + errors.join(" | ") : ""}`);
+await browser.close();
+console.log(failed ? `${failed} failed` : "all ok");
+process.exit(failed ? 1 : 0);

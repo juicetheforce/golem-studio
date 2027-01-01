@@ -16,6 +16,7 @@ import * as store from "./boards.js";
 import { BIN, OLD_BOARDS, isImage, known, allBoards, board, inOrder, onBoard, moveTo, find } from "./boards.js";
 import { drawHome } from "./home.js";
 import { matching } from "./matching.js";
+import { body } from "./body/page.js";
 
 const PAGE = 300, FAST = 1200, SLOW = 6000;     // pictures at a time; ms between looks while busy, and otherwise
 const LOOKS = {
@@ -28,6 +29,7 @@ const TOOLS = {
   change: ["Change a part", "Paint over an area and say what should be different. The rest stays as it is."],
   angle: ["Another angle", "The same character from behind, the side or the front."],
   views: ["Matching views", "Front, back and sides of a character, ready for 3D."],
+  body: ["Body", "A 3D body shaped from the matching views."],
   move: ["Make it move", "A five-second clip that starts from this picture."],
 };
 
@@ -60,7 +62,7 @@ const TAKE = [
 const reference = () => { const p = byName(S.ref) || (away?.name === S.ref ? away : null); return isImage(p) ? p : null; };
 const copying = () => !!reference() && S.opt.take === "close";
 const redrawn = () => REDRAW.reduce((a, b) => (Math.abs(b[0] - S.opt.amount) < Math.abs(a[0] - S.opt.amount) ? b : a));
-// step, open and edit are for Matching views: which step, whether its picked picture is open, and which fix.
+// step is for Matching views and for Body. open and edit are for Matching views: whether the step's picked picture is open, and which fix.
 const V = { tool: "change", batch: null, one: null, step: null, open: false, edit: null };
 let trail = [], view = null, brush = 16, mode = "paint", finding = 0, cut = 50, compare = false, full = false, showAll = false;
 let marks = [];                 // what's painted on S.current
@@ -81,6 +83,8 @@ const save = () => {
 };
 const byName = (name) => pics.find((p) => p.name === name) || null;
 const current = () => byName(S.current);
+/** Whether the Body step is what's on screen. */
+const shaping = () => V.tool === "body" && !V.one && !V.batch;
 const madeAs = (name) => about.get(name)?.studio;
 const batchNow = () => (V.batch ? theSet(V.batch) : V.tool === "views" ? views.tries() : null);
 const shown = () => (V.one ? byName(V.one) : current());
@@ -154,6 +158,7 @@ function back() {
 /** Draw where we are now, and again once what was saved with its picture is known. */
 function arrive() {
   views.arrived();
+  if (!shaping()) shape.left();
   render();
   const name = V.one || S.current;
   if (name && !about.has(name)) learn(name).then(render).catch(fail);
@@ -204,7 +209,7 @@ async function loadPictures() {
   const now = S.current && !here(S.current) ? await find(S.current) : null, ref = S.ref && !here(S.ref) ? await find(S.ref) : null;
   if (project !== id) return;         // another one was opened meanwhile
   if (now?.board === id) work.list.push(now);
-  for (const name of views.pictures().filter((n) => !here(n))) { const p = await find(name); if (p?.board === id) work.list.push(p); }
+  for (const name of [...views.pictures(), ...shape.pictures()].filter((n) => !here(n))) { const p = await find(name); if (p?.board === id) work.list.push(p); }
   if (project !== id) return;
   if (S.current && !here(S.current)) S.current = null;
   away = ref && ref.board !== binned ? ref : null;
@@ -274,6 +279,7 @@ function takeUp(id) {
 function enter(id) {
   if (id === project) return;
   if (project) {
+    shape.left();
     save();
     if (S.current) painted.set(S.current, marks);
     last = project;
@@ -682,18 +688,25 @@ function render() {
 }
 
 /** The name of the one picture on screen. None while tries or a new picture's settings are there. */
-const onScreen = () => V.one || (V.batch || V.tool === "new" || (V.tool === "views" && !V.open && V.step !== "character") ? null : S.current);
+const onScreen = () => V.one || (V.batch || V.tool === "new" || V.tool === "body" || (V.tool === "views" && !V.open && V.step !== "character") ? null : S.current);
 
 /** Start an action on the picture on screen. */
 function pickTool(tool) {
   if (tool === "views") { views.enter(isImage(byName(V.one)) ? V.one : S.current); return; }
+  if (tool === "body") { shape.enter(); return; }
   const on = tool !== "new" && isImage(byName(V.one)) ? V.one : undefined;
   go({ tool, one: null, batch: null, on }, !!on && !!view);
 }
 
 function drawHead() {
   const b = batchNow(), p = shown(), one = V.one;
-  $("tools").className = V.tool === "views" && !one ? "steps" : "";
+  $("tools").className = (V.tool === "views" && !one) || shaping() ? "steps" : "";
+  if (shaping()) {
+    fill($("head"), shape.title(), el("span", { class: "sp" }), button("✕ Close", () => go({ tool: "change", step: null })));
+    $("tools").hidden = false;
+    fill($("tools"), shape.steps());
+    return;
+  }
   if (V.tool === "views" && !one) {
     fill($("head"), views.title(), el("span", { class: "sp" }), V.batch ? button("✕ Leave these", () => go({ batch: null }, true)) : button("✕ Close", () => go({ tool: "change", step: null, open: false, edit: null })));
     $("tools").hidden = false;
@@ -705,7 +718,7 @@ function drawHead() {
     b ? button("✕ Leave these", () => go({ one: null, batch: null })) : one || V.tool !== "change" ? button("✕ Close", () => go({ tool: "change", one: null })) : null);
   $("tools").hidden = !pics.length;
   fill($("tools"), Object.entries(TOOLS).map(([id, [name, text]]) => button([el("span", {}, name), el("small", {}, text)], () => pickTool(id),
-    { "aria-pressed": String(id === V.tool && !one && !b), disabled: id !== "new" && (!current() || !!shown()?.video) })));
+    { "aria-pressed": String(id === V.tool && !one && !b), disabled: id !== "new" && id !== "body" && (!current() || !!shown()?.video) })));
 }
 
 const lens = () => $("cv") || document.querySelector(".tries canvas");
@@ -719,6 +732,16 @@ const canCompare = () => isImage(shown()) && V.one && about.get(V.one)?.studio?.
 
 function drawStage() {
   const stage = $("stage"), p = shown(), b = batchNow();
+  if (shaping()) {
+    // The 3D view stays the same element: taking it out and in again would end a pull halfway.
+    const now = shape.stage(), moves = shape.under();
+    stage.className = "shaping";
+    delete stage.dataset.clip;
+    if (stage.firstChild !== now || stage.childNodes.length > 1) fill(stage, now);
+    if (!moves || $("under").firstChild !== moves) fill($("under"), moves);
+    document.body.classList.remove("full");
+    return;
+  }
   stage.className = painting() ? mode : V.tool === "views" && !V.one && !V.batch ? views.cursor() : "hand";
   if (V.one && p?.video) {
     if (stage.dataset.clip !== p.name) {
@@ -1288,6 +1311,7 @@ function sideOne(p) {
 
 function drawSide() {
   $("tip").hidden = true;       // what it explained may be gone
+  if (shaping()) { const now = shape.side(); $("side").hidden = false; if ($("side").firstChild !== now || $("side").childNodes.length > 1) fill($("side"), now); return; }
   const side = $("side"), b = batchNow(), p = shown(), field = side.contains(document.activeElement) && document.activeElement.matches("textarea[id]") ? document.activeElement : null, typing = field && [field.id, field.selectionStart, field.selectionEnd];
   const open = [...side.querySelectorAll("details[open]")].map((d) => d.dataset.id);
   const act = () => [keepRow(p), { change: sideChange, angle: sideAngle, move: sideMove }[V.tool](), more("about", ["About this picture"], sizeOf(p), setOf(p), itsRequest(p, true), moveButton(p), button("Delete it", () => remove([p.name])))];
@@ -1406,7 +1430,7 @@ function drawStrip() {
 /** Under the stage: what the picture on screen was made from, and what was made from it. */
 function drawFamily() {
   const name = onScreen() || (V.batch ? batchNow()?.source : null), kin = name && family(name, pics, madeAs), box = $("family");
-  box.hidden = !kin || (V.tool === "views" && !V.one);
+  box.hidden = !kin || (V.tool === "views" && !V.one) || shaping();
   if (box.hidden) { fill(box); return; }
   const then = () => el("span", { class: "then", "aria-hidden": "true" }, "→"), one = (p, label) => { const t = { pics: [p], batch: null }; return thumb(t, [t], { label }); };
   // The ones made together with it are a click away: the picture on screen lies on top of their stack.
@@ -1426,7 +1450,7 @@ const when = (at) => new Date(at.replace(" ", "T") + (/Z|[+-]\d\d:\d\d$/.test(at
 function openOne(name) {
   if (name === onScreen()) return;
   if (V.tool === "views" && !V.one && V.step === "character" && isImage(byName(name))) return views.choose(name);
-  const acting = !V.one && !V.batch && V.tool !== "new" && V.tool !== "views";
+  const acting = !V.one && !V.batch && V.tool !== "new" && V.tool !== "views" && V.tool !== "body";
   if (acting && !byName(name).video) return go({ on: name });
   const same = V.batch && batchNow()?.items.some((i) => i.name === name);
   return go({ one: name, ...(same ? {} : { batch: null }) });
@@ -1681,7 +1705,12 @@ const views = matching({
   get S() { return S; }, get project() { return project; },
   about: (name) => about.get(name), marks: () => marks, message: () => message, sending: () => sending, setMode: (m) => { mode = m; },
   triesChoice: () => triesChoice("change", () => "Change it"),
-  lookAt: (at) => { view = at; frames(); },
+  lookAt: (at) => { view = at; frames(); }, openBody: () => shape.enter(),
+});
+const shape = body({
+  V, button, tip, helped, choices, byName, go, perform, save, render, drawStage, drawSide, loadPictures, pickPicture,
+  get S() { return S; }, get project() { return project; }, projectName: () => nameOfProject(project),
+  sheet: views.sheet, approved: views.approved, openViews: () => pickTool("views"),
 });
 
 render();
