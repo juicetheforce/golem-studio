@@ -160,6 +160,9 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   character added three things: numbers on the steps and a guide, because nothing said what comes next; requests and labels that go
   with any character; and words that stay with their task. To check on the host: group the projects that are there, and look that every
   picture came along; then a new character all the way from one picture to an approved body.
+- Next, after the full test of 0.12.0, agreed with the maintainer: **New task** asks "What are you making?" (character, creature, weapon or
+  prop, building or scenery, vehicle or machine, icon or 2D art), and the answer decides which numbered steps there are. A mockup first,
+  then the steps for a weapon or prop.
 - Later, whenever it's convenient: custom style presets that can use any installed model.
 - Open idea for the maintainer: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the
