@@ -201,7 +201,13 @@ await page.locator(".th span", { hasText: "Kept" }).waitFor();
 say((await onBoard("Golem Studio")).length === 4, "all four are on the engine's board");
 say(await page.locator("#strip .th button[aria-current=true]").count() === 1 && !await button("Keep").count(), "the strip marks the one on screen");
 say(await page.locator(".th").first().locator("span", { hasText: "Kept" }).count() === 1, "and the kept one goes to the front");
-say(/^New picture/.test(await page.locator("#tools button, .tool").first().innerText()), "New picture is the first option");
+say((await page.locator("#tools button > span").allInnerTexts()).map((t) => t.replace(/\s+/g, " ")).join("|") === "1New picture|2Matching views|3Body|Change a part|Another angle|Make it move", "the steps to a 3D character come first and have numbers, the other tools don't");
+await button("Guide").click();
+say(await page.locator("#dialog details").count() === 4 && await page.locator("#dialog details[open] summary").innerText() === "1. New picture", "the guide opens at the part you're in");
+await page.locator("#dialog summary", { hasText: "2. Matching views" }).click();
+say(await page.getByText("At the end, press Shape the 3D body.").isVisible() && await page.locator("#dialog a").getAttribute("href") === "https://github.com/juicetheforce/golem-studio/blob/main/docs/GUIDE.md", "and has every step, and a link to the full one");
+await shot("07a-guide");
+await page.keyboard.press("Escape");
 await page.getByRole("button", { name: /^Change a part/ }).click();
 await shot("07b-change");
 say(await page.locator("#strip .many").count() === 1 && await page.locator("#strip .many span").textContent() === "3", "the other three are one stack");
@@ -454,12 +460,12 @@ say(await working() <= was, `the working pictures are cleared away (${was} befor
 // 7. Another angle, and the clip.
 await button("✕ Leave these").click();
 await page.getByRole("button", { name: /^Another angle/ }).click();
-await page.getByText("Her left", { exact: true }).click();
+await page.getByText("Left side", { exact: true }).click();
 await shot("15-angle");
 queued = [];
 await button("Make 4 views").click();
 await page.getByRole("button", { name: "Open try 4" }).waitFor({ timeout: 90000 });
-say(queued[0].graph.nodes.draw.type === "flux3_denoise" && /<ref_image_0>, seen from her left side/.test(queued[0].graph.nodes.words.prompt) && !queued[0].graph.nodes.write, "Another angle asks for the chosen side of the current picture");
+say(queued[0].graph.nodes.draw.type === "flux3_denoise" && /<ref_image_0>, seen from the character's left side/.test(queued[0].graph.nodes.words.prompt) && !queued[0].graph.nodes.write, "Another angle asks for the chosen side of the current picture");
 // Words edited beside one set of tries stay with that request.
 await button("✕ Leave these").click();
 await page.getByRole("button", { name: /^Another angle/ }).click();
@@ -755,13 +761,13 @@ await wait(900);
 const { projects: dropped, home: too, ...before086 } = JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio"));
 const left = await onBoard("Golem Studio"), older = left.at(-1).image_name;
 await page.goto("about:blank");
-await api("POST", "v1/client_state/default/set_by_key?key=golem-studio", JSON.stringify({ ...before086, current: older, ref: older }));
+await api("POST", "v1/client_state/default/set_by_key?key=golem-studio", JSON.stringify({ ...before086, current: older, ref: older, ask: { ...before086.ask, new: "A knight from long ago" } }));
 await page.goto(base + "/studio/");
 await card("My first project").getByRole("button", { name: /^My first/ }).click();
 await isTotal(left.length);
 await wait(900);
 const taken = Object.values(JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio")).projects)[0];
-say(taken.current === older && taken.ref === older, "coming from 0.8.6, the picture and reference that were open still are");
+say(taken.current === older && taken.ref === older && taken.ask.new === "A knight from long ago", "coming from 0.8.6, the picture and reference that were open still are, and so is what was typed");
 
 say(!errors.length, `no errors in the browser${errors.length ? ": " + [...new Set(errors)].join(" | ") : ""}`);
 await browser.close();

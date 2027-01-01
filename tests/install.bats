@@ -24,6 +24,7 @@ setup() {
   [ -f "$H/lib/models_sync.py" ] && [ -f "$H/lib/models.sh" ]
   [ -x "$H/lib/invoke-lock.sh" ]
   [ -f "$H/README.md" ] && [ -f "$H/SETUP.md" ]
+  grep -q "PolyForm Shield" "$H/LICENSE"
   for g in STUDIO FIRST-IMAGE MODELS TROUBLESHOOTING COMMANDS; do [ -f "$H/docs/$g.md" ]; done
   [ -f "$H/config/golem-studio.conf" ]
   grep -q '^PORT=8188' "$H/config/golem-studio.conf"

@@ -1,4 +1,4 @@
-// The home page: a large picture, the projects, a few totals and a tip. It only draws; studio.js says what the buttons do.
+// The home page (a large picture, the projects, a few totals and a tip) and the page of a project with its tasks. It only draws; studio.js says what the buttons do.
 import { $, el, fill, words } from "./base.js";
 import { mark } from "./logo.js";
 
@@ -33,16 +33,59 @@ export function size(bytes) {
 
 const PLACES = [["pictures", "pictures and clips"], ["models", "models"], ["program", "the program"]];
 
-function card(p, look, act) {
-  const cover = el("span", { class: "cover", "aria-hidden": "true" }), golem = () => cover.replaceChildren(mark(look));
+const inside = (pictures, clips) => [pictures ? words(pictures, "picture") : "", clips ? words(clips, "clip") : ""].filter(Boolean).join(", ") || "Nothing in it yet";
+const sum = (tasks, k) => tasks.reduce((n, t) => n + t[k], 0);
+
+/** One task's cover: the chosen picture, or the newest, or the golem. */
+function coverOf(t, look) {
+  const cover = el("span", {}), golem = () => cover.replaceChildren(mark(look));
   // A cover that was chosen can be gone since; then it's the newest one, as without a choice.
   const show = (src, next) => cover.replaceChildren(el("img", { src, alt: "", onerror: next }));
-  const newest = () => (p.face ? show(p.face.thumb, golem) : golem());
-  if (p.cover) show(`/api/v1/images/i/${encodeURIComponent(p.cover)}/thumbnail`, newest); else newest();
-  const inside = [p.pictures ? words(p.pictures, "picture") : "", p.clips ? words(p.clips, "clip") : ""].filter(Boolean).join(", ") || "Nothing in it yet";
+  const newest = () => (t.face ? show(t.face.thumb, golem) : golem());
+  if (t.cover) show(`/api/v1/images/i/${encodeURIComponent(t.cover)}/thumbnail`, newest); else newest();
+  return cover;
+}
+
+/** `ticked`: whether it's picked, while projects are being put together. */
+function card({ name, tasks, look, open, options, hint, ticked }) {
+  // Up to three covers, of the tasks that have a picture.
+  const seen = tasks.filter((t) => t.pictures), shown = (seen.length ? seen : tasks).slice(0, seen.length > 2 ? 3 : 1), opened = Math.max(...tasks.map((t) => t.opened));
+  const line = [tasks.length > 1 ? words(tasks.length, "task") : "", inside(sum(tasks, "pictures"), sum(tasks, "clips")), opened ? `opened ${day(opened)}` : ""].filter(Boolean).join(" · ");
+  const picking = ticked !== undefined;
   return el("div", { class: "project" },
-    button([cover, el("span", { class: "about" }, el("strong", {}, p.name), el("span", { class: "dim sm" }, [inside, p.opened ? `opened ${day(p.opened)}` : ""].filter(Boolean).join(" · ")))], () => act.open(p), { class: "open" }),
-    button("⋯", () => act.options(p), { class: "options", "aria-label": `Options for ${p.name}`, title: "Rename, change the cover, delete" }));
+    button([el("span", { class: shown.length > 2 ? "cover three" : "cover", "aria-hidden": "true" }, shown.map((t) => coverOf(t, look))), el("span", { class: "about" }, el("strong", {}, name), el("span", { class: "dim sm" }, line))],
+      open, { class: "open", ...(picking ? { "aria-pressed": String(ticked) } : {}) }),
+    picking ? el("span", { class: "chosen", "aria-hidden": "true" }) : button("⋯", options, { class: "options", "aria-label": `Options for ${name}`, title: hint }));
+}
+
+/** The projects, and while some are being put together what to do with the picked ones. */
+function projectsPart(projects, look, picked, act) {
+  if (!picked) {
+    return el("section", {}, el("div", { class: "row" }, el("h2", {}, "Projects"), el("span", { class: "sp" }), projects.length > 1 ? button("Group projects", () => act.group.start()) : null),
+      el("div", { class: "projects" }, projects.map((p) => card({ ...p, look, open: () => act.open(p), options: () => act.options(p), hint: "Rename, add a task, delete" })), button("New project", act.create, { class: "create" })));
+  }
+  const bar = el("div", { class: "pickbar row" }), cards = el("div", { class: "projects" });
+  const say = () => fill(bar, el("span", {}, `${picked.size} picked`), el("span", { class: "sp" }),
+    projects.filter((p) => p.tasks.length > 1 && !picked.has(p.name)).map((p) => button(`Put into ${p.name}`, () => act.group.into(p.name), { disabled: !picked.size })),
+    button("Put into a new project", act.group.intoNew, { class: "main", disabled: !picked.size }));
+  const draw = () => {
+    fill(cards, projects.map((p) => card({ ...p, look, ticked: picked.has(p.name), open: (e) => { act.group.pick(p.name); e.currentTarget.setAttribute("aria-pressed", String(picked.has(p.name))); say(); } })));
+    say();
+  };
+  draw();
+  return el("section", {}, el("div", { class: "row" }, el("h2", {}, "Which belong together?"), el("span", { class: "sp" }),
+    button("Pick all", () => { for (const p of projects) if (p.tasks.length === 1) picked.add(p.name); draw(); }), button("Cancel", act.group.stop)), cards, bar);
+}
+
+/** A project's own page: its tasks. */
+function drawProject(box, { name, tasks }, look, act) {
+  const face = tasks.map((t) => t.newest).filter(Boolean).reduce((a, b) => (a && a.at >= b.at ? a : b), null);
+  fill(box,
+    el("div", { class: "hero short" }, face ? el("img", { src: face.url, alt: "", onerror: (e) => e.target.remove() }) : mark(look),
+      el("div", {}, el("h1", {}, name), el("p", { class: "dim" }, `${words(tasks.length, "task")} · ${inside(sum(tasks, "pictures"), sum(tasks, "clips"))}`))),
+    el("div", { class: "below" }, el("section", {}, el("h2", {}, "Tasks"), el("div", { class: "projects" },
+      tasks.map((t) => card({ name: t.name, tasks: [t], look, open: () => act.openTask(t), options: () => act.taskOptions(t), hint: "Rename, change the cover, move, delete" })),
+      button("New task", act.createTask, { class: "create" })))));
 }
 
 // The slideshow: a picture from any project, a new one every so often, each once before one comes back.
@@ -60,10 +103,10 @@ function nextSlide() {
 /** Fade to the next one, once it's here. */
 function advance() {
   const box = $("home");
-  if (box.hidden || document.hidden || slides.length < 2) return;
+  if (box.hidden || document.hidden || slides.length < 2 || !box.querySelector(".hero:not(.short)")) return;
   const name = nextSlide(), img = el("img", { src: address(name), alt: "" });
   img.decode().then(() => {
-    const hero = box.querySelector(".hero");
+    const hero = box.querySelector(".hero:not(.short)");
     if (!hero || box.hidden || !slides.includes(name)) return;
     showing = name;
     hero.querySelectorAll("img").forEach((old) => setTimeout(() => old.remove(), 2000));
@@ -78,21 +121,27 @@ function firstSlide(names) {
   return showing && address(showing);
 }
 
-/** `home`: { cards, picture, slides, models, space }, or null while it's being read. `space` is null until it's measured: { pictures, models, program } in bytes. `act`: { open, options, create, tipsOff }. */
-export function drawHome(home, { look, tips }, act) {
-  const box = $("home");
-  if (!home) { showing = null; fill(box, el("div", { class: "hero" })); return; }
-  const { cards, picture, models, space } = home, large = firstSlide(home.slides) || picture?.url, sum = (k) => cards.reduce((n, p) => n + p[k], 0);
+/**
+ * `home`: { projects, picture, slides, models, space }, or null while it's being read. `space` is null until it's measured: { pictures, models, program } in bytes.
+ * `folder`: the project whose page is open, by its name. `grouping`: the names of those picked to put together, or null.
+ * `act`: { open, options, create, openTask, taskOptions, createTask, group, tipsOff }.
+ */
+export function drawHome(home, { look, tips, folder, grouping }, act) {
+  const box = $("home"), one = home && folder && home.projects.find((p) => p.name === folder);
+  if (!home || folder) showing = null;
+  if (one) { drawProject(box, one, look, act); return; }
+  if (!home || folder) { fill(box, el("div", { class: folder ? "hero short" : "hero" })); return; }
+  const { projects, picture, models, space } = home, large = firstSlide(home.slides) || picture?.url, cards = projects.flatMap((p) => p.tasks);
   const total = (n, what) => el("div", {}, el("strong", {}, n), el("span", { class: "dim sm" }, what));
-  const say = el("p", {}, TIPS[tip]);
+  const say = el("p", {}, TIPS[tip]), pictures = sum(cards, "pictures"), clips = sum(cards, "clips");
   fill(box,
     el("div", { class: "hero" }, large ? el("img", { src: large, alt: "", onerror: (e) => e.target.remove() }) : mark(look),
       el("div", {}, el("h1", {}, "Golem Studio"), el("p", { class: "dim" }, "From JuiceTheForce"))),
     el("div", { class: "below" },
-      el("section", {}, el("h2", {}, "Projects"), el("div", { class: "projects" }, cards.map((p) => card(p, look, act)), button("New project", act.create, { class: "create" }))),
+      projectsPart(projects, look, grouping, act),
       el("section", { class: "low" + (tips ? "" : " alone") },
-        el("div", { class: "totals" }, total(sum("pictures"), sum("pictures") === 1 ? "picture" : "pictures"), total(sum("clips"), sum("clips") === 1 ? "clip" : "clips"),
-          total(cards.length, cards.length === 1 ? "project" : "projects"), total(models, models === 1 ? "model" : "models"),
+        el("div", { class: "totals" }, total(pictures, pictures === 1 ? "picture" : "pictures"), total(clips, clips === 1 ? "clip" : "clips"),
+          total(projects.length, projects.length === 1 ? "project" : "projects"), total(models, models === 1 ? "model" : "models"),
           el("h3", {}, "Space used"), PLACES.filter(([k]) => !space || k in space).map(([k, what]) => total(space ? size(space[k]) : "…", what)),
           total(space ? size(Object.values(space).reduce((a, b) => a + b, 0)) : "…", "in total")),
         tips ? el("div", { class: "tipbox" }, el("h3", {}, "Tip"), say,

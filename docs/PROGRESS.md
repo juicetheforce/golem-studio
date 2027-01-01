@@ -1,6 +1,6 @@
 # golem-studio progress (handoff)
 
-Last updated 2027-01-01 (0.9.0 passed on the host; 0.9.1 passed too; 0.10.0 is out; 0.11.0 is built). The host is the computer that runs Golem Studio. Up to 0.5.0 the
+Last updated 2027-01-01 (0.9.0 passed on the host; 0.9.1 passed too; 0.10.0 is out; 0.11.0 is out; 0.12.0 is built and comes before the full test). The host is the computer that runs Golem Studio. Up to 0.5.0 the
 project had another name; older entries below use the new one throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
@@ -156,6 +156,13 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   Left out until it's tried: doing the same small fix on the other views by itself. To check on the host: a whole character from start to finish.
 - **0.11.0**, built 2027-01-01: the **Body** step (PLAN.md §19) and the new icon. To check on the host: the plain views of a real
   character, from the check to the GLB opened in another program.
+- **0.12.0**, built 2027-01-01, from a mockup the maintainer approved: tasks inside projects (PLAN.md §18). Trying 0.11.0 with a second
+  character added three things: numbers on the steps and a guide, because nothing said what comes next; requests and labels that go
+  with any character; and words that stay with their task. To check on the host: group the projects that are there, and look that every
+  picture came along; then a new character all the way from one picture to an approved body.
+- Next, after the full test of 0.12.0, agreed with the maintainer: **New task** asks "What are you making?" (character, creature, weapon or
+  prop, building or scenery, vehicle or machine, icon or 2D art), and the answer decides which numbered steps there are. A mockup first,
+  then the steps for a weapon or prop.
 - Later, whenever it's convenient: custom style presets that can use any installed model.
 - Open idea for the maintainer: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the

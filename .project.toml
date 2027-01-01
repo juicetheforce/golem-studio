@@ -1,15 +1,17 @@
 name = "Golem Studio"
 summary = "From concept art to finished game asset on your own computer: InvokeAI as an on/off systemd user service, run from a desktop app."
 stage = "live"
-next = "Publish 0.11.0, get it with the Update button, and take a new character from one picture through Matching views to a 3D body."
+next = "Release 0.12.0, then test the whole workflow with it: a new character from one picture through Matching views to a 3D body."
 category = "Homelab"
 paused = false
 focus = false
 notes = """
-0.9.1 is installed, through the Update button.
-0.10.0 is out: Matching views (one character from the front, the back and both sides, dressed and as a plain body, approved step by step).
-0.11.0 is built: the Body step (checks the views, makes first tries, and lets you shape a 3D body by parts, points, skin and sliders, with test moves and a GLB with its skeleton) and the new icon.
-After that, one part of a character at a time: typed requests for the body, head and face, hair, clothes and armour, surface, movement, animations, game ready (GLB, tested in Godot). Other kinds of assets reuse those parts afterwards.
+0.11.0 is installed, through the Update button, straight from 0.9.1.
+0.10.0 added Matching views (one character from the front, the back and both sides, dressed and as a plain body, approved step by step).
+0.11.0 added the Body step (checks the views, makes first tries, and lets you shape a 3D body by parts, points, skin and sliders, with test moves and a GLB with its skeleton) and the new icon.
+0.12.0 is built: tasks inside projects, so Home shows one card for each game; numbers on the steps and a guide; and requests, labels and examples that go with any character.
+After that: a new task asks what you're making (character, creature, weapon or prop, scenery, vehicle, 2D art), with its own steps for each kind.
+Then one part of a character at a time: typed requests for the body, head and face, hair, clothes and armour, surface, movement, animations, game ready (GLB, tested in Godot). Other kinds of assets reuse those parts afterwards.
 Later: a wiki stored with the tool, custom style presets with your own models, and running workflows made in InvokeAI from the page.
 Nothing starts at boot or login; everything lives under $HOME and nothing runs with sudo. It installs only from a release installer.
 Open idea: on import, rename a LoRA's <name>.preview.png to <name>.png so Invoke uses it as the thumbnail.
