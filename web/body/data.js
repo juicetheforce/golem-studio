@@ -3,8 +3,8 @@ import { load } from "./mesh.js";
 import { loadMoves } from "./moves.js";
 
 const get = async (name) => {
-  const r = await fetch(new URL(name, import.meta.url));
-  if (!r.ok) throw new Error("The 3D body didn't load. Reload the page to try again.");
+  const r = await fetch(new URL(name, import.meta.url)).catch(() => null);
+  if (!r?.ok) throw new Error("The 3D body didn't load. Check that Golem Studio is on, then try again.");
   return r;
 };
 const bytes = async (name) => new Response((await get(name)).body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();

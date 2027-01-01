@@ -79,6 +79,23 @@ const shot = async (name) => {
 const button = (name) => page.getByRole("button", { name, exact: true }), click = (name) => button(name).click();
 const near = (a, b, d) => Math.abs((a || 0) - (b || 0)) <= d;
 
+// The 3D body can't be loaded: it says so, once, and tries again only when asked.
+let asked = 0;
+await page.route("**/body.json", (r) => { asked += 1; return r.abort(); });
+await put(good);
+await page.goto("about:blank"); await page.goto(`${base}/studio/#project-${project}`);
+await page.getByRole("button", { name: /^Body/ }).click();
+await page.getByText("A man's").click();
+await page.getByRole("alert").first().waitFor();
+await page.waitForTimeout(1500);
+say(asked <= 2, `a 3D body that can't be loaded is reported and not asked for again and again (${asked})`);
+await page.unroute("**/body.json");
+await page.getByRole("button", { name: "Try again" }).first().click();
+await button("Start from a plain body").waitFor();
+await page.waitForFunction(() => ![...document.querySelectorAll("button")].find((b) => b.textContent === "Start from a plain body")?.disabled, null, { timeout: 30000 });
+say(true, "and Try again loads it");
+errors.length = 0;
+
 // A view that doesn't belong to the others.
 const open = async () => { await page.goto("about:blank"); await page.goto(`${base}/studio/#project-${project}`); await page.getByRole("button", { name: /^Body/ }).click(); await page.getByText("Whose body is it?").waitFor(); };
 if (!sheet) {

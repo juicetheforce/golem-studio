@@ -105,9 +105,9 @@ export function body(app) {
 
   // --- the body -----------------------------------------------------------------------------------------
 
-  /** Loads the 3D body the first time. */
-  function prepare() {
-    if (stage || loading) return;
+  /** Loads the 3D body the first time. After a failure only when asked, or drawing the page would keep trying. */
+  function prepare(again = false) {
+    if (stage || loading || (broken && !again)) return;
     broken = "";
     loading = data.body(true).then((got) => {
       m = got;
@@ -327,7 +327,7 @@ export function body(app) {
       choices("who", "Whose body is it?", [["Woman", "A woman's"], ["Man", "A man's"]], r.who, (v) => { const was = { who: r.who, tall: r.tall }; if (v !== r.who) set(app.project, { who: v, tall: null }, was); }),
       r.who ? height() : null,
       none ? [el("p", {}, "There are no plain body views yet."), button("Make matching views", () => app.openViews(), { class: "main" })] : null,
-      busy?.error ? [el("p", { class: "note bad", role: "alert" }, busy.error), button("Try again", () => check(true))] : null,
+      busy?.error || broken ? [el("p", { class: "note bad", role: "alert" }, busy?.error || broken), button("Try again", () => { if (broken) prepare(true); if (busy?.error) check(true); app.render(); })] : null,
       busy && !busy.error ? el("div", { class: "stack", role: "status" }, el("span", {}, "Checking the views and making first tries"), el("progress", { max: 1, value: busy.step })) : null,
       ok && !r.notes.length ? el("p", { role: "status" }, "The views match each other.") : null,
       ok && r.notes.length ? el("div", { class: "note bad" }, r.notes.map((n) => el("p", {}, n.text)), el("span", { class: "sm" }, "Redraw that view or choose another picture for it. You can also go on.")) : null,
@@ -409,7 +409,7 @@ export function body(app) {
       prepare();
       if (!can[V.step]?.()) V.step = "views";        // such as after an Undo, or another computer starting over
       if (V.step === "views") { check(); return sheet(); }
-      if (broken) return el("div", { class: "empty" }, el("p", { role: "alert" }, broken), button("Try again", () => { prepare(); app.render(); }));
+      if (broken) return el("div", { class: "empty" }, el("p", { role: "alert" }, broken), button("Try again", () => { prepare(true); app.render(); }));
       if (!stage) return el("div", { class: "empty" }, el("p", {}, "Getting the 3D body…"));
       return V.step === "tries" ? triesView() : room();
     },
