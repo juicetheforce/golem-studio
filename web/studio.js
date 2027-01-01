@@ -1,6 +1,6 @@
 // Golem Studio's page. It talks straight to InvokeAI's own API on the same address; there is no
 // server code of ours behind it but the size of the pictures' folder. The pictures are InvokeAI's, on one board for each
-// project (boards.js). What else has to last (each project's current picture, the words typed) is in S, which is kept on
+// task of a project (boards.js). What else has to last (each task's current picture, the words typed) is in S, which is kept on
 // that machine too, so it's the same from every computer.
 import {
   RECIPES, SETS, SHAPES, STYLES, ANGLES, NEW_REQUEST, MOVE_REQUEST, MAX_REFS, MAX_TRIES, MAX_SEED, BIG,
@@ -37,7 +37,7 @@ const TOOLS = {
 
 const fresh = () => ({
   look: "lagoon", current: null, ref: null, batches: [],
-  projects: {},           // project id → { current, ref, cover, opened, and name for the first one }
+  projects: {},           // task id → { current, ref, cover, opened, and for the first one its name and project }
   home: { tips: true, picture: null, newest: false },
   style: "semi-realistic", words: {},
   ask: { change: "", new: NEW_REQUEST, like: "", move: MOVE_REQUEST, angle: {} },
@@ -69,12 +69,16 @@ let marks = [];                 // what's painted on S.current
 const painted = new Map();      // what was painted on the others, for when they come back
 let extra = { like: null, more: [], caption: "", captionOf: null };   // pictures added to a request, and the helper's words once edited, with the batch they were edited beside
 let pics = [], total = 0, bin = [], loaded = false, limit = PAGE;
-let selected = [], lastPicked = null, past = [], future = [];
+let selected = [], lastPicked = null;
+const inTask = { past: [], future: [] }, onHome = { past: [], future: [] };      // what can be undone: in the open task, and with projects and tasks
+const steps = () => (project ? inTask : onHome);
+let performed = null;           // the last thing done that can be undone
 let jobs = new Map(), previews = new Map(), litter = new Set(), sending = false, message = "";
 const about = new Map();        // picture → what was saved with it
 
-let project = /^#project-([\w-]+)$/.exec(location.hash)?.[1] || null;      // the open one; none on the home page
-let projects = [], home = null, last = null, remembered = false, onDisk = null, measuring = false;            // last: the project open before Home
+let { project, folder } = address();      // the open task, by its id (up to 0.11.0 that was a project), or the project whose page is open, by its name; neither on the home page
+let tasks = [], home = null, last = null, remembered = false, onDisk = null, measuring = false;            // last: the task open before Home
+let grouping = null;            // the names of the projects picked on Home to put together, while that's going on
 let away = null;                // the reference picture, when it isn't among `pics`
 
 const save = () => {
@@ -144,7 +148,7 @@ function go({ on, ...to }, keepView = false) {
 }
 
 function back() {
-  if (!trail.length) { visit(null); return; }
+  if (!trail.length) { up(); return; }
   const { on, ...was } = trail.pop();
   Object.assign(V, was);
   work(on);
@@ -168,26 +172,30 @@ function arrive() {
 /** Do something that can be undone. `act` and `undo` may take a while. */
 async function perform(act, undo) {
   message = "";
-  past.push({ act, undo });
+  const { past, future } = steps(), item = { act, undo };
+  past.push(item);
   if (past.length > 80) past.shift();
-  future = [];
-  try { await act(); } catch (e) { past.pop(); fail(e); }
+  future.length = 0;
+  performed = item;
+  try { await act(); } catch (e) { if (past.includes(item)) past.splice(past.indexOf(item), 1); fail(e); }
   render();
 }
 async function step(from, to, which) {
   const item = from.pop();
   if (!item) return;
-  try { await item[which](); to.push(item); } catch (e) { from.push(item); fail(e); }
   hush();
+  try { await item[which](); to.push(item); } catch (e) { from.push(item); fail(e); }
   render();
 }
-const undo = () => step(past, future, "undo");
-const redo = () => step(future, past, "act");
+const undo = () => { const { past, future } = steps(); return step(past, future, "undo"); };
+const redo = () => { const { past, future } = steps(); return step(future, past, "act"); };
 
 let hiding = 0;
 function toast(text, withUndo = false, bad = false) {
   const e = $("toast");
   e.setAttribute("role", bad ? "alert" : "status");
+  // Something that took a while can end on another page, where Undo would take back something else.
+  if (steps().past.at(-1) !== performed) withUndo = false;
   fill(e, el("span", {}, text), withUndo ? el("button", { type: "button", onclick: undo }, "Undo") : null,
     bad ? el("button", { type: "button", onclick: hush }, "OK") : null);
   e.hidden = false;
@@ -226,27 +234,36 @@ async function loadPictures() {
   save();
 }
 
-// --- projects and the home page ------------------------------------------------------------------------
+// --- projects, their tasks and the home page -------------------------------------------------------------
 
-const nameOfProject = (id) => projects.find((p) => p.id === id)?.name || "";
-const firstProject = () => projects.find((p) => p.first)?.id;
-/** Whether a batch belongs to the open project. Those from before there were projects are the first one's. */
-const ours = (b) => (b.project || firstProject()) === project;
+const task = (id) => tasks.find((t) => t.id === id);
+const nameOfTask = (id) => task(id)?.name || "";
+const firstTask = () => tasks.find((t) => t.first)?.id;
+const tasksOf = (name) => tasks.filter((t) => t.project === name);
+/** Whether a project is just one task with the same name. Then there's nothing to say about tasks. */
+const alone = (t) => t.name === t.project && tasksOf(t.project).length === 1;
+/** A task by its name, and its project's where that says more. */
+const fullName = (t) => (t.name === t.project ? t.name : `${t.project} › ${t.name}`);
+/** Whether a batch belongs to the open task. Those from before there were projects are the first one's. */
+const ours = (b) => (b.project || firstTask()) === project;
 
-async function loadProjects() { projects = await store.projects(S.projects); }
+async function loadTasks() {
+  tasks = await store.tasks(S.projects);
+  if (grouping) for (const name of grouping) if (!tasksOf(name).length) grouping.delete(name);
+}
 
 async function loadHome() {
-  await loadProjects();
+  await loadTasks();
   const [cards, installed, chosen] = await Promise.all([
-    Promise.all(projects.map(async (p) => ({ ...p, ...(await store.peek(p.id)) }))),
+    Promise.all(tasks.map(async (t) => ({ ...t, ...(await store.peek(t.id)) }))),
     api("GET", "v2/models/").then((r) => r.models.length),
     S.home.picture ? find(S.home.picture) : null]);
   // One that went to the bin isn't shown.
-  const shows = chosen && projects.some((p) => p.id === chosen.board) ? chosen : null;
+  const shows = chosen && tasks.some((t) => t.id === chosen.board) ? chosen : null;
   // The cards are in the order they were opened, so the newest picture can be in any of them.
-  const newest = cards.map((p) => p.newest).filter(Boolean).reduce((a, b) => (a && a.at >= b.at ? a : b), null);
-  const slides = shows || S.home.newest ? [] : (await Promise.all(projects.map((p) => store.namesOn(p.id)))).flat();
-  home = { cards, models: installed, space: onDisk, slides, picture: shows || newest };
+  const newest = cards.map((t) => t.newest).filter(Boolean).reduce((a, b) => (a && a.at >= b.at ? a : b), null);
+  const slides = shows || S.home.newest ? [] : (await Promise.all(tasks.map((t) => store.namesOn(t.id)))).flat();
+  home = { projects: store.grouped(cards), models: installed, space: onDisk, slides, picture: shows || newest };
   measure();
 }
 
@@ -261,23 +278,36 @@ async function measure() {
   if (home) { home.space = onDisk; render(); }
 }
 
-// Where you are is in the address, so the browser's own Back, a reload and a bookmark work: #project-<id>, or nothing for Home.
-const address = () => /^#project-([\w-]+)$/.exec(location.hash)?.[1] || null;
-const visit = (id) => { if (address() === id) enter(id); else location.hash = id ? "project-" + id : ""; };
+/**
+ * Where you are is in the address, so the browser's own Back, a reload and a bookmark work: #project-<id> for a task (from
+ * when that was a project), #in-<name> for a project's page, or nothing for Home.
+ */
+function address() {
+  const id = /^#project-([\w-]+)$/.exec(location.hash)?.[1] || null, name = /^#in-(.+)$/.exec(location.hash)?.[1];
+  try { return { project: id, folder: name ? decodeURIComponent(name) : null }; } catch { return { project: null, folder: null }; }
+}
+const goTo = (hash) => { if (location.hash === hash) enter(address()); else location.hash = hash; };
+/** Open a task, or Home without one. */
+const visit = (id) => goTo(id ? "#project-" + id : "");
+const visitProject = (name) => goTo("#in-" + encodeURIComponent(name));
+/** Open a project: its page, or its task if there's only one. */
+const openProject = (p) => { if (p.tasks.length === 1) visit(p.tasks[0].id); else visitProject(p.name); };
+/** Where the open task belongs: its project's page, or Home. */
+const up = () => { const t = task(project); if (t && !alone(t)) visitProject(t.project); else visit(null); };
 
-/** What was open in project `id` when it was left. */
+/** What was open in task `id` when it was left. */
 function takeUp(id) {
   const was = S.projects[id] || {};
   // Up to 0.8.6 there was one project, and these two stood by themselves.
-  const old = id === firstProject();
+  const old = id === firstTask();
   S.current = ("current" in was ? was.current : old && S.current) || null;
   S.ref = ("ref" in was ? was.ref : old && S.ref) || null;
   marks = painted.get(S.current) || [];
 }
 
-/** Open a project, or Home without one. */
-function enter(id) {
-  if (id === project) return;
+/** Open a task, a project's page, or Home. */
+function enter({ project: id, folder: name }) {
+  if (id === project && name === folder) return;
   if (project) {
     shape.left();
     save();
@@ -286,84 +316,152 @@ function enter(id) {
   }
   if ($("dialog").open) $("dialog").close();
   full = false;
-  trail = []; selected = []; pics = []; view = null; message = ""; limit = PAGE; showAll = false; compare = false; away = null;
+  trail = []; selected = []; pics = []; view = null; message = ""; limit = PAGE; showAll = false; compare = false; away = null; grouping = null;
   hush();
   spread.strip = spread.family = null;
   extra = { like: null, more: [], caption: "", captionOf: null };
   Object.assign(V, { tool: "change", batch: null, one: null, step: null, open: false, edit: null });
-  // Undo stays with the project it was done in.
-  if (id && id !== last) { past = []; future = []; }
+  // Undo stays with the task it was done in.
+  if (id && id !== last) { inTask.past.length = 0; inTask.future.length = 0; }
   loaded = false;
-  home = null;
+  if (project || id) home = null;
   project = id;
+  folder = name;
   if (id && remembered) takeUp(id);
   render();
   scrollTo(0, 0);
   look();
 }
 
-/** Ask for a project's name. */
-function askName(title, value, label, done) {
-  const input = el("input", { type: "text", id: "name", value, maxLength: 60, autocomplete: "off" });
-  dialog(title, el("form", { class: "stack loose", onsubmit: (e) => { e.preventDefault(); const name = input.value.trim(); if (!name) { input.focus(); return; } $("dialog").close(); done(name).catch(fail); } },
-    el("div", { class: "stack" }, el("label", { htmlFor: "name" }, "Name"), input), el("div", {}, el("button", { class: "main" }, label))));
+/** Ask for a name. `wrong` says what's wrong with one, if anything is. */
+function askName(title, value, label, done, wrong = () => "") {
+  const input = el("input", { type: "text", id: "name", value, maxLength: 60, autocomplete: "off", oninput: () => fill(note) }), note = el("p", { class: "why", role: "alert" });
+  const send = (e) => {
+    e.preventDefault();
+    const name = store.clean(input.value), no = name && wrong(name);
+    if (no) fill(note, no);
+    if (!name || no) { input.focus(); return; }
+    $("dialog").close();
+    done(name).catch(fail);
+  };
+  dialog(title, el("form", { class: "stack loose", onsubmit: send },
+    el("div", { class: "stack" }, el("label", { htmlFor: "name" }, "Name"), input, note), el("div", {}, el("button", { class: "main" }, label))));
   input.focus();
   input.select();
 }
+/** Two projects can't have the same name, or they would be one. `but`: those that are about to get it. */
+const taken = (but = []) => (name) => { const found = tasks.find((t) => t.project.toLowerCase() === name.toLowerCase() && !but.includes(t.project)); return found ? `There's already a project called ${found.project}` : ""; };
 
-/** Make a project and give its id. */
-async function makeProject(name) {
-  const id = await store.createProject(name);
+/** Make a task in a project, which starts with it if there's no such project yet, and give its id. */
+async function makeTask(inside, name) {
+  const id = await store.createTask(inside, name);
   S.projects[id] = { current: null, ref: null, opened: Date.now() };
   save();
-  await loadProjects();
+  await loadTasks();
   return id;
 }
-const newProject = () => askName("New project", "", "Create it", async (name) => { visit(await makeProject(name)); });
+const newProject = () => askName("New project", "", "Create it", async (name) => { visit(await makeTask(name, name)); }, taken());
+const newTask = (inside) => askName("New task", "", "Create it", async (name) => { visit(await makeTask(inside, name)); });
 
 async function refreshHome() {
-  if (project) return;
+  if (project) { await loadTasks(); return; }       // a task was opened meanwhile; its names can be the ones that changed
   await loadHome();
+  if (folder && !tasksOf(folder).length) { visit(null); return; }
   render();
 }
 
-function projectOptions(p) {
-  const rename = () => askName("Rename the project", p.name, "Save", async (name) => {
-    if (p.first) { S.projects[p.id] = { ...S.projects[p.id], name }; save(); } else await store.renameProject(p.id, name);
-    await refreshHome();
-  });
-  const cover = async () => {
-    const got = await pickPicture(`Cover of ${p.name}`, false, p.id);
-    if (!got) return;
-    S.projects[p.id] = { ...S.projects[p.id], cover: got.name };
+/** Give tasks another name or project, all or none of them. `to`: [{ task, name, project }]. */
+function arrange(to, said) {
+  const was = to.map(({ task: t }) => ({ task: t, name: t.name, project: t.project }));
+  const put = async (list, back) => {
+    try { for (const x of list) await store.place(x.task, x, S.projects); } catch (e) {
+      for (const x of back) await store.place(x.task, x, S.projects).catch(() => {});
+      await refreshHome().catch(() => {});
+      throw e;
+    }
+    S.arranged = Date.now();      // so that a page open on another computer reads the names again
     save();
     await refreshHome();
   };
-  const remove = async () => {
-    $("dialog").close();
-    try {
-      await store.deleteProject(p.id);
-      delete S.projects[p.id];
-      save();
-      toast(p.pictures + p.clips ? `${p.name} is deleted. Its pictures are in the bin.` : `${p.name} is deleted`);
-    } catch (e) { fail(e); }
-    await refreshHome().catch(fail);
-  };
-  const busy = waiting().some((i) => i.batch.project === p.id);
-  const sure = () => dialog(`Delete ${p.name}?`, p.pictures + p.clips ? el("p", {}, "Its pictures go to the bin. You can put them back into another project from there.") : null,
-    el("div", { class: "row" }, button("Delete it", remove, { class: "main" }), button("Keep it", () => $("dialog").close())));
-  dialog(p.name, el("div", { class: "row" }, button("Rename", rename), button("Change the cover", () => cover().catch(fail), { disabled: !p.pictures }),
-    button("Delete", sure, { disabled: p.first || busy })), p.first ? el("p", { class: "why" }, "The first project can't be deleted, but you can rename it.") : busy ? el("p", { class: "why" }, "It can be deleted once nothing is being drawn for it.") : null);
+  return perform(async () => { await put(to, was); toast(said, true); }, () => put(was, to));
+}
+const moveInto = (list, name) => arrange(list.map((t) => ({ task: t, name: t.name, project: name })), list.length === 1 ? `${list[0].name} is in ${name} now` : `${list.length} tasks are in ${name} now`);
+
+const picked = () => tasks.filter((t) => grouping.has(t.project));
+const group = {
+  start: (name) => { grouping = new Set(name ? [name] : []); render(); },
+  stop: () => { grouping = null; render(); },
+  pick: (name) => { if (!grouping.delete(name)) grouping.add(name); },
+  into: (name) => { const list = picked().filter((t) => t.project !== name); grouping = null; moveInto(list, name); },
+  intoNew: () => {
+    const list = picked();
+    askName("New project", "", "Put them in", async (name) => { grouping = null; await moveInto(list, name); }, taken([...grouping]));
+  },
+};
+
+const isBusy = (list) => waiting().some((i) => list.some((t) => t.id === (i.batch.project || firstTask())));
+
+async function removeTasks(list, name) {
+  $("dialog").close();
+  try {
+    for (const t of list) { await store.deleteTask(t.id); delete S.projects[t.id]; }
+    // An undo can't bring back what it would name.
+    onHome.past.length = 0; onHome.future.length = 0;
+    toast(list.some((t) => t.pictures + t.clips) ? `${name} is deleted. Its pictures are in the bin.` : `${name} is deleted`);
+  } catch (e) { fail(e); }
+  save();
+  await refreshHome().catch(fail);
+}
+/** The button that deletes these tasks, and why it can't be used, if it can't. */
+function deleting(list, name) {
+  const first = list.find((t) => t.first), busy = isBusy(list), full = list.some((t) => t.pictures + t.clips);
+  const sure = () => dialog(`Delete ${name}?`, list.length > 1 ? el("p", {}, `All ${list.length} tasks in it go too.`) : null, full ? el("p", {}, "Its pictures go to the bin. You can put them back into another project from there.") : null,
+    el("div", { class: "row" }, button("Delete it", () => removeTasks(list, name), { class: "main" }), button("Keep it", () => $("dialog").close())));
+  const no = first ? (list.length > 1 ? `${first.name} can't be deleted, because it was the first. Move it to another project, and then you can delete this one.` : "The first one can't be deleted, but you can rename it.") : busy ? "It can be deleted once nothing is being drawn for it." : "";
+  return [button("Delete", sure, { disabled: !!no }), no ? el("p", { class: "why" }, no) : null];
+}
+async function chooseCover(t) {
+  const got = await pickPicture(`Cover of ${t.name}`, false, t.id);
+  if (!got) return;
+  S.projects[t.id] = { ...S.projects[t.id], cover: got.name };
+  save();
+  await refreshHome();
 }
 
-const moveButton = (p) => button("Move to another project", () => moveOut([p.name]));
+function projectOptions(p) {
+  const [only] = p.tasks, [remove, no] = deleting(p.tasks, p.name);
+  const rename = () => askName("Rename the project", p.name, "Save",
+    // One that is just a task goes by one name.
+    (name) => arrange(p.tasks.map((t) => ({ task: t, project: name, name: alone(t) ? name : t.name })), `It's called ${name} now`), taken([p.name]));
+  dialog(p.name, el("div", { class: "row" }, button("Rename", rename),
+    p.tasks.length === 1 ? button("Change the cover", () => chooseCover(only).catch(fail), { disabled: !only.pictures }) : null,
+    button("New task", () => newTask(p.name)),
+    tasks.length > p.tasks.length ? button("Put into a project", () => { $("dialog").close(); group.start(p.name); }) : null, remove), no);
+}
 
-/** Move pictures from the open project to another one. */
+function taskOptions(t) {
+  const [remove, no] = deleting([t], t.name);
+  const rename = () => askName("Rename the task", t.name, "Save", (name) => arrange([{ task: t, name, project: t.project }], `It's called ${name} now`));
+  const others = store.grouped(tasks).filter((p) => p.name !== t.project);
+  const move = () => dialog(`Move ${t.name} to`, el("div", { class: "row" }, others.map((p) => button(p.name, () => { $("dialog").close(); moveInto([t], p.name); })),
+    button("New project", () => askName("New project", taken()(t.name) ? "" : t.name, "Create it and move", (name) => moveInto([t], name), taken()))));
+  dialog(t.name, el("div", { class: "row" }, button("Rename", rename), button("Change the cover", () => chooseCover(t).catch(fail), { disabled: !t.pictures }), button("Move to another project", move), remove), no);
+}
+
+/** The tasks to choose from in a list, under the names of their projects. The open project's come first. */
+function taskList(now) {
+  const here = task(project)?.project, option = (t) => el("option", { value: t.id, selected: t.id === now }, t.name);
+  return store.grouped(tasks).sort((a, b) => (b.name === here) - (a.name === here)).map((p) => (alone(p.tasks[0]) ? option(p.tasks[0]) : el("optgroup", { label: p.name }, p.tasks.map(option))));
+}
+
+const moveButton = (p) => button("Move it elsewhere", () => moveOut([p.name]));
+
+/** Move pictures from the open task to another one. */
 function moveOut(names) {
-  const list = names.map(byName).filter(Boolean), from = project;
+  const list = names.map(byName).filter(Boolean), from = project, here = task(from).project;
   if (!list.length) return;
   const to = async (id) => {
-    const before = S.current, title = nameOfProject(id);
+    const before = S.current, title = nameOfTask(id);
     $("dialog").close();
     selected = [];
     await perform(async () => {
@@ -378,8 +476,13 @@ function moveOut(names) {
       save();
     });
   };
-  dialog(`Move ${words(list.length, "picture")} to`, el("div", { class: "row" }, projects.filter((p) => p.id !== from).map((p) => button(p.name, () => to(p.id))),
-    button("New project", () => askName("New project", "", "Create it and move", async (name) => { await to(await makeProject(name)); }))));
+  const into = (t) => button(t.name, () => to(t.id)), others = store.grouped(tasks).filter((p) => p.name !== here), single = others.filter((p) => alone(p.tasks[0])), larger = others.filter((p) => !alone(p.tasks[0]));
+  dialog(`Move ${words(list.length, "picture")} to`,
+    el("div", { class: "stack" }, el("h3", {}, here), el("div", { class: "row" }, tasksOf(here).filter((t) => t.id !== from).map(into),
+      button("New task", () => askName("New task", "", "Create it and move", async (name) => { await to(await makeTask(here, name)); })))),
+    larger.map((p) => el("div", { class: "stack" }, el("h3", {}, p.name), el("div", { class: "row" }, p.tasks.map(into)))),
+    el("div", { class: "stack" }, el("h3", {}, "Other projects"), el("div", { class: "row" }, single.map((p) => into(p.tasks[0])),
+      button("New project", () => askName("New project", "", "Create it and move", async (name) => { await to(await makeTask(name, name)); }, taken())))));
 }
 
 /** A cover that left its project isn't its cover any more. */
@@ -621,8 +724,8 @@ async function look() {
       if (!LOOKS[S.look]) S.look = base.look;
       if (!ANGLES[S.opt.angle]) S.opt.angle = base.opt.angle;
     }
-    if (theirs || !projects.length) await loadProjects();
-    if (project && !projects.some((p) => p.id === project)) visit(null);        // deleted, or an old bookmark
+    if (theirs || !tasks.length) await loadTasks();
+    if (project ? !task(project) : folder && !tasksOf(folder).length) visit(null);        // deleted or renamed, or an old bookmark
     if (project && !loaded) takeUp(project);
     remembered = true;
     const news = await lookAtQueue();
@@ -670,19 +773,24 @@ const why = (text) => el("p", { class: "why" }, text);
 function render() {
   document.documentElement.dataset.look = S.look;
   if ($("mark").dataset.look !== S.look) { $("mark").dataset.look = S.look; $("mark").replaceChildren(mark(S.look)); }
-  for (const id of ["back", "undo", "redo", "which"]) $(id).hidden = !project;
+  const { past, future } = steps(), now = task(project);
+  for (const id of ["back", "which", "task-new"]) $(id).hidden = !project;
+  for (const id of ["undo", "redo"]) $(id).hidden = !project && !past.length && !future.length;
+  $("undo").disabled = !past.length;
+  $("redo").disabled = !future.length;
+  $("inside").hidden = !now || alone(now);
   $("home").hidden = !!project;
   $("col").hidden = !project;
-  document.title = project && nameOfProject(project) ? `${nameOfProject(project)} · Golem Studio` : "Golem Studio";
+  document.title = [now && fullName(now), folder, "Golem Studio"].filter(Boolean).join(" · ");
   if (!project) {
     document.body.classList.remove("full");
-    drawHome(home, { look: S.look, tips: S.home.tips }, { open: (p) => visit(p.id), options: projectOptions, create: newProject,
+    drawHome(home, { look: S.look, tips: S.home.tips, folder, grouping }, { open: openProject, options: projectOptions, create: newProject, group,
+      openTask: (t) => visit(t.id), taskOptions, createTask: () => newTask(folder),
       tipsOff: () => { S.home.tips = false; save(); render(); toast("Settings turns them on again"); } });
     return;
   }
-  fill($("which"), projects.map((p) => el("option", { value: p.id, selected: p.id === project }, p.name)));
-  $("undo").disabled = !past.length;
-  $("redo").disabled = !future.length;
+  fill($("inside"), now?.project);
+  fill($("which"), taskList(project));
   if (!loaded) { fill($("stage"), el("div", { class: "empty" }, el("p", {}, "Starting…"))); return; }
   drawHead(); drawStage(); drawSide(); drawStrip(); drawBar();
 }
@@ -794,7 +902,7 @@ function tryTile(b, i, n) {
   const p = byName(i.name);
   if (p) return button(el("canvas", { "data-name": p.name }), () => { if (moved) return; if (V.tool === "views") views.adopt(p.name, b.step); else go({ one: p.name }, true); }, { "aria-label": `Open try ${n + 1}` });
   if (i.error) return el("div", {}, el("div", { class: "words sm", role: "alert" }, el("strong", {}, "This one failed"), el("span", {}, i.error)));
-  if (i.name || i.over) return el("div", {}, el("div", { class: "words dim" }, i.name ? "Not in this project any more" : "Cancelled"));
+  if (i.name || i.over) return el("div", {}, el("div", { class: "words dim" }, i.name ? "Not here any more" : "Cancelled"));
   const now = previews.get(i.id), working = jobs.get(i.id) === "in_progress";
   return el("div", {}, now?.image?.dataURL ? el("img", { src: now.image.dataURL, alt: "" }) : null,
     el("div", { class: "words sm" }, el("span", {}, working ? now?.message || "Loading the models" : "Waiting for its turn"),
@@ -1486,7 +1594,7 @@ function openBin() {
       if (images.length) await api("POST", "v1/images/delete", { image_names: images });
       if (videos.length) await api("POST", "v1/videos/delete", { video_names: videos });
       // An undo can't bring back what's gone for good.
-      past = []; future = [];
+      inTask.past.length = 0; inTask.future.length = 0;
       await loadPictures();
       $("dialog").close();
       render();
@@ -1517,11 +1625,11 @@ async function openSettings() {
       el("div", {}, button("Bring them in here", async (e) => {
         e.target.disabled = true;
         try {
-          for (const b of old) await moveTo(project || firstProject(), (await onBoard(b.id, 1000)).list);
+          for (const b of old) await moveTo(project || firstTask(), (await onBoard(b.id, 1000)).list);
           await loadPictures();
           render();
           draw([]);
-          toast(project ? "They're in the strip now" : `They're in ${nameOfProject(firstProject())} now`); await refreshHome();
+          toast(project ? "They're in the strip now" : `They're in ${nameOfTask(firstTask())} now`); await refreshHome();
         } catch (x) { fail(x); }
       }))) : null,
     el("div", { class: "stack" }, el("h3", {}, "The engine"), el("p", { class: "dim" }, "Golem Studio draws with InvokeAI. Its own page has every control there is."),
@@ -1538,7 +1646,7 @@ async function openSettings() {
 function pickPicture(title, area = false, only = null) {
   return new Promise((done) => {
     const d = $("dialog");
-    let from = only || project || projects[0].id;
+    let from = only || project || tasks[0].id;
     let answer = null;
     d.addEventListener("close", () => done(answer), { once: true });
     const give = (p, box) => { answer = { name: p.name, width: p.width, height: p.height, thumb: p.thumb, url: p.url, box: box || { x_min: 0, y_min: 0, x_max: p.width, y_max: p.height } }; d.close(); };
@@ -1577,9 +1685,9 @@ function pickPicture(title, area = false, only = null) {
       fill(thumbs);
       const list = id === project ? pics : (await onBoard(id, PAGE)).list;
       if (id !== from) return;
-      fill(thumbs, list.some(isImage) ? list.filter(isImage).map((p) => button(el("img", { src: p.thumb, alt: "", loading: "lazy" }), () => chosen(p), { "aria-label": `Picture from ${when(p.at)}` })) : el("p", { class: "dim" }, "No pictures in this project"));
+      fill(thumbs, list.some(isImage) ? list.filter(isImage).map((p) => button(el("img", { src: p.thumb, alt: "", loading: "lazy" }), () => chosen(p), { "aria-label": `Picture from ${when(p.at)}` })) : el("p", { class: "dim" }, "No pictures here"));
     };
-    dialog(title, only || projects.length < 2 ? null : el("select", { "aria-label": "Project", onchange: (e) => { from = e.target.value; show().catch(fail); } }, projects.map((p) => el("option", { value: p.id, selected: p.id === from }, p.name))),
+    dialog(title, only || tasks.length < 2 ? null : el("select", { "aria-label": "From", onchange: (e) => { from = e.target.value; show().catch(fail); } }, taskList(from)),
       thumbs, el("div", {}, filePicker("Add one from this computer", add)));
     show().catch(fail);
   });
@@ -1667,9 +1775,10 @@ stage.addEventListener("wheel", (e) => {
 stage.addEventListener("contextmenu", (e) => { if (e.target.closest("canvas")) e.preventDefault(); });
 
 document.addEventListener("keydown", (e) => {
-  if ($("dialog").open || $("models").open || !project) return;
+  if ($("dialog").open || $("models").open) return;
   const t = e.target, typing = t.matches("textarea, input[type=text], input[type=number]"), key = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
   if (ctrl && !typing && (key === "z" || key === "y")) { e.preventDefault(); return key === "y" || e.shiftKey ? redo() : undo(); }
+  if (!project) return undefined;
   if (ctrl && e.key === "Enter" && typing) { e.preventDefault(); return $("go")?.click(); }
   if (e.key === "Escape") return full ? fullScreen() : selected.length ? (selected = [], drawBar(), drawStrip()) : trail.length ? back() : undefined;
   if (typing || ctrl) return undefined;
@@ -1691,6 +1800,8 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) look
 
 window.addEventListener("hashchange", () => enter(address()));
 $("home-open").addEventListener("click", () => visit(null));
+$("inside").addEventListener("click", up);
+$("task-new").addEventListener("click", () => newTask(task(project).project));
 $("which").addEventListener("change", (e) => visit(e.target.value));
 $("back").addEventListener("click", back);
 $("undo").addEventListener("click", undo);
@@ -1709,7 +1820,7 @@ const views = matching({
 });
 const shape = body({
   V, button, tip, helped, choices, byName, go, perform, save, render, drawStage, drawSide, loadPictures, pickPicture,
-  get S() { return S; }, get project() { return project; }, projectName: () => nameOfProject(project),
+  get S() { return S; }, get project() { return project; }, projectName: () => nameOfTask(project),
   sheet: views.sheet, approved: views.approved, openViews: () => pickTool("views"),
 });
 

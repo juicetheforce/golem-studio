@@ -9,7 +9,7 @@ Status: **v0.2.0 (InvokeAI) released and proven on the host and from another com
 Admin app (§16) released as 0.3.0 and passed on the host (2026-09-28). Model import
 (docs/IMPORT-PLAN.md), the docs restructure and the app icon released as 0.4.0 and passed on the
 host (2026-09-28). 0.6.0 moved to InvokeAI 7 and the new name and passed on the host (2026-12-29).
-0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the host; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8); 0.9.1 makes the docs and labels general; 0.10.0 adds Matching views (§18); 0.11.0 adds the Body step (§19).
+0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the host; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8); 0.9.1 makes the docs and labels general; 0.10.0 adds Matching views (§18); 0.11.0 adds the Body step (§19); 0.12.0 puts tasks inside projects (§18).
 Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; the versions in §3 were checked again on 2026-12-29.
 
@@ -565,6 +565,12 @@ API, everything about models in `web/recipes.js`, the same checks before a new I
   whatever happens to the page's own state. The first one is the board "Golem Studio", which keeps that name so older versions still
   find it; the others are "Golem Studio: <name>". All share one bin. The open project is in the page's address. There are no
   accounts, on purpose. "From JuiceTheForce" on Home is the maintainer's wording.
+- **0.12.0, tasks inside projects** (the maintainer's wish: Home filled up with projects that were all one game). Two levels and no
+  more: a project, and its tasks. A task is what a project was, one InvokeAI board, called "Golem Studio: <project> ▸ <task>", or without
+  the ▸ when both have the same name, which is how a project starts and what every older project is. The first board keeps its name;
+  its task and project names are in the page's state. So nothing has to be converted, and after a Rollback every task is still there. InvokeAI 7 has
+  projects of its own, but each carries its editor's own versioned document, so the page leaves those alone. Undo has two lists: one for the
+  open task, one for names and moves on Home. A change to several tasks is done for all of them or none. `tests/check-projects.mjs` covers it.
 - **Wording (the maintainer's rule):** simple labels that say what the thing does; explanations go behind a "?".
 - **Waits, on purpose:** naming parts by itself, "Follow the steps", a painted finish for faces, anything 3D.
 - **Tested without a graphics card:** `tests/check-graphs.mjs` (a real InvokeAI 7.0.2 accepts every graph)

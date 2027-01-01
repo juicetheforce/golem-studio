@@ -63,7 +63,7 @@ install_files() {
   rm -f "$GS_HOME"/share/golem-studio-*.svg
   app_icon=$GS_HOME/share/golem-studio-$sum.svg
   install -m 644 "$src/desktop/golem-studio.svg" "$app_icon"
-  install -m 644 "$src/versions.env" "$src/README.md" "$src/SETUP.md" "$src/CHANGES.md" "$GS_HOME/"
+  install -m 644 "$src/versions.env" "$src/README.md" "$src/SETUP.md" "$src/CHANGES.md" "$src/LICENSE" "$GS_HOME/"
   # The guides, linked from the README, readable on the host without the repo.
   mkdir -p "$GS_HOME/docs"
   install -m 644 "$src"/docs/{STUDIO,FIRST-IMAGE,MODELS,TROUBLESHOOTING,COMMANDS}.md "$GS_HOME/docs/"

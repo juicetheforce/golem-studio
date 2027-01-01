@@ -3,6 +3,12 @@
 One section per version, newest first, in plain words. The app's Updates page shows the sections
 newer than what's installed.
 
+## 0.12.0
+- A project now holds tasks: a character, a weapon, a test. Home only shows your projects; click one to see its tasks.
+- Group projects, on Home, puts projects you already have together into one. Each becomes a task, with everything in it.
+- Move a task to another project, or rename it, from the ⋯ on its card. Undo on Home takes it back.
+- Golem Studio has a license now, PolyForm Shield: use it, change it and share it, but not to make a product that competes with it.
+
 ## 0.11.0
 - Body: a new step that turns the plain views of a character into a 3D body you shape yourself. It first checks that
   the views can be the same body, and names the one that can't. Then it makes a few first tries, and you pick one.

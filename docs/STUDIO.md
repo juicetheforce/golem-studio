@@ -38,16 +38,22 @@ stops them; after the next start they carry on, or press **Download** again. The
 The page opens on **Home**: a large picture, your projects, how much there is, and a tip. **Home** at the top left goes
 back to it from anywhere.
 
-- **A project** holds the pictures and clips of one game, one person, or whatever you like. Click its card to open it; you
-  only see its own pictures. The list next to **Home** switches to another one.
-- **New project** asks for a name and opens it. Everything from before there were projects is in **My first project**.
-- **⋯ on a card:** rename it, choose its cover, or delete it. Deleting puts its pictures in the bin. The first project
-  can be renamed but not deleted.
-- **Moving pictures:** tick them in the strip and press **Move to…**, or use **Move to another project** beside an open one.
-- **Using one from another project**, as a reference or to copy from: the window that asks for a picture has a list of
-  projects at the top.
-- What's being drawn carries on when you open another project or go Home, and lands in the project you asked for it in.
-- There's one bin for all projects. A picture you take out of it goes into the project that's open.
+- **A project** is one game, one person, or whatever you like. Inside it are its **tasks**: a character, a weapon, a test.
+  A task holds the pictures, clips, views and 3D body of that one thing, and you only see its own while you work on it.
+- **Opening one:** click a project's card to see its tasks, and a task to work on it. A project with only one task opens
+  straight into that. The project's name at the top leads back to its tasks, and the list beside it goes to any other task.
+- **New project** asks for a name and opens it. **New task**, at the top or among the tasks, adds one to the project.
+  Everything from before there were projects is in **My first project**.
+- **Group projects** puts several projects together: pick them, then choose a new project or one that's there already. Each
+  becomes a task in it, with everything it had. Up to 0.11.0 every task was a project of its own, so this is how to tidy those up.
+- **⋯ on a card:** rename it, choose its cover, move a task to another project, or delete it. Deleting puts the pictures in
+  the bin. The very first one can be renamed and moved, but not deleted.
+- **Undo** on Home takes back names and moves of projects and tasks. In a task it takes back what you did there.
+- **Moving pictures:** tick them in the strip and press **Move to…**, or use **Move it elsewhere** beside an open one.
+- **Using one from another task**, as a reference or to copy from: the window that asks for a picture has a list of all
+  tasks at the top.
+- What's being drawn carries on when you open another task or go Home, and lands in the task you asked for it in.
+- There's one bin for everything. A picture you take out of it goes into the task that's open.
 - **The large picture on Home** changes every ten seconds, through the pictures of all your projects. **Settings** can keep
   it on the newest one, or on one you choose, and turns the tips on or off.
 - **Space used** has the pictures and clips (the bin included), the models, the program itself with its earlier version for
@@ -253,15 +259,17 @@ one changes only what you change, which is how to compare two settings.
 - **Delete:** tick pictures in the strip, or press **Select the … I didn't keep**. They go to the bin.
   **Put them all back** returns them; **Empty the bin** deletes them for good.
 - The files are in `~/Pictures/golem-studio/` with everything else InvokeAI makes, and in its
-  gallery on one board for each project: **Golem Studio** for the first, **Golem Studio: …** with its name for the others, and
-  **Golem Studio bin**. Rename projects on the page, not there. After going back to 0.8.6 or older you only see the first
+  gallery on one board for each task: **Golem Studio** for the first, **Golem Studio: …** with its name (and its project's) for the others, and
+  **Golem Studio bin**. Rename them on the page, not there. After going back to 0.11.0 or older every task shows as a project
+  of its own again, as "project ▸ task", and nothing is lost. After going back to 0.8.6 or older you only see the first
   project; the others are still there and show again after an upgrade.
 - **Pictures from 0.7.0:** **Settings** offers to bring them in.
 - Every computer shows the same pictures and colours. **Settings** has three colour sets.
 
 ## Licences
 
-Read the current terms before you sell something made with a model.
+Golem Studio itself is under the PolyForm Shield License 1.0.0: the file `LICENSE`, in `~/golem-studio` too. What you make with it is
+yours, within the terms of the models below. Read their current terms before you sell something made with a model.
 
 - **FLUX.3 Klein:** the terms are on the page where you accept them.
 - **Krea 2:** free for a company earning less than US$1 million a year.

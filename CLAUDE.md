@@ -30,7 +30,7 @@ anything.
   (using Invoke), MODELS.md (Civitai types, base models, v-pred, adding models),
   TROUBLESHOOTING.md and COMMANDS.md (the command reference, an internal appendix). Update every
   one that's affected, together and in the same commit, whenever behaviour, paths, versions or
-  steps change. Detail goes into the guides, not the README. The installer ships README, SETUP and
+  steps change. Detail goes into the guides, not the README. The installer ships README, SETUP, LICENSE and
   the five guides to `~/golem-studio`.
 - **No containers, no distrobox, no SwarmUI, no ComfyUI, no node graphs shown to the user, no Invoke launcher app.**
   Plain InvokeAI in a uv-managed venv; the systemd service is the launcher.

@@ -22,7 +22,7 @@ scripts/check-lock.sh   # the real packages, hashes checked (about 5 GB of downl
 scripts/audit.py        # known vulnerabilities in them: read the report
 
 tree=$(mktemp -d); trap 'rm -rf "$tree"' EXIT
-git archive HEAD install.sh uninstall.sh bin lib web systemd desktop config lock versions.env \
+git archive HEAD LICENSE install.sh uninstall.sh bin lib web systemd desktop config lock versions.env \
   app/golem_studio_admin app/qml README.md SETUP.md CHANGES.md PLAN.md \
   docs/STUDIO.md docs/FIRST-IMAGE.md docs/MODELS.md docs/TROUBLESHOOTING.md docs/COMMANDS.md | tar -x -C "$tree"
 file=golem-studio-install-$GOLEM_STUDIO_VERSION.sh

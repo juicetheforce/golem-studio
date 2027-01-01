@@ -1,12 +1,14 @@
 // Pictures and projects as InvokeAI keeps them. No page code here.
 //
-// A project is one of InvokeAI's boards: "Golem Studio" for the first one (the only one there was up to 0.8.6), and
-// "Golem Studio: <name>" for the others. So the pictures and names of projects are safe with the engine, whatever happens
-// to what the page remembers (S). Deleted pictures of every project wait on one board, the bin.
+// A task is one of InvokeAI's boards, and a project is the tasks that name it: "Golem Studio: <project> ▸ <task>", or only
+// "Golem Studio: <name>" for a task that is called the same as its project, which is how a project starts. The very first
+// board is "Golem Studio" (the only one there was up to 0.8.6) and stays that; its names are in S. So the pictures, the
+// names and what belongs together are safe with the engine, whatever happens to what the page remembers (S), and an older
+// Golem Studio, which knows no tasks, still shows every one of them. Deleted pictures of all of them wait on one board, the bin.
 import { api } from "./base.js";
 
 export const FIRST = "Golem Studio", BIN = "Golem Studio bin", OLD_BOARDS = ["New concept", "Show her back", "Make her walk"];
-const PREFIX = "Golem Studio: ";
+const PREFIX = "Golem Studio: ", IN = " ▸ ", START = "My first project";
 
 export const isImage = (p) => p && !p.video;
 
@@ -67,23 +69,42 @@ export async function find(name) {
   } catch (e) { if (e.status === 404) return null; throw e; }
 }
 
-// --- projects ---------------------------------------------------------------------------------------
+// --- projects and tasks -----------------------------------------------------------------------------
 
-/** Every project. `saved` is what the page remembers of each: { name (the first one's), cover, opened }. */
-export async function projects(saved) {
+/** A name as typed, without the sign that stands between a project and a task. */
+export const clean = (name) => name.replaceAll(IN.trim(), " ").replace(/\s+/g, " ").trim();
+const boardName = (project, name) => PREFIX + (project === name ? name : project + IN + name);
+function namesIn(title) {
+  const at = title.indexOf(IN);
+  return at < 1 ? { project: title, name: title } : { project: title.slice(0, at), name: title.slice(at + IN.length) };
+}
+
+/** Every task, the one opened last first. `saved` is what the page remembers of each: { name and project (the first one's), cover, opened }. */
+export async function tasks(saved) {
   const first = await board(FIRST), others = (await allBoards(true)).filter((b) => b.board_name.startsWith(PREFIX) && !b.archived);
-  return [{ id: first, first: true, name: saved[first]?.name || "My first project" }, ...others.map((b) => ({ id: b.board_id, first: false, name: b.board_name.slice(PREFIX.length) }))]
-    .map((p) => ({ ...p, cover: saved[p.id]?.cover || null, opened: saved[p.id]?.opened || 0 }))
+  const name = saved[first]?.name || START;
+  return [{ id: first, first: true, name, project: saved[first]?.project || name }, ...others.map((b) => ({ id: b.board_id, first: false, ...namesIn(b.board_name.slice(PREFIX.length)) }))]
+    .map((t) => ({ ...t, cover: saved[t.id]?.cover || null, opened: saved[t.id]?.opened || 0 }))
     .sort((a, b) => b.opened - a.opened);
 }
 
-export const createProject = async (name) => (await api("POST", "v1/boards/?board_name=" + encodeURIComponent(PREFIX + name))).board_id;
+/** The projects these tasks make up, in the same order: [{ name, tasks }]. */
+export function grouped(list) {
+  const all = new Map();
+  for (const t of list) { if (!all.has(t.project)) all.set(t.project, { name: t.project, tasks: [] }); all.get(t.project).tasks.push(t); }
+  return [...all.values()];
+}
 
-/** Rename one of the others. The first one's board keeps its name, so an older Golem Studio still finds it. */
-export const renameProject = (id, name) => api("PATCH", "v1/boards/" + encodeURIComponent(id), { board_name: PREFIX + name });
+export const createTask = async (project, name) => (await api("POST", "v1/boards/?board_name=" + encodeURIComponent(boardName(project, name)))).board_id;
 
-/** Take a project away. Its pictures go to the bin first: deleting a board never deletes what's in it. */
-export async function deleteProject(id) {
+/** Give a task another name or project. The first one's board keeps its name, so an older Golem Studio still finds it. */
+export async function place(task, { project, name }, saved) {
+  if (task.first) saved[task.id] = { ...saved[task.id], name, project };
+  else await api("PATCH", "v1/boards/" + encodeURIComponent(task.id), { board_name: boardName(project, name) });
+}
+
+/** Take a task away. Its pictures go to the bin first: deleting a board never deletes what's in it. */
+export async function deleteTask(id) {
   const bin = await board(BIN);
   for (;;) {
     const { list } = await onBoard(id, 500);
