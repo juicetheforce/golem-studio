@@ -761,13 +761,13 @@ await wait(900);
 const { projects: dropped, home: too, ...before086 } = JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio"));
 const left = await onBoard("Golem Studio"), older = left.at(-1).image_name;
 await page.goto("about:blank");
-await api("POST", "v1/client_state/default/set_by_key?key=golem-studio", JSON.stringify({ ...before086, current: older, ref: older }));
+await api("POST", "v1/client_state/default/set_by_key?key=golem-studio", JSON.stringify({ ...before086, current: older, ref: older, ask: { ...before086.ask, new: "A knight from long ago" } }));
 await page.goto(base + "/studio/");
 await card("My first project").getByRole("button", { name: /^My first/ }).click();
 await isTotal(left.length);
 await wait(900);
 const taken = Object.values(JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio")).projects)[0];
-say(taken.current === older && taken.ref === older, "coming from 0.8.6, the picture and reference that were open still are");
+say(taken.current === older && taken.ref === older && taken.ask.new === "A knight from long ago", "coming from 0.8.6, the picture and reference that were open still are, and so is what was typed");
 
 say(!errors.length, `no errors in the browser${errors.length ? ": " + [...new Set(errors)].join(" | ") : ""}`);
 await browser.close();

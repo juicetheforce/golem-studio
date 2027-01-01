@@ -234,7 +234,32 @@ await wait(400 * 18);
 say((await named()).some((n) => /Too soon/.test(n)) && await has(["Too soon", "Other game", "Walks"]), "and Redo, Undo and Redo in one go end in the right place");
 await page.keyboard.press("Control+z");
 await has(["Big game 2 / 100% & #1", "Other game", "Walks"]);
+// A second change while the first is still going on starts from what the first one makes of it.
+await options("Walks"); await dialog("Rename").click(); await name("Runs", "Save");
+await card("Walks").locator(".options").click();
+await dialog("Rename").waitFor();
+say(await page.locator("#dialog h2").innerText() === "Runs", "a card's options wait for the change that's going on, and have the new name");
+await dialog("Rename").click(); await name("Jumps", "Save");
+await has(["Big game 2 / 100% & #1", "Other game", "Jumps"]);
+await page.keyboard.press("Control+z");
+say(await has(["Big game 2 / 100% & #1", "Other game", "Runs"]), "Undo goes back to the name in between");
+await page.keyboard.press("Control+z");
+await has(["Big game 2 / 100% & #1", "Other game", "Walks"]);
 await page.unroute("**/api/v1/boards/*");
+// What only changes the page doesn't wait for the engine.
+await open("Other game"); await page.locator(".th button").first().click();
+await page.route("**/api/v1/images/star", async (r) => { await wait(2500); await r.continue(); });
+await button("Keep").click();
+await page.locator("#tools button", { hasText: "Change a part" }).click();
+const middle = await page.locator("#cv").boundingBox();
+await page.mouse.move(middle.x + middle.width / 2, middle.y + middle.height / 2); await page.mouse.down(); await page.mouse.move(middle.x + middle.width / 2 + 30, middle.y + middle.height / 2 + 10, { steps: 3 }); await page.mouse.up();
+await wait(200);
+say(await button("Clear").isEnabled() && await button("Keep").count() === 1, "painting works at once while Keep is still being saved");
+await page.keyboard.press("Control+z"); await wait(200);
+say(await button("Clear").isDisabled(), "and so does taking it back");
+await button("Kept").waitFor();
+await page.unroute("**/api/v1/images/star");
+await page.locator("#home-open").click(); await has(["Big game 2 / 100% & #1", "Other game", "Walks"]);
 
 // Narrow, and deleting.
 await page.setViewportSize({ width: 420, height: 900 });

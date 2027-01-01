@@ -174,15 +174,18 @@ function arrive() {
   if (S.current && !about.has(S.current)) learn(S.current).then(render).catch(fail);
 }
 
-/** Do something that can be undone. `act` and `undo` may take a while. */
-async function perform(act, undo) {
+/**
+ * Do something that can be undone. `act` and `undo` may take a while. `wait`: how it waits for the ones before it. What
+ * changes the engine goes in turn; what only changes this page is done at once.
+ */
+async function perform(act, undo, wait = (f) => f()) {
   message = "";
-  const { past, future } = steps(), item = { act, undo, failed: false };
+  const { past, future } = steps(), item = { act, undo, wait, failed: false };
   past.push(item);
   if (past.length > 80) past.shift();
   future.length = 0;
   performed = item;
-  await inTurn(async () => {
+  await wait(async () => {
     try { await act(); } catch (e) { item.failed = true; drop(past, item); drop(future, item); fail(e); }
   });
   render();
@@ -192,7 +195,7 @@ async function step(from, to, which) {
   if (!item) return;
   to.push(item);
   hush();
-  await inTurn(async () => {
+  await item.wait(async () => {
     if (item.failed) return;       // it was still going on when Undo was pressed, and then came to nothing
     try { await item[which](); } catch (e) { if (drop(to, item)) from.push(item); fail(e); }
   });
@@ -207,6 +210,8 @@ async function inTurn(what) {
   if (before) await before;
   try { await what(); } finally { if (turn === mine) turn = null; done(); }
 }
+/** Once nothing is going on any more. What opens a window about a name waits for this, or it could start from an old one. */
+const settled = async () => { while (turn) await turn; };
 /** Forget what could be undone. New lists, so that something still going on doesn't add itself to them. */
 const forget = (lists) => Object.assign(lists, { past: [], future: [] });
 const undo = () => { const { past, future } = steps(); return step(past, future, "undo"); };
@@ -359,8 +364,10 @@ function enter({ project: id, folder: name }) {
 /** Ask for a name. `wrong` says what's wrong with one, if anything is. */
 function askName(title, value, label, done, wrong = () => "") {
   const input = el("input", { type: "text", id: "name", value, maxLength: 60, autocomplete: "off", oninput: () => fill(note) }), note = el("p", { class: "why", role: "alert" });
-  const send = (e) => {
+  const send = async (e) => {
     e.preventDefault();
+    await settled();
+    if (!$("dialog").open || !input.isConnected) return;       // closed, or sent already
     const name = store.clean(input.value), no = name && wrong(name);
     if (no) fill(note, no);
     if (!name || no) { input.focus(); return; }
@@ -406,7 +413,7 @@ function arrange(to, said) {
     save();
     await refreshHome();
   };
-  return perform(async () => { await put(to, was); toast(said, true); }, () => put(was, to));
+  return perform(async () => { await put(to, was); toast(said, true); }, () => put(was, to), inTurn);
 }
 const moveInto = (list, name) => arrange(list.map((t) => ({ task: t, name: t.name, project: name })), list.length === 1 ? `${list[0].name} is in ${name} now` : `${list.length} tasks are in ${name} now`);
 
@@ -415,9 +422,17 @@ const group = {
   start: (name) => { grouping = new Set(name ? [name] : []); render(); },
   stop: () => { grouping = null; render(); },
   pick: (name) => { if (!grouping.delete(name)) grouping.add(name); },
-  into: (name) => { const list = picked().filter((t) => t.project !== name); grouping = null; moveInto(list, name); },
-  intoNew: () => {
-    const list = picked();
+  into: async (name) => {
+    await settled();
+    if (!grouping || !tasksOf(name).length) return;
+    const list = picked().filter((t) => t.project !== name);
+    grouping = null;
+    if (list.length) moveInto(list, name); else render();
+  },
+  intoNew: async () => {
+    await settled();
+    const list = grouping ? picked() : [];
+    if (!list.length || $("dialog").open) return;
     askName("New project", "", "Put them in", async (name) => { grouping = null; await moveInto(list, name); }, taken([...grouping]));
   },
 };
@@ -426,14 +441,16 @@ const isBusy = (list) => waiting().some((i) => list.some((t) => t.id === (i.batc
 
 async function removeTasks(list, name) {
   $("dialog").close();
-  try {
-    for (const t of list) { await store.deleteTask(t.id); delete S.projects[t.id]; }
-    // An undo can't bring back what it would name.
-    forget(onHome);
-    toast(list.some((t) => t.pictures + t.clips) ? `${name} is deleted. Its pictures are in the bin.` : `${name} is deleted`);
-  } catch (e) { fail(e); }
-  save();
-  await refreshHome().catch(fail);
+  await inTurn(async () => {
+    try {
+      for (const t of list) { await store.deleteTask(t.id); delete S.projects[t.id]; }
+      // An undo can't bring back what it would name.
+      forget(onHome);
+      toast(list.some((t) => t.pictures + t.clips) ? `${name} is deleted. Its pictures are in the bin.` : `${name} is deleted`);
+    } catch (e) { fail(e); }
+    save();
+    await refreshHome().catch(fail);
+  });
 }
 /** The button that deletes these tasks, and why it can't be used, if it can't. */
 function deleting(list, name) {
@@ -451,6 +468,19 @@ async function chooseCover(t) {
   await refreshHome();
 }
 
+/** What can be done with a card. A change that was still going on may have given it another name, or taken it away. */
+const optionsOf = {
+  project: async (p) => {
+    await settled();
+    const ids = (q) => q.tasks.map((t) => t.id).sort().join(), now = home?.projects.find((q) => ids(q) === ids(p));
+    if (now && !$("dialog").open) projectOptions(now);
+  },
+  task: async (t) => {
+    await settled();
+    const now = home?.projects.flatMap((p) => p.tasks).find((x) => x.id === t.id);
+    if (now && !$("dialog").open) taskOptions(now);
+  },
+};
 function projectOptions(p) {
   const [only] = p.tasks, [remove, no] = deleting(p.tasks, p.name);
   const rename = () => askName("Rename the project", p.name, "Save",
@@ -497,7 +527,7 @@ function moveOut(names) {
       await loadPictures();
       if (names.includes(before)) work(before);
       save();
-    });
+    }, inTurn);
   };
   const into = (t) => button(t.name, () => to(t.id)), others = store.grouped(tasks).filter((p) => p.name !== here), single = others.filter((p) => alone(p.tasks[0])), larger = others.filter((p) => !alone(p.tasks[0]));
   dialog(`Move ${words(list.length, "picture")} to`,
@@ -531,7 +561,7 @@ async function star(p, on) {
 }
 /** Mark one as kept, so "Select the ones I didn't keep" leaves it alone. */
 function keep(p, on) {
-  perform(async () => { await star(p, on); }, async () => { await star(p, !on); });
+  perform(async () => { await star(p, on); }, async () => { await star(p, !on); }, inTurn);
 }
 /** What you build on or download is kept without asking. */
 function keepUsed(list) {
@@ -554,7 +584,7 @@ function remove(names) {
     await loadPictures();
     if (names.includes(before)) work(before);
     save();
-  });
+  }, inTurn);
 }
 
 /** What a picture is called when it is downloaded. The engine's own name for it is that long id. */
@@ -736,15 +766,12 @@ async function look() {
   clearTimeout(timer);
   try {
     const theirs = await recall();
+    let shared = null;
     if (theirs) {
       const base = fresh();
       const { current: here, ref } = S;
       S = { ...base, ...theirs, ask: { ...base.ask, ...theirs.ask }, opt: { ...base.opt, ...theirs.opt }, home: { ...base.home, ...theirs.home } };
-      if (!Object.values(S.projects).some((p) => p.ask)) {
-        // Up to 0.11.0 all tasks shared one set of words. They were most likely meant for the one opened last.
-        const newest = Object.entries(S.projects).sort(([, a], [, b]) => (b.opened || 0) - (a.opened || 0))[0];
-        if (newest) newest[1].ask = withoutOld(S.ask);
-      }
+      if (!Object.values(S.projects).some((p) => p.ask)) shared = S.ask;
       if (loaded) Object.assign(S, { current: here, ref, ask: askOf(project) });      // what another browser has on screen is its own business
       S.opt.vary = { ...base.opt.vary, ...S.opt.vary };
       if (!STYLES[S.style]) S.style = base.style;
@@ -752,6 +779,13 @@ async function look() {
       if (!ANGLES[S.opt.angle]) S.opt.angle = base.opt.angle;
     }
     if (theirs || !tasks.length) await loadTasks();
+    if (shared) {
+      // Up to 0.11.0 all tasks shared one set of words. They were most likely meant for the one opened last; up to
+      // 0.8.6 there was only the first.
+      const id = Object.entries(S.projects).sort(([, a], [, b]) => (b.opened || 0) - (a.opened || 0))[0]?.[0] || firstTask();
+      S.projects[id] = { ...S.projects[id], ask: withoutOld(shared) };
+      if (loaded) S.ask = askOf(project);
+    }
     if (project ? !task(project) : folder && !tasksOf(folder).length) visit(null);        // deleted or renamed, or an old bookmark
     if (project && !loaded) takeUp(project);
     remembered = true;
@@ -811,8 +845,8 @@ function render() {
   document.title = [now && fullName(now), folder, "Golem Studio"].filter(Boolean).join(" · ");
   if (!project) {
     document.body.classList.remove("full");
-    drawHome(home, { look: S.look, tips: S.home.tips, folder, grouping }, { open: openProject, options: projectOptions, create: newProject, group,
-      openTask: (t) => visit(t.id), taskOptions, createTask: () => newTask(folder),
+    drawHome(home, { look: S.look, tips: S.home.tips, folder, grouping }, { open: openProject, options: optionsOf.project, create: newProject, group,
+      openTask: (t) => visit(t.id), taskOptions: optionsOf.task, createTask: () => newTask(folder),
       tipsOff: () => { S.home.tips = false; save(); render(); toast("Settings turns them on again"); } });
     return;
   }
