@@ -31,7 +31,10 @@ anything.
   TROUBLESHOOTING.md and COMMANDS.md (the command reference, an internal appendix). Update every
   one that's affected, together and in the same commit, whenever behaviour, paths, versions or
   steps change. Detail goes into the guides, not the README. The installer ships README, SETUP, LICENSE and
-  the five guides to `~/golem-studio`.
+  the five guides to `~/golem-studio`. docs/GUIDE.md (from a picture to a 3D character, step by step, with pictures) stays on
+  GitHub, and the page's **Guide** button (web/guide.js) has the same steps in short: change both together.
+- **Nothing on the page is about one particular character** (the maintainer's rule): labels, examples and the requests that come
+  with it say "the character", and go with anyone. What's typed for one task never shows up in another.
 - **No containers, no distrobox, no SwarmUI, no ComfyUI, no node graphs shown to the user, no Invoke launcher app.**
   Plain InvokeAI in a uv-managed venv; the systemd service is the launcher.
 - **Upgrades are in place.** A newer installer stops the service if it's running, upgrades, and

@@ -571,6 +571,11 @@ API, everything about models in `web/recipes.js`, the same checks before a new I
   its task and project names are in the page's state. So nothing has to be converted, and after a Rollback every task is still there. InvokeAI 7 has
   projects of its own, but each carries its editor's own versioned document, so the page leaves those alone. Undo has two lists: one for the
   open task, one for names and moves on Home. A change to several tasks is done for all of them or none. `tests/check-projects.mjs` covers it.
+- **0.12.0, for any character:** the page grew up around one character, and its requests and labels still described her. They now go with
+  anyone, and `withoutOld` in `recipes.js` takes the old ones out of what was saved, where nobody changed them. What's typed (`ask`) is kept for each
+  task, like its open picture.
+- **0.12.0, finding the way:** the maintainer's choice is numbers on the three steps to a 3D character, and a **Guide** button with the steps in short and a link
+  to `docs/GUIDE.md`. No path, no Next button: those clutter the screen.
 - **Wording (the maintainer's rule):** simple labels that say what the thing does; explanations go behind a "?".
 - **Waits, on purpose:** naming parts by itself, "Follow the steps", a painted finish for faces, anything 3D.
 - **Tested without a graphics card:** `tests/check-graphs.mjs` (a real InvokeAI 7.0.2 accepts every graph)

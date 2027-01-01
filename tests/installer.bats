@@ -60,7 +60,8 @@ tmp_empty() { [ -z "$(ls -A "$TMPDIR")" ]; }
 
 @test "a corrupted download is refused and nothing is installed" {
   local size; size=$(stat -c %s "$INST")
-  printf 'X' | dd of="$INST" bs=1 seek=$((size - 100)) conv=notrunc status=none
+  # Several bytes: a single one is the right one already, once in 256 times.
+  printf 'XXXXXXXX' | dd of="$INST" bs=1 seek=$((size - 100)) conv=notrunc status=none
   run bash "$INST"
   [ "$status" -eq 1 ]
   [[ $output == *"checksum mismatch"* ]]

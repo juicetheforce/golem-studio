@@ -7,6 +7,12 @@ newer than what's installed.
 - A project now holds tasks: a character, a weapon, a test. Home only shows your projects; click one to see its tasks.
 - Group projects, on Home, puts projects you already have together into one. Each becomes a task, with everything in it.
 - Move a task to another project, or rename it, from the ⋯ on its card. Undo on Home takes it back.
+- The buttons at the top show the order: 1 New picture, 2 Matching views, 3 Body. The others are tools you can use at any time.
+- Guide, at the top right, has the steps from a picture to a 3D character in short, with a link to a longer one with pictures.
+- Every button, example and ready-made request works for any character now. Another angle and Make it move used to describe
+  one particular woman in armour, whoever was in your picture.
+- What you type belongs to the task you typed it in, and a new task starts with empty boxes.
+- Undo pressed right after renaming or grouping projects always takes it back, also on a slow computer.
 - Golem Studio has a license now, PolyForm Shield: use it, change it and share it, but not to make a product that competes with it.
 
 ## 0.11.0

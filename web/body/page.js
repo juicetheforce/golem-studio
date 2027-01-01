@@ -380,7 +380,7 @@ export function body(app) {
     set(app.project, { kept: [...r.kept, { name: `Version ${n}`, b: clone(r.now) }] }, { kept: r.kept });
   }
   function sideDone() {
-    return [el("h2", {}, "The body is approved"), el("p", {}, "It's kept in this project, with its skeleton."),
+    return [el("h2", {}, "The body is approved"), el("p", {}, "It's kept in this task, with its skeleton."),
       button("Download it as GLB", save, { class: "main", title: "For Godot, Blender and other 3D programs" }), button("Continue editing", () => step("shape"))];
   }
   /** The side of the page. It stays the same element, so nothing under the pointer is swapped while it's used. */

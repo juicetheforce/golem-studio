@@ -12,7 +12,7 @@ import * as fix from "./fixes.js";
 const HELP = "Turns one picture of a character into the same character from the front, the back and both sides. That is what a 3D model is shaped from.";
 /** The names of the views as the 3D body knows them. */
 const SIDE = { Front: "front", Back: "back", "Left side": "left", "Right side": "right" };
-const WHO = "Such as: a tall woman in her thirties with long pale hair, pale gold armour and dark grey shorts.";
+const WHO = "Such as: an old wizard with a long grey beard, a dark blue robe and bare feet.";
 
 export function matching(app) {
   const { V, button, tip, helped, more, choices } = app;
@@ -347,7 +347,7 @@ export function matching(app) {
       step.id === "body" || step.id === "bodies" ? [
         choices("kind", "Body", Object.entries(BODIES).map(([k, b]) => [k, b.label]), r.kind, (v) => { r.kind = v; app.save(); app.drawSide(); }, "Blank mannequin is the easiest to shape and dress in 3D. Every choice draws an adult."),
         r.kind === "own" ? area("own", "What should the body look like?", r.own || "", (v) => { r.own = v; }) : null] : area("who", "Who is it?", r.who, (v) => { r.who = v; }, WHO, "Say what is easy to get wrong. The picture says the rest."),
-      bare(step) ? null : [["left", "Only on the left side"], ["right", "Only on the right side"]].map(([k, label], i) => area(k, label, r[k] || "", (v) => { r[k] = v; }, i ? "Such as: thin dark bands" : "Such as: a machine arm with a winged shoulder",
+      bare(step) ? null : [["left", "Only on the left side"], ["right", "Only on the right side"]].map(([k, label], i) => area(k, label, r[k] || "", (v) => { r[k] = v; }, i ? "Such as: a tattoo on the upper arm" : "Such as: a metal hand",
         i ? "" : "Parts that are on one side of the body. It means the character's own left, which is on your right when they face you.")),
       more("words", ["The words it uses", "The pose, the plain background and “adult” are always added."], el("textarea", { value: now, "aria-label": "The words it uses", oninput: (e) => { r.words[step.id] = e.target.value; app.save(); } }),
         now !== step.words ? button("Put the original words back", () => { delete r.words[step.id]; app.save(); app.drawSide(); }) : null),
@@ -362,7 +362,7 @@ export function matching(app) {
       el("div", { class: "row" }, button("Choose another picture", another), r.box ? button("Use all of it", () => { r.box = null; app.save(); app.render(); }) : null),
       wordsBox(step),
       app.starter("views", (n) => `Make ${n} ${plural(step, n)}`),
-      Object.keys(r.sets).length ? button("Start over", startOver, { title: "Empties the steps for another character. The pictures stay in the project." }) : null,
+      Object.keys(r.sets).length ? button("Start over", startOver, { title: "Empties the steps for another character. The pictures stay in the task." }) : null,
     ];
   }
   function sideTries(step) {
@@ -420,7 +420,7 @@ export function matching(app) {
   }
   const finals = () => VIEW_STEPS.map((s) => picked(s.id)).filter(Boolean);
   function sideDone() {
-    return [el("h2", {}, "Your views are ready"), el("p", {}, "They are kept in this project."),
+    return [el("h2", {}, "Your views are ready"), el("p", {}, "They are kept in this task."),
       button("Shape the 3D body", () => app.openBody(), { class: "main" }),
       button("Finish", () => app.go({ tool: "change", step: null, open: false, edit: null, one: null, batch: null, on: picked("front")?.name })),
       button("Download", () => app.download(finals())), button("Continue editing", () => show(VIEW_STEPS.at(-1).id))];

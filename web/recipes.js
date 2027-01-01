@@ -141,12 +141,20 @@ export const STYLES = {
   },
 };
 
-export const NEW_REQUEST = "A bored war goddess, a tall adult woman in her thirties with long flowing pale hair and half-closed eyes. "
+// Up to 0.11.0 the page came with requests for one particular character. Someone who never changed them gets today's.
+const OLD_NEW = "A bored war goddess, a tall adult woman in her thirties with long flowing pale hair and half-closed eyes. "
   + "Her left side is covered in huge pale gold mechanical armour: a towering winged shoulder, a heavy mechanical arm and an armoured leg. "
   + "A long skirt sweeps behind her and she carries an enormous crescent-bladed scythe. "
   + "Full body from head to feet, plain slate blue background.";
-// 0.8.0's, which fixed the pose and the camera. Someone who never changed it gets the new one.
-export const OLD_REQUEST = NEW_REQUEST.replace("she carries an", "she leans on an").replace("feet, plain", "feet, low camera angle, plain");
+export const OLD_MOVE ="The woman, an adult in her early thirties, walks slowly forward with steady, confident steps. "
+  + "Her long hair and cloth train move gently behind her. Her face, armour and weapon stay the same. The camera stays still.";
+/** What was typed, without the requests that came with an older version. */
+export const withoutOld = (ask) => ({
+  ...ask,
+  new: [OLD_NEW, OLD_NEW.replace("she carries an", "she leans on an").replace("feet, plain", "feet, low camera angle, plain")].includes(ask.new) ? "" : ask.new,
+  move: ask.move === OLD_MOVE ? MOVE_REQUEST : ask.move,
+  angle: Object.fromEntries(Object.entries(ask.angle || {}).filter(([, v]) => !v.startsWith("The same woman and the same armour as in picture 1"))),
+});
 
 // What "Copy closely" asks for, before what should be different.
 const COPY = "Picture 1 again: the same composition, camera angle, pose, character, design, colours and painting style.";
@@ -158,17 +166,18 @@ const KEEP_SHAPE = " Keep its outline, pose and position exactly as they are.";
 export const ERASE_REQUEST = "Remove what is in this area, as if it had never been there. Fill it by continuing what surrounds it: "
   + "the same surfaces, folds, background, colours, light and brushwork, with no visible seam. Add nothing new.";
 
-export const MOVE_REQUEST = "The woman, an adult in her early thirties, walks slowly forward with steady, confident steps. "
-  + "Her long hair and cloth train move gently behind her. Her face, armour and weapon stay the same. The camera stays still.";
+// These go with any character, so they say nothing about how one looks: the picture does.
+export const MOVE_REQUEST = "The character, an adult, walks slowly forward with steady, confident steps. "
+  + "Anything loose moves gently with each step. The face, the outfit and anything carried stay the same. The camera stays still.";
 
-const SAME = "Same metal, colours, boots, cloth train and curved scythe as in picture 1. "
-  + "Same plain blue-grey sky, wet reflective ground and light. Clean, smooth finish.";
-const angle = (where, pose) => `The same woman and the same armour as in picture 1, seen from ${where}. She is an adult in her early thirties. Full body, ${pose} ${SAME}`;
+const angle = (where, pose) => `The same character as in picture 1, seen from ${where}. The character is an adult. Full body, standing upright, ${pose} `
+  + "The same face, hair, outfit, gear and colours as in picture 1, and the same background, light and painting style. Clean, smooth finish.";
+// `seen` finds it in the first sentence of a request, also in one from before 0.12.0.
 export const ANGLES = {
-  behind: { label: "Behind", request: angle("directly behind", "standing upright and facing away from the camera, her face not visible. Her long platinum hair hangs down her back.") },
-  left: { label: "Her left", request: angle("her left side, in full profile", "standing upright, her left arm and left leg nearest the camera.") },
-  right: { label: "Her right", request: angle("her right side, in full profile", "standing upright, her right arm and right leg nearest the camera.") },
-  front: { label: "Front", request: angle("directly in front", "standing upright and facing the camera.") },
+  behind: { label: "Behind", seen: /^[^.]*\bdirectly behind\b/, request: angle("directly behind", "facing away from the camera, the face not visible.") },
+  left: { label: "Left side", seen: /^[^.]*\bleft side\b/, request: angle("the character's left side, in full profile", "the left arm and left leg nearest the camera.") },
+  right: { label: "Right side", seen: /^[^.]*\bright side\b/, request: angle("the character's right side, in full profile", "the right arm and right leg nearest the camera.") },
+  front: { label: "Front", seen: /^[^.]*\bdirectly in front\b/, request: angle("directly in front", "facing the camera.") },
 };
 
 // Matching views: one character from the front, the back and both sides, first dressed and then as a plain body. Each step

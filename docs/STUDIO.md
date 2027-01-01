@@ -62,6 +62,9 @@ back to it from anywhere.
 
 ## Getting around
 
+- **Top:** the steps to a 3D character, with their numbers: **New picture**, **Matching views**, **Body**. The tools without a
+  number help with any picture, at any time. **Guide**, at the top right, has the steps in short; [GUIDE.md](GUIDE.md) has them with pictures.
+- What you type in the boxes belongs to the task you're in. Another task has its own words, and a new one starts empty.
 - **Middle:** the picture, or the tries of one set. The picture you click is the one on screen, and
   every action works on that one. If an action is open, it carries on with the picture you click.
 - **Below:** your pictures. The ones you keep come first, marked **Kept**; the rest follow, newest first.
@@ -130,7 +133,7 @@ Every step to the right adds one more thing, and the words beside the slider say
 |---|---|---|---|---|
 | **New picture** (starts at 2) | pose | + camera | + expression | + light |
 | **A face** (starts at 1) | where the head and eyes point | + expression | + the face itself | |
-| **Armour, clothes, anything else** (starts at 0) | finish | + shape | | |
+| **Clothes, gear, anything else** (starts at 0) | finish | + shape | | |
 
 - All the way left, only the seed differs. Use that when your request already says exactly what you want.
 - A request that names a pose or a camera angle pulls every try towards it. Leave it out for more variety.
@@ -231,7 +234,7 @@ sharp folds at the hips; turn down one of the two.
 ## Another angle, Make it move, 4K
 
 - **Another angle:** tries of the same character from behind, from either side or from the front.
-  The request for each angle can be edited; **Put the original words back** restores it.
+  The request for each angle goes with any character. You can edit it, and **Put the example back** restores it.
 - **Make it move:** a clip of about five seconds that starts on this picture, at 480p (about 100
   seconds) or 720p (longer).
 - **Make it 4K:** the same picture with its long side at 3840 pixels, in about 15 seconds.

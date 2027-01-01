@@ -82,6 +82,7 @@ two together when you back up.
 
 ## Guides
 
+- [docs/GUIDE.md](docs/GUIDE.md): from a picture to a 3D character, step by step, with pictures. Start here.
 - [docs/STUDIO.md](docs/STUDIO.md): the studio page: its models, changing a part, new pictures, matching views, the 3D body, 4K, licences.
 - [docs/FIRST-IMAGE.md](docs/FIRST-IMAGE.md): your first image in Invoke — the Civitai page's
   settings, prompting in Danbooru tags, a standard negative, sizes, reference images, widening a

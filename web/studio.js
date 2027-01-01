@@ -3,8 +3,8 @@
 // task of a project (boards.js). What else has to last (each task's current picture, the words typed) is in S, which is kept on
 // that machine too, so it's the same from every computer.
 import {
-  RECIPES, SETS, SHAPES, STYLES, ANGLES, NEW_REQUEST, MOVE_REQUEST, MAX_REFS, MAX_TRIES, MAX_SEED, BIG,
-  batchFor, seedsFrom, bigSize, cutFor, newEngine, OLD_REQUEST, ERASE_REQUEST, PICKER, pickFor, VIEW_STEPS,
+  RECIPES, SETS, SHAPES, STYLES, ANGLES, MOVE_REQUEST, MAX_REFS, MAX_TRIES, MAX_SEED, BIG,
+  batchFor, seedsFrom, bigSize, cutFor, newEngine, withoutOld, ERASE_REQUEST, PICKER, pickFor, VIEW_STEPS,
 } from "./recipes.js";
 import { $, api, el, fill, gb, words, upload, recall, remember, downloads, copyText } from "./base.js";
 import * as models from "./models.js";
@@ -15,6 +15,7 @@ import { topRow, madeFrom, family, history, shortName } from "./stacks.js";
 import * as store from "./boards.js";
 import { BIN, OLD_BOARDS, isImage, known, allBoards, board, inOrder, onBoard, moveTo, find } from "./boards.js";
 import { drawHome } from "./home.js";
+import { guide } from "./guide.js";
 import { matching } from "./matching.js";
 import { body } from "./body/page.js";
 
@@ -24,23 +25,24 @@ const LOOKS = {
   dusk: ["Dusk", "Plum with sky blue", ["#1a1529", "#271f3b", "#33386a", "#7fb2ff"]],
   reef: ["Reef", "Deep sea green with lilac", ["#0d1f26", "#143039", "#35356b", "#a99bff"]],
 };
+/** The ones with a number are the steps to a 3D character, in their order. The others help along the way. */
 const TOOLS = {
-  new: ["New picture", "A fresh one in the style you choose."],
+  new: ["New picture", "A fresh one in the style you choose.", 1],
+  views: ["Matching views", "Front, back and sides of a character, ready for 3D.", 2],
+  body: ["Body", "A 3D body shaped from the matching views.", 3],
   change: ["Change a part", "Paint over an area and say what should be different. The rest stays as it is."],
   angle: ["Another angle", "The same character from behind, the side or the front."],
-  views: ["Matching views", "Front, back and sides of a character, ready for 3D."],
-  body: ["Body", "A 3D body shaped from the matching views."],
-  move: ["Make it move", "A five-second clip that starts from this picture."],
+  move:["Make it move", "A five-second clip that starts from this picture."],
 };
 
 // --- what lasts (S) and where you are (V) ------------------------------------------------------------
 
 const fresh = () => ({
   look: "lagoon", current: null, ref: null, batches: [],
-  projects: {},           // task id → { current, ref, cover, opened, and for the first one its name and project }
+  projects: {},           // task id → { current, ref, ask, cover, opened, and for the first one its name and project }
   home: { tips: true, picture: null, newest: false },
   style: "semi-realistic", words: {},
-  ask: { change: "", new: NEW_REQUEST, like: "", move: MOVE_REQUEST, angle: {} },
+  ask: { change: "", new: "", like: "", move: MOVE_REQUEST, angle: {} },       // what's typed in the boxes of the open task
   opt: {
     amount: 100, helper: true, face: false, best: false, big: true, engine: "moss", shape: "portrait", take: "close", strength: 1,
     angle: "behind", angleShape: "same", angleHelper: false, clip: "480", tries: 4, vary: { new: 2, close: 0, face: 1, part: 0 }, keepSeed: false, seed: Math.floor(Math.random() * MAX_SEED),
@@ -83,9 +85,11 @@ let grouping = null;            // the names of the projects picked on Home to p
 let away = null;                // the reference picture, when it isn't among `pics`
 
 const save = () => {
-  if (project && loaded) S.projects[project] = { ...S.projects[project], current: S.current, ref: S.ref };
+  if (project && loaded) S.projects[project] = { ...S.projects[project], current: S.current, ref: S.ref, ask: S.ask };
   remember(S, fail);
 };
+/** What was typed in task `id`. Words about one character have no business with the next one. */
+const askOf = (id) => { const base = fresh().ask, own = S.projects[id]?.ask; return { ...base, ...own, angle: { ...own?.angle } }; };
 const byName = (name) => pics.find((p) => p.name === name) || null;
 const current = () => byName(S.current);
 /** Whether the Body step is what's on screen. */
@@ -320,6 +324,7 @@ function takeUp(id) {
   const old = id === firstTask();
   S.current = ("current" in was ? was.current : old && S.current) || null;
   S.ref = ("ref" in was ? was.ref : old && S.ref) || null;
+  S.ask = askOf(id);
   marks = painted.get(S.current) || [];
 }
 
@@ -735,9 +740,13 @@ async function look() {
       const base = fresh();
       const { current: here, ref } = S;
       S = { ...base, ...theirs, ask: { ...base.ask, ...theirs.ask }, opt: { ...base.opt, ...theirs.opt }, home: { ...base.home, ...theirs.home } };
-      if (loaded) Object.assign(S, { current: here, ref });      // what another browser has on screen is its own business
+      if (!Object.values(S.projects).some((p) => p.ask)) {
+        // Up to 0.11.0 all tasks shared one set of words. They were most likely meant for the one opened last.
+        const newest = Object.entries(S.projects).sort(([, a], [, b]) => (b.opened || 0) - (a.opened || 0))[0];
+        if (newest) newest[1].ask = withoutOld(S.ask);
+      }
+      if (loaded) Object.assign(S, { current: here, ref, ask: askOf(project) });      // what another browser has on screen is its own business
       S.opt.vary = { ...base.opt.vary, ...S.opt.vary };
-      if (S.ask.new === OLD_REQUEST) S.ask.new = NEW_REQUEST;
       if (!STYLES[S.style]) S.style = base.style;
       if (!LOOKS[S.look]) S.look = base.look;
       if (!ANGLES[S.opt.angle]) S.opt.angle = base.opt.angle;
@@ -843,8 +852,8 @@ function drawHead() {
   fill($("head"), el("h2", {}, title), el("span", { class: "sp" }),
     b ? button("✕ Leave these", () => go({ one: null, batch: null })) : one || V.tool !== "change" ? button("✕ Close", () => go({ tool: "change", one: null })) : null);
   $("tools").hidden = !pics.length;
-  fill($("tools"), Object.entries(TOOLS).map(([id, [name, text]]) => button([el("span", {}, name), el("small", {}, text)], () => pickTool(id),
-    { "aria-pressed": String(id === V.tool && !one && !b), disabled: id !== "new" && id !== "body" && (!current() || !!shown()?.video) })));
+  fill($("tools"), Object.entries(TOOLS).map(([id, [name, text, step]]) => button([el("span", {}, step ? el("i", { "aria-hidden": "true" }, step) : null, name), el("small", {}, text)], () => pickTool(id),
+    { class: step ? "numbered" : null,"aria-pressed": String(id === V.tool && !one && !b), disabled: id !== "new" && id !== "body" && (!current() || !!shown()?.video) })));
 }
 
 const lens = () => $("cv") || document.querySelector(".tries canvas");
@@ -1266,15 +1275,15 @@ const eraseButton = (label) => button([el("span", {}, label), el("small", {}, "F
 function sideChange() {
   const { opt, ask } = S, p = current();
   return [
-    box("What should change?", ask.change, (v) => { ask.change = v; extra.caption = ""; }, opt.face ? "Bored, half-closed eyes, chin raised" : "Give her solid armoured briefs in the style of her existing armour"),
-    choices("face", "What is it?", [["no", "Armour, clothes, anything else"], ["yes", "A face"]], opt.face ? "yes" : "no", (v) => set("face")(v === "yes")),
+    box("What should change?", ask.change, (v) => { ask.change = v; extra.caption = ""; }, opt.face ? "A tired smile, one eyebrow raised" : "A long red coat with a high collar"),
+    choices("face", "What is it?", [["no", "Clothes, gear, anything else"], ["yes", "A face"]], opt.face ? "yes" : "no", (v) => set("face")(v === "yes")),
     opt.face ? choices("best", "", [["quick", "Quick, about 20 s each"], ["best", "Best quality, about 2½ min each"]], opt.best ? "best" : "quick", (v) => set("best")(v === "best")) : null,
     starter("change", (n) => `Make ${words(n, "try", "tries")}`),
     eraseButton("Erase the painted area"),
     choices("amount", "How to redraw it", REDRAW.map(([v, label]) => [v, label]), redrawn()[0], set("amount"), REDRAW.map(([, label, does]) => `${label}: ${does}`).join("\n")),
     opt.face ? null : helperBox(opt.helper, "helper"),
     small(p) ? helped(tick("Bring the picture to 4K first", opt.big, set("big")), `This one is ${p.width} × ${p.height}. At 4K a small area has room for detail. Adds about 15 seconds.`) : null,
-    more("like", ["Copy from another picture", "Such as her face in the first picture, or a piece of her armour. It works best for faces."], extra.like ? slot(extra.like, "Call it “picture 2” in your request", () => { extra.like = null; drawSide(); })
+    more("like", ["Copy from another picture", "Such as the face in an earlier picture, or a piece of clothing. It works best for faces."], extra.like ? slot(extra.like, "Call it “picture 2” in your request", () => { extra.like = null; drawSide(); })
       : button("Choose an area to copy from", async () => { const got = await pickPicture("Copy from which picture?", true); if (got) { extra.like = got; drawSide(); } })),
     seedChoice(),
   ];
@@ -1292,8 +1301,8 @@ function sideNew() {
       ref ? [slot(ref, "", () => { S.ref = null; extra.caption = ""; save(); drawSide(); }), choices("take", "", TAKE.map(([v, label]) => [v, label]), opt.take, (v) => { extra.caption = ""; set("take")(v); })]
         : button("Choose a picture", async () => { const got = await pickPicture("Which picture?"); if (got) { S.ref = got.name; away = got; extra.caption = ""; save(); drawSide(); } }),
       ref && opt.take === "style" ? el("div", {}, el("label", { htmlFor: "strength" }, "How strongly"), el("input", { type: "range", id: "strength", min: 0.1, max: 2, step: 0.05, value: opt.strength, oninput: (e) => { opt.strength = +e.target.value; save(); } })) : null),
-    close ? box("What should be different?", ask.like, (v) => { ask.like = v; extra.caption = ""; }, "Black armour instead of gold", "Leave it empty for small variations.")
-      : box("What do you want to see?", ask.new, (v) => { ask.new = v; extra.caption = ""; }),
+    close ? box("What should be different?", ask.like, (v) => { ask.like = v; extra.caption = ""; }, "A blue coat instead of a red one", "Leave it empty for small variations.")
+      : box("What do you want to see?", ask.new, (v) => { ask.new = v; extra.caption = ""; }, "An old wizard with a long grey beard, a dark blue robe and a crooked staff. Full body from head to feet, plain background."),
     starter("new", (n) => `Make ${words(n, "picture")}`),
     ref ? null : choices("engine", "", kinds, opt.engine, set("engine")),
     close ? null : choices("shape", "Shape", Object.entries(SHAPES).map(([k, v]) => [k, v.label]), opt.shape, set("shape", false)),
@@ -1308,11 +1317,11 @@ function sideNew() {
 function sideAngle() {
   const { opt, ask } = S, example = ANGLES[opt.angle].request, now = ask.angle[opt.angle] ?? example;
   return [
-    choices("angle", "Look at her from", Object.entries(ANGLES).map(([k, a]) => [k, a.label]), opt.angle, set("angle")),
+    choices("angle", "Seen from", Object.entries(ANGLES).map(([k, a]) => [k, a.label]), opt.angle, set("angle")),
     starter("angle", (n) => `Make ${words(n, "view")}`),
     box("The request", now, (v) => { ask.angle[opt.angle] = v; }),
     now !== example ? button("Put the example back", () => { delete ask.angle[opt.angle]; save(); drawSide(); }) : null,
-    more("more", ["More pictures of her", "The picture on screen is picture 1. Another side you like helps the new ones match."], extra.more.map((p, i) => slot(p, `Picture ${i + 2}`, () => { extra.more = extra.more.filter((x) => x !== p); drawSide(); })),
+    more("more", ["More pictures of the character", "The picture on screen is picture 1. Another side you like helps the new ones match."], extra.more.map((p, i) => slot(p, `Picture ${i + 2}`, () => { extra.more = extra.more.filter((x) => x !== p); drawSide(); })),
       extra.more.length < MAX_REFS - 1 ? button("Add one", async () => { const got = await pickPicture("Add which picture?"); if (got) { extra.more.push(got); drawSide(); } }) : null),
     more("shape", ["Shape and helper"], choices("angleShape", "", [["same", "Same as the picture"], ...Object.entries(SHAPES).map(([k, v]) => [k, v.label])], opt.angleShape, set("angleShape", false)),
       tick("Let the helper fill in the detail", opt.angleHelper, set("angleHelper"))),
@@ -1323,7 +1332,7 @@ function sideAngle() {
 function sideMove() {
   const { opt, ask } = S;
   return [
-    box("What does she do?", ask.move, (v) => { ask.move = v; }, undefined, "The clip starts on exactly this picture. It takes about a minute and a half at 480p."),
+    box("What should happen?", ask.move, (v) => { ask.move = v; }, undefined, "The clip starts on exactly this picture. It takes about a minute and a half at 480p."),
     starter("move", () => "Make the clip"),
     ask.move !== MOVE_REQUEST ? button("Put the example back", () => { ask.move = MOVE_REQUEST; save(); drawSide(); }) : null,
     choices("clip", "Size", [["480", "480p, faster"], ["720", "720p, sharper and slower"]], opt.clip, set("clip", false)),
@@ -1498,7 +1507,7 @@ function nameOf(p) {
   if (made?.ask === ERASE_REQUEST) return "Erased";
   if (p.video) return "Clip";
   if (made?.recipe === "views") return VIEW_STEPS.find((v) => v.id === made.step)?.name || "Matching views";
-  if (made?.recipe === "angle") return Object.values(ANGLES).find((a) => a.request === made.ask)?.label || "Another angle";
+  if (made?.recipe === "angle") return Object.values(ANGLES).find((a) => a.seen.test(made.ask || ""))?.label || "Another angle";
   return shortName(made?.ask);
 }
 
@@ -1621,7 +1630,7 @@ function openBin() {
   };
   const sure = () => fill(foot, el("p", {}, `Delete ${words(bin.length, "picture")} for good? This can't be undone.`), button("Delete for good", empty, { class: "main" }), button("Keep them", openBin));
   const foot = el("div", { class: "row" }, button("Put them all back", () => put(bin)), button("Empty the bin", sure));
-  dialog("Bin", el("p", { class: "dim" }, "Click one to put it in this project. They take up space until you empty the bin."),
+  dialog("Bin", el("p", { class: "dim" }, "Click one to put it in this task. They take up space until you empty the bin."),
     el("div", { class: "thumbs" }, bin.map((p) => button(el("img", { src: p.thumb, alt: "", loading: "lazy" }), () => put([p]), { "aria-label": "Put this one back" }))), foot);
 }
 
@@ -1826,6 +1835,7 @@ $("undo").addEventListener("click", undo);
 $("redo").addEventListener("click", redo);
 $("settings").addEventListener("click", openSettings);
 $("models-open").addEventListener("click", models.open);
+$("guide-open").addEventListener("click", () => dialog("How to make a 3D character", guide(project && pics.length ? V.tool : null)));
 for (const id of ["models", "dialog"]) $(id).addEventListener("click", (e) => { if (e.target === $(id)) $(id).close(); });
 models.onChange(() => { if (loaded) drawSide(); });
 

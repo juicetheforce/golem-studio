@@ -4,6 +4,7 @@
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 import { deflateSync } from "node:zlib";
+import { OLD_MOVE } from "../web/recipes.js";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const [base, out] = process.argv.slice(2);
@@ -46,7 +47,8 @@ await api("POST", KEY.replace("%s", "delete"));
 const make = async (name, n, colour) => { const { board_id } = await api("POST", "v1/boards/?board_name=" + encodeURIComponent(name)); await add(board_id, n, colour); return board_id; };
 const first = await make("Golem Studio", 3, [60, 90, 160]), hero = await make("Golem Studio: Hero", 2, [170, 80, 90]), scythe = await make("Golem Studio: Scythe", 4, [70, 150, 120]);
 await make("Golem Studio: Walks", 0, []); await make("Golem Studio: Other game", 1, [150, 130, 60]);
-await api("POST", KEY.replace("%s", "set"), JSON.stringify({ projects: { [first]: { current: null, ref: null, opened: 5, name: "Start" }, [hero]: { current: null, ref: null, opened: 9 } } }));
+await api("POST", KEY.replace("%s", "set"), JSON.stringify({ projects: { [first]: { current: null, ref: null, opened: 5, name: "Start" }, [hero]: { current: null, ref: null, opened: 9 } },
+  ask: { change: "", new: "A knight with a dented shield", like: "", move: OLD_MOVE, angle: { behind: "The same woman and the same armour as in picture 1, a bit closer." } } }));
 const untouched = await named();
 
 const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1500, height: 1050 } }), errors = [];
@@ -106,8 +108,22 @@ say(await has(["Hero", "Start", "Scythe", "Walks"]), "a reload stays there");
 await open("Scythe");
 say(await tiles(4) && await page.locator("#inside").innerText() === "Big game" && await page.locator("#which option:checked").innerText() === "Scythe", "a task opens with its own pictures, and its project beside it");
 await shot("04-task");
+// What's typed belongs to the task. Up to 0.11.0 it was the same everywhere, and came with words for one particular character.
+const tool = (name) => page.locator("#tools button", { hasText: name }).click(), want = page.locator("#want");
+await page.locator(".th button").first().click(); await tool("New picture");
+say(await want.inputValue() === "", "another task doesn't get the words typed for the one opened last");
+await want.fill("A wooden crate");
 await page.locator("#which").selectOption({ label: "Hero" });
 say(await tiles(2), "the list goes to another task");
+await page.locator(".th button").first().click(); await tool("New picture");
+say(await want.inputValue() === "A knight with a dented shield", "that one keeps them");
+await tool("Another angle");
+say(/^The same character as in picture 1, seen from directly behind\./.test(await want.inputValue()), "Another angle asks for the character, not for the one it used to come with");
+await tool("Make it move");
+say(/^The character, an adult, walks slowly/.test(await want.inputValue()), "and so does Make it move");
+await page.goBack(); await tiles(4); await tool("New picture");
+say(await want.inputValue() === "A wooden crate", "each task has its own words again when you come back");
+await page.goForward(); await tiles(2);
 await page.goBack(); await tiles(4); await page.goBack();
 say(await has(["Hero", "Start", "Scythe", "Walks"]), "the browser's Back goes back the same way");
 await open("Hero"); await tiles(2);
