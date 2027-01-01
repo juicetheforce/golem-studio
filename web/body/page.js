@@ -164,7 +164,11 @@ export function body(app) {
   }
   function play(clip) { if (tool !== "look" && clip) before = false; stage.move(clip); refresh(); }
 
-  function start(b, places) {
+  const source = (f) => `${f.name}|${f.i}`;
+  /** Where the body lies in the views, for those that are still the pictures it was measured in. */
+  const placed = () => { const all = views(); return Object.fromEntries(Object.entries(run().places || {}).filter(([v, p]) => all[v] && p.of === source(all[v]))); };
+  function start(b, at) {
+    const all = views(), places = Object.fromEntries(Object.entries(at).filter(([v]) => all[v]).map(([v, p]) => [v, { ...p, of: source(all[v]) }]));
     const r = run(), id = app.project, was = { start: r.start, now: r.now, places: r.places, step: r.step }, now = { start: b, now: b, places, step: "shape" };
     letGo();
     const put = (v, step) => async () => { Object.assign(run(id), v); letGo(); seen = null; app.save(); app.go({ tool: "body", step, one: null, batch: null, open: false, edit: null }); };
@@ -249,7 +253,7 @@ export function body(app) {
   }
   /** The pictures beside the body: the plain views first, then the approved ones, then what was added. */
   function besides() {
-    const r = run(), all = views(), places = r.places || {}, out = [];
+    const r = run(), all = views(), places = placed(), out = [];
     const measured = (name, n, i) => () => { const c = cut(name, n), f = c?.figures?.[i]; return f ? { width: c.width, height: c.height, k: f.h / SIZE, x: f.at[0] + f.w / 2, y: f.at[1] + f.h } : null; };
     // Only the figure that's asked for, with a little room; with one figure the whole picture.
     const around = (name, n, i) => () => {
@@ -280,7 +284,7 @@ export function body(app) {
   const overlay = el("input", { type: "range", min: 0, max: 1, step: .05, value: 0, "aria-label": "Character overlay", oninput: () => { const was = stage.overlay > 0; stage.overlay = +overlay.value; if (stage.overlay && !stage.view) stage.look(stage.nearest()); if (was !== stage.overlay > 0 && !stage.moving) stage.stand(); stage.dirty = true; bar(); } });
   function bar() {
     if (!stage) return;
-    const some = Object.keys(run().places || {}).length > 0;
+    const some = Object.keys(placed()).length > 0;
     once(barBox, "bar", JSON.stringify([stage.view, showPictures, stage.grid, some]), () => [
       Object.keys(ANGLE).map((v) => pressed(LABEL[v], v, stage.view === v, () => { stage.look(v); pictures.match(v); bar(); })),
       pressed("Pictures", "pictures", showPictures, () => { showPictures = !showPictures; refresh(); }),
@@ -289,7 +293,7 @@ export function body(app) {
       button("−", () => stage.zoom(1 / 1.25), { "aria-label": "Zoom out" }), button("+", () => stage.zoom(1.25), { "aria-label": "Zoom in" })]);
   }
   function room() {
-    const items = besides(), r = run(), places = r.places || {}, all = views(), ready = Object.keys(places).filter((v) => figure(all[v])?.canvas);
+    const items = besides(), places = placed(), all = views(), ready = Object.keys(places).filter((v) => figure(all[v])?.canvas);
     once(work, "work", JSON.stringify(["room", app.project, showPictures]), () => [showPictures ? pictures.el : null, stage.el]);
     work.classList.toggle("beside-it", showPictures);
     if (!stage.el.contains(barBox)) stage.el.append(barBox);
