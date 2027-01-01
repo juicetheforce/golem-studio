@@ -9,7 +9,7 @@ Status: **v0.2.0 (InvokeAI) released and proven on the host and from another com
 Admin app (§16) released as 0.3.0 and passed on the host (2026-09-28). Model import
 (docs/IMPORT-PLAN.md), the docs restructure and the app icon released as 0.4.0 and passed on the
 host (2026-09-28). 0.6.0 moved to InvokeAI 7 and the new name and passed on the host (2026-12-29).
-0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the host; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8); 0.9.1 makes the docs and labels general; 0.10.0 adds Matching views (§18).
+0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the host; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8); 0.9.1 makes the docs and labels general; 0.10.0 adds Matching views (§18); 0.11.0 adds the Body step (§19).
 Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; the versions in §3 were checked again on 2026-12-29.
 
@@ -549,7 +549,7 @@ API, everything about models in `web/recipes.js`, the same checks before a new I
   star marks a kept one. Texts, colours and running batches are one JSON value in InvokeAI's
   client state (`golem-studio`), so every computer shows the same.
 - **Files:** `web/studio.js` (the page), `view.js` (drawing, zoom, painting), `models.js` (the Models window),
-  `base.js`, `recipes.js`, `variety.js` (what differs between tries), `stacks.js` (grouping and the edit history), `boards.js` (pictures and projects), `home.js` (the home page), `logo.js`, and the Outfit typeface with its licence. No build step, no outside requests.
+  `base.js`, `recipes.js`, `variety.js` (what differs between tries), `stacks.js` (grouping and the edit history), `boards.js` (pictures and projects), `home.js` (the home page), `matching.js` and `fixes.js` (Matching views), `body/` (§19), `three/` (three.js, from `scripts/three.sh`), `logo.js`, and the Outfit typeface with its licence. No build step, no outside requests.
 - **0.8.1** took the left column out, with its "current" picture and named parts: naming areas took longer than
   it saved. The picture you click is the one every action works on. Clicking to zoom to a part
   was planned next and dropped: the wheel does that.
@@ -570,3 +570,25 @@ API, everything about models in `web/recipes.js`, the same checks before a new I
 - **Tested without a graphics card:** `tests/check-graphs.mjs` (a real InvokeAI 7.0.2 accepts every graph)
   and `tests/check-page.mjs` (every action in a real browser, with the big models swapped for a flat colour).
   `tests/check-views.mjs` does the same for Matching views, with simple figures.
+
+## 19. The Body step (0.11.0)
+
+From the plain views of Matching views to a 3D body with a skeleton. Everything runs in the browser, in plain JavaScript; InvokeAI only
+keeps the pictures and the page's state.
+
+- **One base body** (MakeHuman's, CC0, packed by `scripts/body-data.py` into `web/body/body.bin.gz`): always the same points, skeleton
+  and skin weights. Every slider is an offset for each point and each joint, so a move, and later hair and clothes, fits every body made from it.
+  Inside, every body is 1.75 m tall; its real height is a number used by the grid and the GLB.
+- **A body** is a small piece of state: whose base, sliders, points along the outline, grabs, locks and details. `shape.js` builds the skin from it.
+- **The fit** (`fit.js`, in a worker): finds the sliders and the pose of each view for which the body's outlines cover the drawn ones
+  (Gauss-Newton from five starting builds), then pulls the points for what's left. It gives four tries that really differ: with the points,
+  without them, and with more and with less muscle held fixed. About 12 to 17 seconds.
+- **The check** (`views.js`): how much of each view doesn't fit the one body that fits them all best. Good views come to 2 to 6 in 100,
+  a view of another body to 8 or more. It also compares the left with the right side, and the front with the back.
+- **Measured:** outlines within 1 to 3 mm at 1.75 m for five made-up sheets (a strong man, a comic hero, two heavy men, a
+  woman), and 2 to 7 mm for a sheet drawn by the picture models. Seen from angles that weren't drawn, widths are 10 to 13 mm off on scanned bodies: four outlines can't tell everything, which is why the person shapes it.
+- **The moves** (Mesh2Motion, CC0, packed by `scripts/body-moves.mjs`) are played on the body by turning every bone as in the clip, from this
+  body's own rest.
+- **Later:** more bones for shoulders, elbows, hips and the face. The state doesn't name bones, and the GLB writes the ones it's given, so they can be
+  added without changing bodies that exist. Also: typed requests that move these same controls, and bringing in a finished model.
+- **Tests:** `tests/check-body.mjs` draws the views of a body with known sliders and goes through the whole step in a real browser.

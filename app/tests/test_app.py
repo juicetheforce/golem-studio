@@ -421,8 +421,8 @@ class Icon(unittest.TestCase):
         import re
         from golem_studio_admin import tray
         svg = (HERE.parent.parent / "desktop" / "golem-studio.svg").read_text()
-        shapes = re.findall(r'<path d="([^"]+)" fill="#\w+" stroke', svg)
-        self.assertEqual(tuple(shapes[:4]), tray.HEAD)
+        shapes = re.findall(r'<path d="([^"]+)" fill="#\w+"', svg)[1:]      # without the ground
+        self.assertEqual(tuple(shapes[:5]), tray.HEAD)
         for kind in ("on", "off", "busy", "error"):
             for size in (16, 22):
                 img = tray._draw(kind, size).toImage()

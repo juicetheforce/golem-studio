@@ -1,7 +1,7 @@
 # The studio page
 
 One picture, and the things you can do to it: change a part, see it from another angle, make it
-move, take it to 4K, make a new one, or turn a character into matching views for 3D. Press **Start** in the Golem Studio app and the page opens in
+move, take it to 4K, make a new one, or turn a character into matching views and then into a 3D body. Press **Start** in the Golem Studio app and the page opens in
 the browser; **Open the studio page** opens it again. On another computer it's
 `http://<address>:8188/studio/`; the app shows the address at the bottom left. Back to the [README](../README.md).
 
@@ -168,7 +168,7 @@ along the top. It uses the **Change a part** set of models.
 6. **Body views:** the plain body from all four sides in one picture.
 
 At every step you get a few tries. Click the best one, fix what's small, and press **Use this …**. The next step is drawn from
-the ones you approved. You can go back to any step; what you made later stays. At the end, **Finish** goes back to the
+the ones you approved. You can go back to any step; what you made later stays. At the end, **Shape the 3D body** goes on to the next step, **Finish** goes back to the
 project, **Download** saves the five pictures, and **Continue editing** goes back to the last step.
 
 **Fixing something small**, so a picture that's nearly right doesn't have to be drawn again:
@@ -185,6 +185,42 @@ also says how much their heights differ.
 
 An outfit that is different on the left and the right is the hardest part: look at every view, and expect to fix a few things.
 The words of every step can be changed under **The words it uses**; the pose, the plain background and "adult" are always added.
+
+## Body
+
+Turns the plain body views into a 3D body with a skeleton, which you change until you like it and then approve. It works for
+characters with two arms and two legs. Press **Body** at the top of the project, or **Shape the 3D body** at the end of
+Matching views. It needs no extra models and no graphics card memory: it runs in the browser of the computer you're sitting at.
+
+1. **Views.** Choose whether it's a woman's or a man's body, and the height. Golem compares the views and says which one can't be
+   the same body as the others. Redraw that one in Matching views, or press **Use another picture** under it. You can go on without
+   fixing it, and you can use pictures from somewhere else: one figure on a plain background for each side.
+2. **First tries.** A few bodies made from your views, next to your own pictures, and the plain body. Click the one you like best.
+   It takes about a quarter of a minute.
+3. **Shape it.** Change anything, in any order. **Undo** takes back every step.
+4. **Approve.** The body is kept in the project, and **Download it as GLB** saves it with its skeleton. **Continue editing** goes
+   back to shaping.
+
+**Ways to change it:**
+
+- **Pick a part:** click the part that bothers you, on the body or in the list. You get a few versions of it; click one, and
+  set **How much** of it you want.
+- **Points:** dots along the outline. Drag one in or out and the skin around it comes along; **Reach** sets how far. Turn the body
+  to get other points. **Lock points**, then click the ones that must stay where they are.
+- **Grab skin:** drag any spot on the body. **Size** sets how much comes along.
+- **Sliders**, in groups: the build, every part of the body, and the bones and muscles under the skin.
+
+**To compare with your pictures:** they stay beside the body and turn with it. Scroll to zoom in and drag to move. **Add a picture**
+puts any other one there. **Grid** lays the same squares of 10 cm over the pictures and the body. **Character overlay** lays
+the drawn view over the body, in the same pose.
+
+**Move** shows the body in motion, so you can see how it bends before you approve it. Pause and drag the bar to look at one moment.
+These moves are for checking only; they aren't in the GLB.
+
+**Keep this one** remembers a version, to go back to or to compare. **Show the first try** shows where you started.
+
+Hair, a face of its own, clothes and the character's own moves come in later steps. Very heavy bodies with a lot of muscle as well can get
+sharp folds at the hips; turn down one of the two.
 
 ## Another angle, Make it move, 4K
 
@@ -232,6 +268,9 @@ Read the current terms before you sell something made with a model.
 - **MOSS-Image, Qwen Image Edit, Wan 2.2:** Apache 2.0.
 - **4xNomos2** by Philip Hofmann: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so credit
   him. From [his GitHub page](https://github.com/Phhofm/models).
+- **The 3D body**, its skeleton and its shapes: from [MakeHuman](https://static.makehumancommunity.org/), CC0, so the body you make is
+  yours to use for anything. The test moves are from [Mesh2Motion](https://github.com/scottpetrovic/mesh2motion-app), CC0 too. The 3D view uses three.js (MIT, licence included),
+  and the idea of checking the views first comes from [Bloodlathe](https://github.com/Sstobo/bloodlathe).
 - **Outfit**, the page's typeface: SIL Open Font License, included next to it.
 
 ## When something goes wrong

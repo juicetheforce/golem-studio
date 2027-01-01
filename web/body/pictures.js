@@ -1,10 +1,14 @@
 // The drawn views next to the body: one big, to zoom and drag, with the same grid over it as over the body, and the others below it.
-// An item: { id, label, view, kind, url, thumb, i, n, place() } where the picture holds n figures of equal width and i is the one
-// to show. place(): picture points per metre (k), and where the middle (x) and the ground (y) are; null while that isn't known.
+// An item: { id, label, view, kind, url, thumb, i, n, part(), place() } where the picture holds n figures and i is the one to show.
+// part(): where that figure is, as parts of the picture [left, top, width, height]. place(): the picture's size, its points per metre
+// (k), and where the middle (x) and the ground (y) are. Both null while that isn't known.
 import { el, fill } from "../base.js";
 import * as eye from "../view.js";
 import { drawGrid } from "./stage.js";
 import { SIZE } from "./shape.js";
+
+// Until the figure is found: its share of the width.
+const part = (p) => p.part() || [p.i / p.n, 0, 1 / p.n, 1];
 
 export class Pictures {
   constructor(add) {
@@ -28,14 +32,14 @@ export class Pictures {
     this.open(this.at);
   }
   thumb(p) {
-    const c = el("canvas", { width: 100, height: 144 }), paint = () => { const img = eye.picture(p.thumb, paint); if (img) this.figure(c.getContext("2d"), img, p, 0, 0, 100, 144); };
+    const c = el("canvas", { width: 100, height: 144 }), paint = () => { const img = eye.picture(p.thumb, paint); if (img) this.figure(c.getContext("2d"), img, p, 100, 144); };
     paint();
     return c;
   }
   /** Draws one figure of a picture into a box, as big as fits. */
-  figure(g, img, p, x, y, w, h) {
-    const W = img.naturalWidth / p.n, H = img.naturalHeight, k = Math.min(w / W, h / H);
-    g.drawImage(img, W * p.i, 0, W, H, x + (w - W * k) / 2, y + (h - H * k) / 2, W * k, H * k);
+  figure(g, img, p, w, h) {
+    const [a, b, c, d] = part(p), iw = img.naturalWidth, ih = img.naturalHeight, W = iw * c, H = ih * d, k = Math.min(w / W, h / H);
+    g.drawImage(img, iw * a, ih * b, W, H, (w - W * k) / 2, (h - H * k) / 2, W * k, H * k);
   }
   open(i) {
     this.at = Math.max(0, Math.min(this.items.length - 1, i));
@@ -68,12 +72,12 @@ export class Pictures {
     const again = () => this.draw(), img = eye.picture(p.url, again) || eye.picture(p.thumb, again);
     if (!img) return;
     g.setTransform(k * z, 0, 0, k * z, this.view[0] * k, this.view[1] * k);
-    this.figure(g, img, p, 0, 0, w, h);
+    this.figure(g, img, p, w, h);
     const at = this.grid && p.place();
     if (!at) return;
-    const W = at.width / p.n, f = Math.min(w / W, h / at.height), left = (w - W * f) / 2, top = (h - at.height * f) / 2;
+    const [a, b, c, d] = part(p), W = at.width * c, H = at.height * d, f = Math.min(w / W, h / H), left = (w - W * f) / 2 - at.width * a * f, top = (h - H * f) / 2 - at.height * b * f;
     this.lines.hidden = false;
-    drawGrid(this.lines, this.view[0] + (left + (at.x - W * p.i) * f) * z, this.view[1] + (top + at.y * f) * z, ((at.k * f * z) / 100) * (SIZE / this.tall), this.tall * 100);
+    drawGrid(this.lines, this.view[0] + (left + at.x * f) * z, this.view[1] + (top + at.y * f) * z, ((at.k * f * z) / 100) * (SIZE / this.tall), this.tall * 100);
   }
   listen() {
     const { pane } = this, held = new Map(), place = (e) => { const r = pane.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };

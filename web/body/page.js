@@ -251,7 +251,14 @@ export function body(app) {
   function besides() {
     const r = run(), all = views(), places = r.places || {}, out = [];
     const measured = (name, n, i) => () => { const c = cut(name, n), f = c?.figures?.[i]; return f ? { width: c.width, height: c.height, k: f.h / SIZE, x: f.at[0] + f.w / 2, y: f.at[1] + f.h } : null; };
-    const put = (id, label, view, kind, { name, i, n }, place) => { const p = app.byName(name); if (p && !out.some((o) => o.id === id)) out.push({ id, label, view, kind, i, n, url: p.url, thumb: p.thumb, place: place || measured(name, n, i) }); };
+    // Only the figure that's asked for, with a little room; with one figure the whole picture.
+    const around = (name, n, i) => () => {
+      const c = n > 1 && cut(name, n), f = c?.figures?.[i], room = f && f.h * .05;
+      if (!f) return null;
+      const l = Math.max(0, f.at[0] - room), t = Math.max(0, f.at[1] - room), r = Math.min(c.width, f.at[0] + f.w + room), b = Math.min(c.height, f.at[1] + f.h + room);
+      return [l / c.width, t / c.height, (r - l) / c.width, (b - t) / c.height];
+    };
+    const put = (id, label, view, kind, { name, i, n }, place) => { const p = app.byName(name); if (p && !out.some((o) => o.id === id)) out.push({ id, label, view, kind, i, n, url: p.url, thumb: p.thumb, part: around(name, n, i), place: place || measured(name, n, i) }); };
     for (const v of VIEWS) if (all[v]) put(`${all[v].name}|${all[v].i}`, `${LABEL[v]}, plain`, v, "plain", all[v], () => {
       const c = cut(all[v].name, all[v].n), f = c?.figures?.[all[v].i], at = places[v];
       return f && at ? { width: c.width, height: c.height, k: at.k, x: f.at[0] + at.x, y: f.at[1] + at.y } : measured(all[v].name, all[v].n, all[v].i)();
@@ -288,7 +295,7 @@ export function body(app) {
     if (!stage.el.contains(barBox)) stage.el.append(barBox);
     const key = JSON.stringify([app.project, places, ready, ready.map((v) => all[v])]);
     if (keys.plates !== key) { keys.plates = key; stage.pictures(Object.fromEntries(ready.map((v) => [v, figure(all[v]).canvas])), places); if (!stage.moving && stage.S) stage.stand(); }
-    const list = JSON.stringify([app.project, items.map((p) => [p.id, p.label])]);
+    const list = JSON.stringify([app.project, items.map((p) => [p.id, p.label, p.part()])]);
     if (keys.list !== list) { keys.list = list; pictures.show(items); }
     pictures.tall = stage.body?.tall ?? SIZE;
     if (showPictures) requestAnimationFrame(() => pictures.draw());

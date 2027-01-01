@@ -4,7 +4,7 @@ Installing, upgrading and removing golem-studio, setting it up again after a ref
 it. Keep this in step with README.md and the guides in docs/. Using it is in the
 [README](README.md); models in [docs/MODELS.md](docs/MODELS.md).
 
-> **Status: v0.10.0 (InvokeAI 7), in active development.**
+> **Status: v0.11.0 (InvokeAI 7), in active development.**
 
 ## Installing
 
@@ -18,7 +18,7 @@ and Noto Sans otherwise.
    from the repo's Releases page.
 2. **Run it.** The release notes show the exact command next to the download:
    ```bash
-   bash ~/Downloads/golem-studio-install-0.10.0.sh
+   bash ~/Downloads/golem-studio-install-0.11.0.sh
    ```
    That's all there is to it: nothing to extract.
    - It verifies its own contents by checksum first, and refuses if the file is damaged.
@@ -74,12 +74,12 @@ the release notes, next to the download.
 
 | To… | Do |
 |---|---|
-| **Install**, or **upgrade** by hand | In a terminal: `bash ~/Downloads/golem-studio-install-0.10.0.sh` |
+| **Install**, or **upgrade** by hand | In a terminal: `bash ~/Downloads/golem-studio-install-0.11.0.sh` |
 | **Update** Golem Studio and everything under it | **Maintenance → Updates** |
 | Go back to the version before the last update | **Maintenance → Rollback** |
-| **Uninstall** (keeps models, images, and Invoke's settings and database) | **Maintenance → Uninstall**, or `bash ~/Downloads/golem-studio-install-0.10.0.sh --uninstall` |
+| **Uninstall** (keeps models, images, and Invoke's settings and database) | **Maintenance → Uninstall**, or `bash ~/Downloads/golem-studio-install-0.11.0.sh --uninstall` |
 | Also delete models / images / settings | In the Uninstall dialog, untick what to delete and type the phrase it asks for |
-| Check a downloaded installer isn't damaged | `bash ~/Downloads/golem-studio-install-0.10.0.sh --check` |
+| Check a downloaded installer isn't damaged | `bash ~/Downloads/golem-studio-install-0.11.0.sh --check` |
 
 **Installing** sets up the InvokeAI version this release was tested with (7.0.2), and the Golem
 Studio app. It downloads:
@@ -179,11 +179,13 @@ scripts/e2e-cpu.sh ~/.cache/golem-studio-e2e   # real install, models sync and i
 node tests/check-graphs.mjs <address>      # the page's jobs against a running InvokeAI (needs node)
 node tests/check-page.mjs <address> <dir>  # the page in a real browser (needs Playwright; cloud sessions have it)
 node tests/check-views.mjs <address> <dir> # the same for Matching views
+node tests/check-body.mjs <address> <dir>  # the same for the 3D body
 scripts/check-lock.sh                      # really install the CUDA packages in a temp folder,
                                            # hashes checked (~5 GB download, no graphics card needed)
 scripts/audit.py                           # known vulnerabilities in every package we ship
 scripts/lock.sh                            # after changing INVOKE_VERSION or TORCH_EXTRA in versions.env
 scripts/lock.sh --admin                    # after changing app/requirements.in (PySide6)
+scripts/three.sh                           # after changing THREE_VERSION in versions.env
 scripts/phosphor-map.py <npm package dir>  # after adding an icon to the app (app/qml/GolemStudio/Ph.js)
 scripts/release.sh [--prerelease]          # bump GOLEM_STUDIO_VERSION in versions.env first
 ```

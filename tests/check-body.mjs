@@ -1,7 +1,7 @@
 // Cloud sessions only (needs node and Playwright): go through the Body step in a real browser against a real, running InvokeAI, from
 // the drawn views to the downloaded GLB. The views are drawn here, from a body whose sliders are known, so the fit can be measured.
 // Use a throwaway root: it empties the page's boards first.
-//   node tests/check-body.mjs http://127.0.0.1:9190 <folder for screenshots> [a picture with four plain body views to use instead]
+//   node tests/check-body.mjs http://127.0.0.1:9190 <folder for screenshots> [a picture with four plain body views to use instead [woman]]
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
@@ -10,8 +10,8 @@ import { cover, posed } from "../web/body/fit.js";
 import { Builder, SIZE, plain } from "../web/body/shape.js";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
-const [base, out, sheet] = process.argv.slice(2);
-if (!out) { console.error("usage: node tests/check-body.mjs <InvokeAI address> <folder> [picture]"); process.exit(64); }
+const [base, out, sheet, who = "man"] = process.argv.slice(2);
+if (!out) { console.error("usage: node tests/check-body.mjs <InvokeAI address> <folder> [picture [woman]]"); process.exit(64); }
 mkdirSync(out, { recursive: true });
 let failed = 0;
 const say = (ok, what) => { console.log(`${ok ? "ok" : "NOT OK"}  ${what}`); if (!ok) failed += 1; };
@@ -93,7 +93,7 @@ if (!sheet) {
 await put(good);
 await open();
 say(await page.getByText("The views match each other.").count() === 0, "another picture is checked again");
-await page.getByText("A man's").click();
+await page.getByText(`A ${who}'s`).click();
 await page.getByText("Checking the views and making first tries").waitFor();
 await click("✕ Close");
 await page.waitForTimeout(1500);
@@ -227,7 +227,7 @@ await shot("approved");
 const [file] = await Promise.all([page.waitForEvent("download"), click("Download it as GLB")]), glb = `${out}/body.glb`;
 await file.saveAs(glb);
 const bytes = readFileSync(glb), json = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
-say(bytes.readUInt32LE(8) === bytes.length && json.skins[0].joints.length === m.bones.length && near(json.accessors[0].max[1], 1.8, .01) && near(json.accessors[0].min[1], 0, .01), `the GLB is ${Math.round(bytes.length / 1e5) / 10} MB, 1.80 m tall, with ${json.skins[0].joints.length} bones`);
+say(bytes.readUInt32LE(8) === bytes.length && json.skins[0].joints.length === m.bones.length && near(json.accessors[0].max[1], first.now.tall, .01) && near(json.accessors[0].min[1], 0, .01), `the GLB is ${Math.round(bytes.length / 1e5) / 10} MB, ${first.now.tall} m tall, with ${json.skins[0].joints.length} bones`);
 writeFileSync(`${out}/state.json`, JSON.stringify(await state()));
 say(JSON.stringify((await state()).done) === JSON.stringify((await state()).now), "what's approved is what was on screen");
 await page.reload();

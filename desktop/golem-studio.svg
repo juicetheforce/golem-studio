@@ -1,13 +1,14 @@
 <svg viewBox="618 619 812 812" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Golem Studio logo">
-  <!-- Golem Studio: the golem head from the logo, in the Lagoon colours. The page draws the same shapes in each
-       colour set (web/logo.js), and the tray draws a one-colour version (HEAD in app/golem_studio_admin/tray.py;
-       a test keeps them equal). -->
+  <!-- Golem Studio: the golem head from the logo, a G on top and an S on the side, in the Lagoon colours. The page
+       draws the same shapes in each colour set (web/logo.js), and the tray draws a one-colour version (HEAD in
+       app/golem_studio_admin/tray.py; a test keeps them equal). -->
   <defs><clipPath id="r"><rect x="618" y="619" width="812" height="812" rx="178"/></clipPath></defs><g clip-path="url(#r)">
-  <path d="M600 600h850v850H600z" fill="#0b1a26"/><g stroke-width="5" stroke-linejoin="round">
-  <path d="M776 827 1015 696 1291 798 1218 838 1041 772 949 823 1040 858 1065 845 1031 832 1075 808 1194 852 1053 931Z" fill="#c4f4ee" stroke="#c4f4ee" fill-rule="evenodd"/>
-  <path d="M696 874 717 862 846 910 887 971 910 980 956 950 1080 994 1099 1019V1182L1078 1191 948 1143 908 1084 887 1076 843 1105 714 1058 696 1035ZM769 922 822 941 856 986V1039L827 1058 762 1035 736 1000V942ZM975 997 1028 1016 1061 1061V1114L1032 1133 967 1110 941 1074V1018Z" fill="#45c4c6" stroke="#45c4c6" fill-rule="evenodd"/>
-  <path d="M736 1114 785 1132V1165L826 1180V1149L977 1207V1239L1013 1253V1222L1062 1240V1353L736 1223Z" fill="#45c4c6" stroke="#45c4c6" fill-rule="evenodd"/>
-  <path d="M1145 936 1323 838C1339 829 1351 839 1351 854V1163C1351 1180 1340 1201 1324 1210L1131 1317V1222L1145 1217V1140L1219 1118C1247 1108 1269 1066 1269 1030C1269 998 1249 982 1220 992L1145 1021Z" fill="#5b62c9" stroke="#5b62c9" fill-rule="evenodd"/>
-  <path d="M777 961 819 976V1019L777 1004ZM983 1036 1025 1051V1094L983 1079Z" fill="#45c4c6" stroke="#45c4c6" fill-rule="evenodd"/>
-  <path d="M1245 1045C1245 1067 1229 1088 1213 1088C1202 1088 1198 1079 1198 1068C1198 1046 1214 1025 1230 1025C1241 1025 1245 1034 1245 1045Z" fill="#5b62c9" stroke="#5b62c9" fill-rule="evenodd"/>
-  </g></g></svg>
+  <path d="M600 600h850v850H600z" fill="#0b1a26"/>
+  <path d="M776 827 1015 696 1291 798 1218 838 1041 772 949 823 1040 858 1065 845 1031 832 1075 808 1194 852 1053 931Z" fill="#c4f4ee" stroke="#c4f4ee" stroke-width="5" stroke-linejoin="round" fill-rule="evenodd"/>
+  <path d="M694 877 720 863 847 908 887 968 912 977 960 949 1102 1001V1175L1075 1190 948 1143 908 1086V1043L886 1036V1076L842 1106 718 1062 694 1033ZM736.7 939.3 764.3 922.7 826.7 943.3 852.3 977.7V1040.7L824 1057.7 761.7 1035 736.7 997.7ZM941.7 1014.3 969.3 997.7 1031.7 1018.3 1057.3 1052.7V1115.7L1029 1132.7 966.7 1110 941.7 1072.7Z" fill="#45c4c6" fill-rule="evenodd"/>
+  <path d="M736 1114 785 1132V1165L826 1180V1149L977 1207V1239L1013 1253V1222L1062 1240V1353L736 1223Z" fill="#45c4c6" stroke="#45c4c6" stroke-width="5" stroke-linejoin="round" fill-rule="evenodd"/>
+  <path d="M1129 943 1351 819.3 1351 955.3 1285 992.1 1285 928.1 1203 973.8 1203 973.8 1129 1015ZM1129 1105 1203 1063.8 1203 1063.8 1351 981.3 1351 1192.3 1129 1316 1129 1204 1129 1204 1229 1148.3 1229 1188.3 1279 1160.5 1279 1094.5 1129 1178Z" fill="#5b62c9" fill-rule="evenodd"/>
+  <path d="M1101 1052.6 1262 962.9 1262 1008.9 1101 1098.6Z" fill="#45c4c6" fill-rule="evenodd"/>
+  <path d="M777 961 819 976V1019L777 1004ZM983 1036 1025 1051V1094L983 1079Z" fill="#45c4c6" stroke="#45c4c6" stroke-width="5" stroke-linejoin="round" fill-rule="evenodd"/>
+  </g>
+</svg>

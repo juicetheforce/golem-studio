@@ -3,6 +3,15 @@
 One section per version, newest first, in plain words. The app's Updates page shows the sections
 newer than what's installed.
 
+## 0.11.0
+- Body: a new step that turns the plain views of a character into a 3D body you shape yourself. It first checks that
+  the views can be the same body, and names the one that can't. Then it makes a few first tries, and you pick one.
+- Change the body in the way that suits you: click a part and choose a version of it, pull points, grab the skin, or use
+  sliders. Your pictures, a grid and a see-through overlay of the character are next to it while you work.
+- See the body move before you approve it: idle, walk, run, arms up, squat and jump, kick, and sword swings.
+- Download the approved body as a GLB file with its skeleton inside, for Blender, Godot and most other programs.
+- The new icon: the golem wears its glasses, with a G on top and an S on the side.
+
 ## 0.10.0
 - Matching views: turns one picture of a character into the same character from the front, the back
   and both sides, first in the outfit and then as a plain body. You approve every picture on the way.
