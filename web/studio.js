@@ -1446,7 +1446,7 @@ function slot(p, label, remove) {
 
 /** Take what's painted out of the picture, whatever is in the box. A face or a picture to copy from has no part in it. */
 const eraseButton = (label) => button([el("span", {}, label), el("small", {}, "Fills it in to match what's around it")],
-  () => start("change", { prompt: ERASE_REQUEST, kind: "part", vary: 0, face: false, best: false, amount: 1, blank: false, caption: "", like: null }), { class: "two", disabled: sending });
+  () => start("change", { prompt: ERASE_REQUEST, kind: "part", vary: 0, face: false, best: false, amount: 1, blank: true, helper: false, caption: "", like: null }), { class: "two", disabled: sending });
 
 /** At the top of Edit: what says that the picture is ready. */
 function readyButton() {

@@ -173,7 +173,11 @@ const KEEP_SHAPE = " Keep its outline, pose and position exactly as they are.";
 // In front of a request when the painted part is hidden from the model.
 const FILL = "Picture 1 has an empty flat grey area. Fill that area completely, and continue everything around it without a seam. In it: ";
 
-// What the "Erase the painted area" button asks for.
+// What's asked for in that area when something is taken out. What was there isn't named: the model can't see it, and a word for it would bring it back.
+const NOTHING = "only what is around it, carried on: the same background, the same surfaces, folds, colours, light and brushwork. "
+  + "A shape that reaches into the area ends there the simplest, most natural way. No new object, no ornament and nothing that stands out.";
+
+// What the "Erase the painted area" button asks for, and how its tries are recognised.
 export const ERASE_REQUEST = "Remove what is in this area, as if it had never been there. Fill it by continuing what surrounds it: "
   + "the same surfaces, folds, background, colours, light and brushwork, with no visible seam. Add nothing new.";
 
@@ -515,7 +519,7 @@ export const RECIPES = {
       }
       let prompt = s.prompt.trim();
       if (like.length && !/\bpicture\s+2\b/i.test(prompt)) prompt += " Go by picture 2 for how it should look.";
-      if (s.blank) prompt = FILL + prompt;
+      if (s.blank) prompt = FILL + (s.prompt === ERASE_REQUEST ? NOTHING : prompt);
       if (s.amount < 1) prompt += KEEP_SHAPE;
       draw(g, s.face ? "qwen" : "flux", m, {
         prompt, caption: s.caption, helper: s.helper, best: s.best, w, h, start: 1 - s.amount,

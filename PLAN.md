@@ -601,6 +601,10 @@ API, everything about models in `web/recipes.js`, the same checks before a new I
 - **0.14.2, a plain body that is the character's own.** The words for the blank mannequin asked for a grey body suit and a hair bun, and nothing said whether it's a
   woman or a man, so a man in armour came out as a woman in a suit. Now the grey is the body itself, `whose` goes into the words and on to the base mesh, and the
   hair stays as it is. On the host: right 6 times out of 6 (3 grey, 3 in skin colour). Grey is a little better to shape from.
+  **Change it**, **Remove it** and **Erase the painted area** now hide the old part from the model (`blank`), which copied it back every time. Something taken out
+  isn't named in the words either (`NOTHING` in `recipes.js`). On the host: a hair bun gone 6 times out of 6, a hand changed 4 out of 4, arm bands gone 2 out of 2,
+  though the skin there came out uneven. A magenta area did no better than the grey one. Known: on a plain background the new area is 1 to 7 levels (of 255) darker.
+  Redraw one view empties the place in its own way and stays as it was.
 - **Side views, still open:** in these pictures the near arm reaches forward, where a true A-pose from the side would have it hang almost straight down.
 - **Wording (the maintainer's rule):** simple labels that say what the thing does; explanations go behind a "?".
 - **Waits, on purpose:** naming parts by itself, "Follow the steps", a painted finish for faces, anything 3D.

@@ -52,7 +52,7 @@ await page.route(/\/enqueue_batch$/, async (r) => {
   queued.push(structuredClone(body.batch));
   const made = n.settings.studio, step = VIEW_STEPS.find((s) => s.id === made.step), { width, height } = n.draw;
   for (const [id, node] of Object.entries(n)) {
-    if (/^(img_|crop_|canvas_|paste_|core_metadata)/.test(node.type)) continue;
+    if (/^(img_|crop_|canvas_|paste_|core_metadata)/.test(node.type) || id === "grey") continue;
     const same = { id, is_intermediate: node.is_intermediate, use_cache: node.use_cache };
     if (id !== "new") delete n[id];
     else if (made.recipe === "views") n[id] = { ...same, type: "img_resize", image: { image_name: await figure(width, height, step.views.length, step.id === "bodies") }, width, height, board: node.board };
@@ -146,6 +146,8 @@ await shot("painted");
 await page.locator("#tries").fill("2");
 await click("Remove it");
 await button("Open try 2").waitFor({ timeout: 30000 });
+const gone = queued.at(-1).graph.nodes;
+say(gone.shown && /only what is around it/.test(gone.words.prompt) && !/Remove what/.test(gone.words.prompt), "what's removed is hidden from the model, which would copy it");
 await shot("removed-tries");
 await click("Open try 2");
 await button("Use this front view").waitFor(); await page.waitForTimeout(600);
@@ -307,6 +309,7 @@ await click("Redraw: left side");
 await button("Open try 1").waitFor({ timeout: 30000 });
 const one = queued.at(-1).graph.nodes;
 say(/left side in full profile/.test(one.words.prompt) && one.like.image.image_name === (await state()).pick.front, "one view is redrawn with the front to go by");
+say(one.clear && !one.shown, "with an empty place, not a grey one");
 say(one.also.image.image_name === (await state()).pick.back && /nearest the camera: a machine arm\./.test(one.words.prompt) && !/nearest the camera: a red boot/.test(one.words.prompt), "and the back, and the parts of that side");
 const empty = await page.evaluate(async (name) => { const i = await createImageBitmap(await (await fetch(`/api/v1/images/i/${name}/full`)).blob()), c = new OffscreenCanvas(i.width, i.height), g = c.getContext("2d"); g.drawImage(i, 0, 0); return [.25, .75].map((x) => [...g.getImageData(i.width * x, i.height / 2, 1, 1).data].slice(0, 3)); }, one.clear.image.image_name);
 say(empty.some((c) => like(c, SKY)) && empty.some((c) => like(c, BODY)), "the model sees the sheet with that figure taken out");

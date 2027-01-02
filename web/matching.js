@@ -9,7 +9,7 @@
 // mine: step → [picture with small fixes that was put aside for another], used: step → the picture that was approved,
 // refs: step → [the person's own pictures to go by], boxes: step → picture → box, ask: step → what should be different,
 // whose: "Woman" or "Man" for the plain body, due: step → the batch that opens by itself when it's drawn }. The front view keeps its reference in `from` and `box`.
-import { VIEW_STEPS, BODIES, PROFILE,viewRequest, viewSides, viewWords, ERASE_REQUEST } from "./recipes.js";
+import { VIEW_STEPS, BODIES, PROFILE, viewRequest, viewSides, viewWords, ERASE_REQUEST } from "./recipes.js";
 import { $, el, upload, words as count } from "./base.js";
 import * as eye from "./view.js";
 import * as fix from "./fixes.js";
@@ -233,7 +233,7 @@ export function matching(app) {
     busy = "";
     app.drawSide();
   }
-  const change = (over = {}) => app.start("change", { prompt: S().ask.fix || "", kind: "part", vary: 0, face: false, best: false, amount: 1, blank: false, helper: false, caption: "", like: null, bigger: false, step: V.step, ...over });
+  const change = (over = {}) => app.start("change", { prompt: S().ask.fix || "", kind: "part", vary: 0, face: false, best: false, amount: 1, blank: true, helper: false, caption: "", like: null, bigger: false, step: V.step, ...over });
 
   const putDown = () => busyWith("Putting it down…", async () => {
     const { done, gap } = fix.putDown(floating);
@@ -264,7 +264,7 @@ export function matching(app) {
       await change({
         prompt: `Picture 1 is a character sheet with one empty place. Picture 2 shows the character from the front${back ? ", picture 3 from behind" : ""}. Fill the empty place with one figure of this same character, seen ${where}, `
           + `exactly as tall as the other figures in picture 1, head and feet on the same level as theirs. ${S().ask.redraw || ""} ${viewRequest("", ownWords(step, [all[nth()]]))}`,
-        marks: [fix.block(place)], clear: clear.image_name, like: whole(front), also: whole(back),
+        marks: [fix.block(place)], blank: false, clear: clear.image_name, like: whole(front), also: whole(back),
       });
     });
   }
@@ -492,7 +492,7 @@ export function matching(app) {
   function panel(step, p) {
     const painted = app.marks().some((m) => !m.e), pair = (...x) => el("div", { class: "pair" }, x);
     const said = app.message() ? el("p", { class: "note bad", role: "alert" }, app.message()) : null;
-    if (V.edit === "change") return [el("h3", {}, "Paint over the part"), area("want", "What should be there?", S().ask.fix || "", (v) => { S().ask.fix = v; }), said,
+    if (V.edit === "change") return [helped(el("h3", {}, "Paint over the part"), "Go a little past its edges. The AI can't see what was there, so describe all of the new part, its colors too."), area("want", "What should be there?", S().ask.fix || "", (v) => { S().ask.fix = v; }), said,
       pair(button("Change it", () => change(), { id: "go", disabled: !painted || app.sending() }), button("Remove it", () => change({ prompt: ERASE_REQUEST }), { disabled: !painted || app.sending() })), app.triesChoice()];
     if (V.edit === "move") return floating ? [helped(el("h3", {}, "Drag it where you want it"), "The top dot turns it. The corners resize it. If it left a gap in the figure, that gets filled in."), pair(button("Put it here", putDown, { class: "main" }), button("Cancel", () => { drop(); app.render(); }))]
       : [el("h3", {}, "Draw a loop around the part")];

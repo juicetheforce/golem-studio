@@ -505,6 +505,7 @@ await page.getByRole("button", { name: "Open try 4" }).waitFor({ timeout: 90000 
 const g4 = queued[0].graph.nodes;
 say(!g4.draw.denoising_start, "Erase always starts from nothing");
 say(g4.draw.type === "flux3_denoise" && /^Remove what is in this area/.test(g4.settings.positive_prompt) && !JSON.stringify(queued[0]).includes("briefs") && !JSON.stringify(queued[0]).includes("For this one"), "Erase asks for the painted area to be filled in, not for what is in the box");
+say(g4.shown && !g4.write && /only what is around it/.test(g4.words.prompt) && !/Remove what/.test(g4.words.prompt), "what's erased is hidden from the model, which would copy it");
 say(await tile("#family", "Erased").count() === 1 && await page.getByRole("button", { name: /^Erase it again/ }).isVisible(), "its tries are called Erased, and it can be done again");
 await shot("12d-erased");
 say(await page.locator("#behind").innerText() === "← Back to Edit", "Back says where it goes");

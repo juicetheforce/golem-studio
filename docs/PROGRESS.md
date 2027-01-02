@@ -172,7 +172,8 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   **Body turnaround**, whose words changed the same way and haven't drawn anything yet.
 - **0.14.2**, built 2027-01-02: the blank mannequin came out as a woman in a body suit for a man, because the words asked for the suit and never said whose body it
   is. New words and a choice (6 drawings on the host, all right; PLAN.md §18). To check on the host: the new **Blank mannequin**, its **Body turnaround**, and a
-  woman with long hair, which hasn't been drawn with these words yet.
+  woman with long hair, which hasn't been drawn with these words yet. Change it, Remove it and Erase the painted area also hide the old part from the model now,
+  which drew it again every time (12 drawings on the host, the old part gone in all of them). To check on the host: **Remove it** on a part of a plain body.
 - Asked for by the maintainer, to plan first: installing and running it on a computer without a desktop, with everything the app does from the command
   line. Missing so far: leaving out the app when installing, staying on after logging out and starting at boot (only for who chooses it; the default stays
   as it is), downloading the page's models and signing in to Hugging Face, changing settings, and printing the address.

@@ -227,6 +227,7 @@ matching them to anything. The request for each angle goes with any character. Y
 **Fixing something small**, so a picture that's nearly right doesn't have to be drawn again:
 
 - **Change or remove:** paint over it, then say what should be there, or press **Remove it**. Only the painted part changes.
+  The AI can't see what was there, so describe all of the new part, its colors too. Paint a little past the edges.
 - **Move:** draw a loop around a part and drag it. The top dot turns it, the corners resize it. If it leaves a gap in the
   figure, that gets filled in.
 - **Take from another try:** choose the try with the better part and paint over that part to bring it in.
