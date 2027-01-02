@@ -142,6 +142,8 @@ InvokeAI it had, or InvokeAI alone if that was the last thing you updated.
 - If it did, its database from the day of the update is put back, because an older InvokeAI may not read
   the newer one. Pictures made since then keep their files, but Golem Studio won't list them. The page
   says which of the two it is before you press.
+- `stay-on` and `start-at-boot` came with 0.17.0. Going back to an older version turns them off, because it
+  couldn't turn them off itself, and it puts the app back on a computer without a desktop.
 - Only one step back is kept. Rolling back twice brings the newer version back.
 
 ## Uninstalling

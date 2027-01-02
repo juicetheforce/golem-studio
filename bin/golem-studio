@@ -451,6 +451,21 @@ run_installer() {  # <file> <stop options> [<releases/id to go back to>]
   return "$rc"
 }
 
+# After a rollback to a version from before stay-on and start-at-boot (0.17.0): turn off what it can't show,
+# change or uninstall. Goes by the uninstaller that's there now, so a rollback that stopped before it
+# changed anything leaves the settings alone. This script still has its own functions in memory.
+drop_settings_it_lacks() {
+  local off=()
+  if grep -q remove_boot_unit "$GS_HOME/uninstall.sh" 2>/dev/null; then return 0; fi
+  if [[ -f $GS_UNIT_DIR/$GS_BOOT_UNIT ]]; then remove_boot_unit; off+=(start-at-boot); fi
+  if [[ -f $GS_LINGER_OURS ]]; then
+    if stop_lingering; then off+=(stay-on)
+    else warn "could not turn off staying on after logout; turn it off with: loginctl disable-linger $(id -un)"; fi
+  fi
+  (( ${#off[@]} )) || return 0
+  log "Turned off, because this version doesn't have it: ${off[*]}. InvokeAI stops when you log out."
+}
+
 # Back to the version before the last update: Golem Studio, with the InvokeAI it ran, if that's what
 # changed last; else InvokeAI alone.
 cmd_rollback() {
@@ -463,6 +478,7 @@ cmd_rollback() {
     local version; version=$(before VERSION)
     log "Going back to Golem Studio $version…"
     run_installer "$file" "${stop_opts[*]}" "$(before RELEASE)" || rc=$?
+    drop_settings_it_lacks               # also after a failure: it may have come after the files changed
     (( rc == 0 )) || exit "$rc"          # the installer has said why
     notify normal "Golem Studio rolled back" "Now on $version"
     return 0

@@ -205,6 +205,46 @@ installed() {
   called "systemctl --user disable golem-studio-boot.service"; called "loginctl disable-linger"
 }
 
+# before_0_17 <version> — an installer from before stay-on and start-at-boot: it leaves both alone.
+before_0_17() {
+  installer "$1"
+  local tree=$BATS_TEST_TMPDIR/tree-$1
+  sed -i '/remove_boot_unit/d; /stop_lingering/d' "$tree/uninstall.sh"
+  sed -i '/GS_BOOT_UNIT/d' "$tree/install.sh"
+  "$REPO/scripts/build-installer.sh" "$tree" "$INST" >/dev/null
+}
+
+@test "rollback to a version without stay-on and start-at-boot turns both off" {
+  before_0_17 0.9.0; bash "$INST" --no-app; echo "AUTO_SYNC_MODELS=0" >> "$H/config/golem-studio.conf"
+  installer 0.9.1; bash "$INST"
+  "$GS" config start-at-boot yes; [ -e "$BOOT" ]
+  run "$GS" rollback; echo "$output"
+  [ "$status" -eq 0 ]; [ "$(cat "$H/VERSION")" = 0.9.0 ]
+  [ ! -e "$BOOT" ] && [ ! -e "$STUB_DIR/linger" ] && [ ! -e "$H/state/stay-on" ]
+  called "systemctl --user disable golem-studio-boot.service"
+  [[ $output == *"doesn't have it: start-at-boot stay-on"* ]]
+}
+
+@test "rollback keeps them when the version has them, and when the rollback fails before changing anything" {
+  installed; installer 0.9.1; bash "$INST"; "$GS" config start-at-boot yes
+  run "$GS" rollback; echo "$output"
+  [ "$status" -eq 0 ]; [ -e "$BOOT" ] && [ -e "$STUB_DIR/linger" ]
+  [[ $output != *"Turned off"* ]]
+  # A kept installer that fails before it changes anything.
+  printf '#!/usr/bin/env bash\nexit 1\n' > "$H/installers/golem-studio-install-0.9.1.sh"
+  run "$GS" rollback
+  [ "$status" -eq 1 ]; [ -e "$BOOT" ] && [ -e "$STUB_DIR/linger" ]
+}
+
+@test "rollback to a version without them leaves lingering that was on before" {
+  before_0_17 0.9.0; bash "$INST" --no-app
+  touch "$STUB_DIR/linger"
+  installer 0.9.1; bash "$INST"; "$GS" config start-at-boot yes
+  run "$GS" rollback; echo "$output"
+  [ "$status" -eq 0 ]; [ ! -e "$BOOT" ] && [ -e "$STUB_DIR/linger" ]
+  ! called "loginctl disable-linger"
+}
+
 # --- the page's models -------------------------------------------------------------
 
 api_up() { installed; fake_invoke_api; echo '{"polls": 3}' > "$FAKE_API_STATE/downloads.json"; }

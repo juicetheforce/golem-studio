@@ -77,5 +77,6 @@ If the shell then says `golem-studio: command not found`, sign out and in again,
 | Uninstall, keeping models, pictures and settings | `golem-studio uninstall` |
 
 With `stay-on`, an update or a rollback goes on when the SSH connection is lost. Without it, a lost
-connection can stop one halfway; running the installer again repairs that. Every command is in
+connection can stop one halfway; running the installer again repairs that. A rollback to a version before
+0.17.0 turns `stay-on` and `start-at-boot` off and adds the app, because those versions don't know these options. Every command is in
 [COMMANDS.md](COMMANDS.md).
