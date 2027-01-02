@@ -121,6 +121,14 @@ export function takeOver(img, other, marks) {
   return base;
 }
 
+/** The picture with view `i` of `count` mirrored in its place, so that figure faces the other way. */
+export function turned(img, i, count) {
+  const c = canvasOf(img), g = pen(c), { width: W, height: H } = c, x = Math.round((i * W) / count), w = Math.round(((i + 1) * W) / count) - x, old = canvasOf(img);
+  g.translate(2 * x + w, 0); g.scale(-1, 1);
+  g.drawImage(old, x, 0, w, H, x, 0, w, H);
+  return c;
+}
+
 /** The picture with a rectangle emptied to the plain background. */
 export function emptied(img, [x, y, w, h]) {
   const c = canvasOf(img), g = pen(c), W = c.width;

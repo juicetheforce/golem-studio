@@ -230,7 +230,9 @@ matching them to anything. The request for each angle goes with any character. Y
   figure, that gets filled in.
 - **Take from another try:** choose the try with the better part and paint over that part to bring it in.
 - **Redraw one view**, where a picture has more than one: the others stay as they are.
-- **Swap the two sides:** for when the picture named **Left side** really shows the character's right side. That happens.
+- **Turn one around**, for side views: mirrors one figure in its place, for when it faces the wrong way. Nothing is drawn again. The
+  left side should face the left edge of the picture, and the right side the right edge.
+- **Swap the two sides:** only changes the names, for when the picture named **Left side** really shows the character's right side. That happens.
 
 **Lines** splits the figure in eight equal parts from head to feet, to compare the views. With more than one figure in a picture it
 also says how much their heights differ.

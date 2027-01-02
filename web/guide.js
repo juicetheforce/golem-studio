@@ -17,6 +17,7 @@ const PARTS = [
     "Not right yet? Press Try again, or write what should be different and press Redraw. Fix what's small, then press the button that says Use this.",
     "Back view and Side views follow the front view. Do you have a picture of the back or a side? Click it in the row below, and that view follows it too.",
     "Look at every view for parts that changed sides.",
+    "The left side should face left, and the right side should face right. If one doesn't, press Turn one around.",
   ]],
   ["plain", "3. Body reference", [
     "Plain body: the same character without the outfit. Blank mannequin is the easiest to shape and to dress later.",

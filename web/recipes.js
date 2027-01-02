@@ -186,9 +186,15 @@ const angle = (where, pose) => `The same character as in picture 1, seen from ${
 // `seen` finds it in the first sentence of a request, also in one from before 0.12.0.
 export const ANGLES = {
   behind: { label: "Behind", seen: /^[^.]*\bdirectly behind\b/, request: angle("directly behind", "facing away from the camera, the face not visible.") },
-  left: { label: "Left side", seen: /^[^.]*\bleft side\b/, request: angle("the character's left side, in full profile", "the left arm and left leg nearest the camera.") },
-  right: { label: "Right side", seen: /^[^.]*\bright side\b/, request: angle("the character's right side, in full profile", "the right arm and right leg nearest the camera.") },
+  left: { label: "Left side", seen: /^[^.]*\bleft side\b/, request: angle("the character's left side, in full profile", "facing the left edge of the picture, the left arm and left leg nearest the camera.") },
+  right: { label: "Right side", seen: /^[^.]*\bright side\b/, request: angle("the character's right side, in full profile", "facing the right edge of the picture, the right arm and right leg nearest the camera.") },
   front: { label: "Front", seen: /^[^.]*\bdirectly in front\b/, request: angle("directly in front", "facing the camera.") },
+};
+
+/** How a side is asked for. Without the way it faces, both sides of a pair tend to come out facing the same way. */
+export const PROFILE = {
+  "Left side": "from the character's left side in full profile, the nose and the toes pointing to the LEFT edge of the picture",
+  "Right side": "from the character's right side in full profile, the nose and the toes pointing to the RIGHT edge of the picture",
 };
 
 // Turnaround: one character from the front, the back and both sides, first dressed and then as a plain body. Each step
@@ -207,15 +213,15 @@ export const VIEW_STEPS = [
       + "copy the outfit, every armour piece, its shape, size and place, and the colours from picture 1. Take the pose, the height and the size in the picture from picture 2. No cape and no loose cloth." } },
   { id: "sides", stage: "views", name: "Side views", about: "Left and right", one: "pair of side views", many: "pairs of side views", from: ["front", "back"], w: 1024, h: 1024, views: ["Left side", "Right side"],
     words: "The character from picture 1, whose back is picture 2, drawn two times next to each other, both exactly the same height, heads and feet on the same level. "
-      + "On the left: seen from the character's left side in full profile. On the right: seen from the character's right side in full profile. "
+      + `On the left: seen ${PROFILE["Left side"]}. On the right: seen ${PROFILE["Right side"]}. The two figures stand back to back and face away from each other. `
       + "The same outfit, each piece on the same side of the body, and the same painted style. No cape and no loose cloth.",
-    own: { words: (step, n) => `${step.words} ${n > 1 ? "Pictures 3 and 4 show" : "Picture 3 shows"} the same character from the side: copy from there how the outfit looks on that side.` } },
+    own: { words: (step, n) => `${step.words} ${n > 1 ? "Picture 3 and picture 4 show" : "Picture 3 shows"} the same character once more: copy from there how the outfit looks, but not the pose or the way it faces.` } },
   { id: "body", stage: "plain", name: "Plain body", about: "Without the outfit", one: "body", many: "bodies", from: ["front"], w: 1024, h: 1536, views: ["Front"],
     words: "The same character as in picture 1 in exactly the same place, pose, height and body proportions, seen from directly in front. The same face and the same painted style.",
     own: { words: (step) => `${step.words} Picture 2 shows the same character's body: take the build and the shape of the body from there.` } },
   { id: "bodies", stage: "plain", name: "Body turnaround", about: "Front, sides and back", one: "body turnaround", from: ["body"], w: 2048, h: 1024, views: ["Front", "Left side", "Back", "Right side"],
     words: "A character turnaround sheet: the same character as in picture 1 drawn four times next to each other in one row, all exactly the same height and the same body proportions, "
-      + "heads and feet on the same level. From left to right: from the front, from the character's left side in full profile, from directly behind, from the character's right side in full profile. "
+      + `heads and feet on the same level. From left to right: from the front; ${PROFILE["Left side"]}; from directly behind; ${PROFILE["Right side"]}. `
       + "Dressed exactly as in picture 1, in the same painted style.",
     own: { words: (step) => `${step.words} Picture 2 shows the same body from another side: take its shapes from there.` } },
 ];

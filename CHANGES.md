@@ -3,6 +3,12 @@
 One section per version, newest first, in plain words. The app's Updates page shows the sections
 newer than what's installed.
 
+## 0.14.1
+- Side views ask for the left side facing left and the right side facing right. Before, both often came out facing the same way.
+  The body turnaround, Redraw one view and Another angle ask for it too.
+- Turn one around, in Side views and Body turnaround, mirrors a side that faces the wrong way. Nothing is drawn again.
+- Using your picture of the front or the back for the Side views no longer tells the model that it shows the character from the side.
+
 ## 0.14.0
 - The stages have the names game studios use: Concept art, Turnaround, Body reference, Base mesh & rig, Animation. Matching views is now
   Turnaround (your character from the front, the back and both sides) and Body reference (the body under the outfit).

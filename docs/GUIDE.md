@@ -79,6 +79,8 @@ Then it goes the same way: **Try again** or **Redraw**, fix what's small, and pr
 
 - **Something changed sides.** That's the most common mistake. Try again, or fix the part. If only the two sides are the wrong way round, press
   **Swap the two sides**.
+- **Both sides face the same way.** The left side should face left and the right side should face right. Press **Turn one around** and choose
+  the one that's wrong.
 - **The heights differ.** **Lines** shows it.
 - **The feet or the top of the head are cut off.** Try again.
 
