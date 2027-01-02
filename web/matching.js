@@ -29,16 +29,20 @@ export function matching(app) {
   const run = () => {
     const all = S().projects, id = app.project;
     all[id] ??= {};
-    return (all[id].views ??= { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), step: "front", from: null, box: null, who: "", words: {}, kind: "blank", sets: {}, pick: {}, swapped: [], used: {} });
+    const r = (all[id].views ??= { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), step: "front", from: null, box: null, who: "", words: {}, kind: "blank", sets: {}, pick: {}, swapped: [], used: {} });
+    r.used ??= { ...r.pick };                                // before 0.14.0 picking one was enough to approve it
+    return r;
   };
   const stepOf = (id = V.step) => VIEW_STEPS.find((s) => s.id === id) || null;
   /** The steps of one of the two stages, or all of them; and the stage a step is in. The finished pictures are the end of the second. */
   const inStage = (stage) => VIEW_STEPS.filter((s) => !stage || s.stage === stage);
   const stageAt = (id = V.step) => (id === "done" ? "plain" : stepOf(id)?.stage || "views");
-  const picked = (id) => app.byName(id === "character" ? run().from : run().pick[id]);
-  /** Whether the picture of a step was approved. Before 0.14.0 picking one was enough, so a run without the list counts them all. */
-  const approvedIn = (r, id) => !!app.byName(r.pick[id]) && (!r.used || !!r.used[id]);
-  const ready = (step) => step.from.every((id) => (id === "character" ? !!picked(id) : approvedIn(run(), id)));
+  /** The picture of a step that's open to look at and change. */
+  const picked = (id) => app.byName(run().pick[id]);
+  /** The picture of a step that was approved, which is what everything after it goes by. It stays that one while another is tried. */
+  const approvedIn = (r, id) => app.byName(id === "character" ? r.from : (r.used || r.pick)[id]);
+  const approved = (id) => approvedIn(run(), id);
+  const ready = (step) => step.from.every((id) => !!approved(id));
 
   // --- the pictures a view goes by -----------------------------------------------------------------------
 
@@ -51,7 +55,7 @@ export function matching(app) {
     (((r.boxes ??= {})[step.id] ??= {})[name]) = box;
   }
   /** What's on the stage at the references: the one chosen last, or else the view this one is drawn from. */
-  const firstShown = (step) => app.byName(refsOf(step).at(-1)) || picked(step.from[0]);
+  const firstShown = (step) => app.byName(refsOf(step).at(-1)) || approved(step.from[0]);
   /** Whether the references are on screen: always before the first picture of a step, and when they're asked for. */
   const atRefs = () => V.tool === "views" && !!stepOf() && !V.one && !V.batch && !V.open && (V.ref || !itemsOf(V.step).length);
   /** One of the kept pictures was clicked: the open step goes by it. Clicked again while it's on screen, it doesn't any more. */
@@ -131,7 +135,7 @@ export function matching(app) {
     if (!r.from || !app.byName(r.from)) { r.from = name || null; r.box = null; r.step = "front"; }
     const at = stepOf(r.step), here = inStage(stage);
     if (stage && stageAt(r.step) !== stage) { show((here.find((s) => !approvedIn(r, s.id)) || here[0]).id); return; }
-    show(r.step === "done" && VIEW_STEPS.every((s) => picked(s.id)) ? "done" : at && (ready(at) || r.sets[at.id]) ? at.id : "front");
+    show(r.step === "done" && VIEW_STEPS.every((s) => approvedIn(r, s.id)) ? "done" : at && (ready(at) || r.sets[at.id]) ? at.id : "front");
   }
   /** Begin with this picture. */
   function choose(name) {
@@ -166,7 +170,7 @@ export function matching(app) {
   function settings(id = V.step, different = "") {
     const step = stepOf(id) || VIEW_STEPS[0];
     const as = (p, box) => p && { name: p.name, width: p.width, height: p.height, ...(box ? { box: px(box, p) } : {}) };
-    const mine = refsOf(step).map((n) => as(app.byName(n), boxOf(step, n))), base = step.from.filter((f) => f !== "character").map((f) => as(picked(f)));
+    const mine = refsOf(step).map((n) => as(app.byName(n), boxOf(step, n))), base = step.from.filter((f) => f !== "character").map((f) => as(approved(f)));
     const pictures = (step.own?.first ? [...mine, ...base] : [...base, ...mine]).filter(Boolean), change = different.trim().replace(/[.\s]+$/, "");
     return { step: step.id, w: step.w, h: step.h, pictures, madeFrom: base[0], prompt: viewRequest(wordsOf(step), `${ownWords(step)}${change ? ` Most important: ${change}.` : ""}`) };
   }
@@ -184,8 +188,7 @@ export function matching(app) {
     const i = VIEW_STEPS.findIndex((s) => s.id === V.step), next = VIEW_STEPS[i + 1], p = app.current(), r = run();
     // Back can show the picture from before a small fix. What's on screen is what gets approved.
     if (r.pick[V.step] !== p.name) { keepMine(V.step); r.pick[V.step] = p.name; }
-    r.used ??= Object.fromEntries(Object.keys(r.pick).map((id) => [id, true]));
-    r.used[V.step] = true;
+    r.used[V.step] = p.name;
     app.save();
     app.keepUsed([p]);
     show(next ? next.id : "done");
@@ -246,9 +249,9 @@ export function matching(app) {
     await saveNew(done, "Part from another try");
   });
   function redraw() {
-    const p = app.current(), step = stepOf(), all = viewsOf(p, step), w = 1 / all.length, front = picked(step.id === "bodies" ? "body" : "front");
+    const p = app.current(), step = stepOf(), all = viewsOf(p, step), w = 1 / all.length, front = step.id === "front" ? p : approved(step.id === "bodies" ? "body" : "front");
     const where = { Front: "from directly in front", Back: "from directly behind, facing away from the camera", "Left side": "from the character's left side in full profile", "Right side": "from the character's right side in full profile" }[all[nth()]];
-    const back = step.id === "sides" ? picked("back") : null, whole = (q) => q && { name: q.name, width: q.width, height: q.height, box: { x_min: 0, y_min: 0, x_max: q.width, y_max: q.height } };
+    const back = step.id === "sides" ? approved("back") : null, whole = (q) => q && { name: q.name, width: q.width, height: q.height, box: { x_min: 0, y_min: 0, x_max: q.width, y_max: q.height } };
     const place = [nth() * w, 0, w, p.height / p.width];
     const here = staying();
     return busyWith("Starting…", async () => {
@@ -405,13 +408,13 @@ export function matching(app) {
 
   const steps = (stage) => {
     const done = progress(stage), now = V.tool === "angle" ? "front" : V.step;
-    return inStage(stage).map((s, i) => app.stepButton({ name: s.name, about: s.about, thumb: picked(s.id)?.thumb, done: done[i], now: now === s.id, disabled: s.id !== "front" && !itemsOf(s.id).length && !ready(s) }, i, () => show(s.id)));
+    return inStage(stage).map((s, i) => app.stepButton({ name: s.name, about: s.about, thumb: (approved(s.id) || picked(s.id))?.thumb, done: done[i], now: now === s.id, disabled: s.id !== "front" && !itemsOf(s.id).length && !ready(s) }, i, () => show(s.id)));
   };
   /** The run of the open task, without starting one. */
   const sofar = () => S().projects[app.project]?.views;
   /** Whether anything was drawn or picked yet, in all or in one of the stages. */
   const begun = (stage) => { const r = sofar(); return !!r && [...Object.keys(r.sets), ...Object.keys(r.pick)].some((id) => !stage || stageAt(id) === stage); };
-  const progress = (stage) => inStage(stage).map((s) => !!sofar() && approvedIn(sofar(), s.id));
+  const progress = (stage) => inStage(stage).map((s) => !!sofar() && !!approvedIn(sofar(), s.id));
   /** What comes before what's on screen: the other tries of an open picture, what it was drawn from, or else the step before. */
   function behind() {
     const i = VIEW_STEPS.findIndex((s) => s.id === V.step), before = V.step === "done" ? VIEW_STEPS.at(-1) : VIEW_STEPS[i - 1];
@@ -512,10 +515,11 @@ export function matching(app) {
       busy ? el("p", { role: "status" }, busy) : open ? el("div", { class: "panel" }, open) : null,
       many ? helped(button("Swap the two sides", swap), "For when the picture named “Left side” really shows the character's right side.") : null,
       gap === null || gap === undefined ? null : el("p", { class: "why" }, gap < 0.1 ? "All figures are the same height." : `The heights differ by ${gap}%.`),
-      el("div", { class: "stack end" }, button(`Use this ${step.one}`, use, { class: "main", disabled: !!floating || !!busy || app.sending() }), button("Download", () => app.download([p]))),
+      el("div", { class: "stack end" }, button(`Use this ${step.one}`, use, { class: "main", disabled: !!floating || !!busy || app.sending(),
+        ...(approved(step.id) && approved(step.id).name !== p.name ? { title: `Until you click this, the ${step.one} you chose before stays in use.` } : {}) }), button("Download", () => app.download([p]))),
     ];
   }
-  const finals = () => VIEW_STEPS.map((s) => picked(s.id)).filter(Boolean);
+  const finals = () => VIEW_STEPS.map((s) => approved(s.id)).filter(Boolean);
   function sideDone() {
     return [el("h2", {}, "Your reference is ready"), el("p", {}, "The pictures are kept in this task."),
       button("Make the base mesh", () => app.openBody(), { class: "main" }),
@@ -527,18 +531,18 @@ export function matching(app) {
     useRef, atRefs, uses: (name) => !!stepOf() && refsOf(stepOf()).includes(name),
     /** The picture of the character that the front view is drawn from. */
     character: () => sofar()?.from || null,
-    pictures: () => { const v = sofar(); return v ? [v.from, ...Object.values(v.pick), ...Object.values(v.refs || {}).flat()].filter(Boolean) : []; },
+    pictures: () => { const v = sofar(); return v ? [...new Set([v.from, ...Object.values(v.pick), ...Object.values(v.used || {}), ...Object.values(v.refs || {}).flat()])].filter(Boolean) : []; },
     tries: () => (stepOf() && !V.open && !atRefs() ? { id: null, recipe: "views", items: itemsOf(V.step) } : null),
     begun, progress, behind, left: (stage) => { const done = progress(stage); return inStage(stage).filter((_, i) => !done[i]).map((s) => s.name); },
     stage: () => stageAt(),
     stepName: () => (V.step === "done" ? "the finished pictures" :(stepOf() || VIEW_STEPS[0]).name),
     /** The approved plain body, for the 3D body: { name, views: what it shows from left to right }. */
-    sheet: () => { const s = ["bodies", "body"].map((id) => stepOf(id)).find((v) => picked(v.id)), p = s && picked(s.id); return p ? { name: p.name, views: viewsOf(p, s).map((v) => SIDE[v]) } : null; },
+    sheet: () => { const s = ["bodies", "body"].map((id) => stepOf(id)).find((v) => approved(v.id)), p = s && approved(s.id); return p ? { name: p.name, views: viewsOf(p, s).map((v) => SIDE[v]) } : null; },
     /** Every other approved picture, one entry for each view in it: { label, name, i, n, view }. */
-    approved: () => [...(picked("character") ? [{ label: "Your picture", name: run().from, i: 0, n: 1, view: null }] : []),
-      ...["front", "back", "sides"].flatMap((id) => { const p = picked(id), all = p ? viewsOf(p, stepOf(id)) : []; return all.map((v, i) => ({ label: v, name: p.name, i, n: all.length, view: SIDE[v] })); })],
+    approved: () => [...(approved("character") ?[{ label: "Your picture", name: run().from, i: 0, n: 1, view: null }] : []),
+      ...["front", "back", "sides"].flatMap((id) => { const p = approved(id), all = p ? viewsOf(p, stepOf(id)) : []; return all.map((v, i) => ({ label: v, name: p.name, i, n: all.length, view: SIDE[v] })); })],
     cursor: () => (V.edit === "move" || (atRefs() && refsOf(stepOf()).includes(app.current()?.name)) ? "pick" : "hand"),
-    done: () => (V.step === "done" ? el("div", { class: "finals" }, VIEW_STEPS.filter((s) => picked(s.id)).map((s) => el("figure", { style: `flex:${s.w / s.h}` }, el("img", { src: picked(s.id).url, alt: s.name }), el("figcaption", {}, s.name)))) : null),
+    done: () => (V.step === "done" ? el("div", { class: "finals" }, VIEW_STEPS.filter((s) => approved(s.id)).map((s) => el("figure", { style: `flex:${s.w / s.h}` }, el("img", { src: approved(s.id).url, alt: s.name }), el("figcaption", {}, s.name)))) : null),
     side: () => {
       const step = stepOf(), p = app.current();
       if (V.step === "done") return sideDone();

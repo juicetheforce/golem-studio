@@ -214,7 +214,8 @@ Side views can have two. Your pictures are used together with the views you appr
 
 Nothing is drawn until you press **Make the …**. You get one picture, which opens when it's done. Press **Try again** for another, or write what should be
 different and press **Redraw**. The ones before it stay: **← Back to the tries** has them all. Fix what's small, and press
-**Use this …**. You can go back to any step; what you made later stays. At the end, **Make the base mesh** goes on to the next stage,
+**Use this …**. You can go back to any step; what you made later stays. If you try a view again there, the one you chose before stays
+in use until you press **Use this …** on the new one. At the end, **Make the base mesh** goes on to the next stage,
 and **Download** saves the five pictures.
 
 **I already have a body reference**, in Front view and in Plain body, skips the drawing: it opens Base mesh & rig, where you choose your own

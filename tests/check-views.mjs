@@ -347,6 +347,23 @@ const allDone = "✓ Concept art Done|✓ Turnaround Done|✓ Body reference Don
 say(await stageLine() === allDone, "both stages are done, and the base mesh is open");
 await click("← Back to Body turnaround");
 await button("Use this body turnaround").waitFor();
+// Another try of a view that was approved: everything goes by the approved one until the new one is used.
+const frontWas = (await state()).used.front, drawnFrom = () => Object.values(queued.at(-1).graph.nodes).map((n) => n.image?.image_name);
+await click("Turnaround"); await click("Front view");
+await button("Use this front view").waitFor();
+await button(/^(Try again|Redraw)$/).click(); await page.getByText(/^Drawing 1 /).waitFor();
+await click("Back view");                                  // it comes in while another step is open
+await button("Use this back view").waitFor(); await page.waitForTimeout(4000);
+await click("Front view"); await button("Use this front view").waitFor(); await settled();
+const frontNew = (await state()).pick.front;
+say(frontNew !== frontWas && (await state()).used.front === frontWas && await stageLine() === allDone, "another try of an approved view opens, and doesn't count as approved");
+await click("Back view"); await button("Use this back view").waitFor();
+await button(/^(Try again|Redraw)$/).click(); await page.getByText(/^Drawing 1 /).waitFor(); await button("Use this back view").waitFor({ timeout: 30000 }); await settled();
+say(drawnFrom().includes(frontWas) && !drawnFrom().includes(frontNew), "the back is still drawn from the approved front");
+await click("Front view"); await button("Use this front view").waitFor(); await click("Use this front view"); await settled();
+say((await state()).used.front === frontNew, "until the new one is used");
+await click("Body reference"); await click("Body turnaround");
+await button("Use this body turnaround").waitFor();
 // Back through every step of the stage, up to the first stage.
 const names = [];
 for (let i = 0; i < 20 && !await page.getByText("What should change?").isVisible(); i++) { names.push((await page.locator("#behind").innerText()).replace("← Back to ", "")); await page.locator("#behind").click(); await page.waitForTimeout(300); }
