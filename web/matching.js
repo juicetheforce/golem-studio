@@ -8,7 +8,7 @@
 // S.projects[<project>].views: { id, step, from, box, who, left, right, words, kind, sets: step → [batch], pick: step → picture, swapped: [picture],
 // mine: step → [picture with small fixes that was put aside for another], used: step → the picture that was approved,
 // refs: step → [the person's own pictures to go by], boxes: step → picture → box, ask: step → what should be different,
-// due: step → the batch that opens by itself when it's drawn }. The front view keeps its reference in `from` and `box`.
+// whose: "Woman" or "Man" for the plain body, due: step → the batch that opens by itself when it's drawn }. The front view keeps its reference in `from` and `box`.
 import { VIEW_STEPS, BODIES, PROFILE,viewRequest, viewSides, viewWords, ERASE_REQUEST } from "./recipes.js";
 import { $, el, upload, words as count } from "./base.js";
 import * as eye from "./view.js";
@@ -164,7 +164,7 @@ export function matching(app) {
   /** What the person said that goes with the words of a step, for these of its views. */
   const ownWords = (step, views = step.views) => {
     const r = run();
-    return bare(step) ? (r.kind === "own" ? r.own || "" : BODIES[r.kind].words) : `${r.who} ${viewSides(views, r.left, r.right)}`;
+    return bare(step) ? `${r.whose ? `The character is a ${r.whose.toLowerCase()}. ` : ""}${r.kind === "own" ? r.own || "" : BODIES[r.kind].words}` :`${r.who} ${viewSides(views, r.left, r.right)}`;
   };
   /** What a step asks for. `different`: what should change from the picture before. */
   function settings(id = V.step, different = "") {
@@ -436,7 +436,8 @@ export function matching(app) {
   function wordsBox(step) {
     const r = run(), now = wordsOf(step);
     return [
-      step.id === "body" || step.id === "bodies" ? [
+      bare(step) ? [
+        choices("whose", "Whose body is it?", [["Woman", "A woman's"], ["Man", "A man's"]], r.whose, (v) => { r.whose = v; app.save(); app.drawSide(); }, "An outfit can hide the body. Without this the AI has to guess. Base mesh & rig starts with the same answer."),
         choices("kind", "Body", Object.entries(BODIES).map(([k, b]) => [k, b.label]), r.kind, (v) => { r.kind = v; app.save(); app.drawSide(); }, "Blank mannequin is the easiest to shape and dress in 3D. Every choice draws an adult."),
         r.kind === "own" ? area("own", "What should the body look like?", r.own || "", (v) => { r.own = v; }) : null] : area("who", "What does the character look like?", r.who, (v) => { r.who = v; }, WHO,
           "One or two sentences about how they look, not a name or a life story. Say what is easy to get wrong, such as the hair, the clothes or bare feet. You can leave it empty: the picture says the rest."),
@@ -546,6 +547,8 @@ export function matching(app) {
     begun, progress, behind, left: (stage) => { const done = progress(stage); return inStage(stage).filter((_, i) => !done[i]).map((s) => s.name); },
     stage: () => stageAt(),
     stepName: () => (V.step === "done" ? "the finished pictures" :(stepOf() || VIEW_STEPS[0]).name),
+    /** "Woman" or "Man", if that was said for the plain body. */
+    whose: () => sofar()?.whose || null,
     /** The approved plain body, for the 3D body: { name, views: what it shows from left to right }. */
     sheet: () => { const s = ["bodies", "body"].map((id) => stepOf(id)).find((v) => approved(v.id)), p = s && approved(s.id); return p ? { name: p.name, views: viewsOf(p, s).map((v) => SIDE[v]) } : null; },
     /** Every other approved picture, one entry for each view in it: { label, name, i, n, view }. */

@@ -318,11 +318,14 @@ say(await page.locator("#stages [aria-current=step]").getAttribute("aria-label")
 // The body.
 await made("Make the body", "body");
 say(/mannequin/.test(queued.at(-1).graph.nodes.words.prompt) && !/gold armour/.test(queued.at(-1).graph.nodes.words.prompt), "the plain body is a blank mannequin, without the outfit's words");
+say(/not a suit/.test(queued.at(-1).graph.nodes.words.prompt) && !/body suit|small bun/.test(queued.at(-1).graph.nodes.words.prompt) && !/The character is a (wo)?man\./.test(queued.at(-1).graph.nodes.words.prompt), "not in a suit, and nobody guesses whose body it is");
 await click("← Back to the reference");
+await page.getByText("A man's", { exact: true }).click();
+await shot("whose-body");
 await page.getByText("Your own words").click();
 await page.getByLabel("What should the body look like?").fill("Covered in scales.");
 await made("Make another body", "body");
-say(/Covered in scales\. The character is an adult/.test(queued.at(-1).graph.nodes.words.prompt), "or what the person says, still an adult");
+say(/The character is a man\. Covered in scales\. The character is an adult/.test(queued.at(-1).graph.nodes.words.prompt), "or what the person says, still an adult, and a man once that was said");
 await click("← Back to the tries");
 say(await page.getByRole("button", { name: /^Open try/ }).count() === 2, "and the first body is still there");
 await shot("body-tries");
@@ -383,6 +386,9 @@ for (let i = 0; i < 20 && !await page.getByText("What should change?").isVisible
 say(names.filter((n) => !/^the /.test(n)).join() === "Plain body,Side views,Back view,Front view,Edit" && names.filter((n) => n === "the reference").length === 5, `Back goes through the steps one by one (${names.join(", ")})`);
 say(await stageLine() === allDone, "and nothing closes on the way");
 say(await page.locator("#family").isVisible() && await button("Edit").getAttribute("aria-pressed") === "true" && await button("Go on to Turnaround").isVisible(), "Edit has the picture it all began with");
+await click("Base mesh & rig");
+say(await page.getByRole("radio", { name: "A man's" }).isChecked(), "the base mesh starts with whose body it is");
+await click("Concept art"); await settled();
 await page.getByText("About this picture").click();
 await page.context().grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
 const name = await page.locator(".file-name").innerText();

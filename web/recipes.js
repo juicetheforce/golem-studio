@@ -231,13 +231,17 @@ const VIEW_ALWAYS = "The character is an adult and stands upright and relaxed in
   + "both arms straight and held away from the body, pointing down at 45 degrees, hands open and empty, fingers slightly spread. "
   + "Eye-level camera far away, no perspective, like a technical drawing. The whole body is visible from the top of the head to the soles of the feet, with empty space above and below. "
   + "Plain flat light grey background, soft even light, no floor, no shadow, no text.";
-/** How the plain body is drawn. "own" takes the words from the person. */
+const BARE = "Both arms and both legs are ordinary human ones. The hair stays as it is in picture 1; only hair that covers the neck or the shoulders is tied back.";
+const BUILD = "The build is exactly that of the character in picture 1, and the muscles show clearly. No clothing, no armour, no metal, no shoes.";
+const SMOOTH = "plain and featureless at the chest and between the legs like a shop-window mannequin";
+/** How the plain body is drawn. "own" takes the words from the person. Asking for a suit gives a suit, and hides the build. */
 export const BODIES = {
-  blank: { label: "Blank mannequin", words: "The character wears one plain, opaque, seamless, skin-tight, matte medium grey full body suit, like the smooth unpainted base body of a game character "
-    + "or a shop-window mannequin: no neckline, no seams, no hems, no folds, no pattern and no shine. No armour, no metal, no cloth and no shoes. Both arms and both legs are ordinary human ones. "
-    + "Long hair is tied up in a tight, small bun, so the neck, shoulders and back are visible." },
+  blank: { label: "Blank mannequin", words: "Drawn as a smooth, unpainted figure, the base body a 3D artist models before adding clothes: the whole body is one even, matte, medium grey surface like clay, "
+    + `${SMOOTH}. This grey is the body itself and not a suit: no neckline, no collar, no cuffs, no seams, no folds. ${BUILD} ${BARE}` },
+  skin: { label: "Mannequin in skin color", words: "Drawn as a smooth mannequin, the base body a 3D artist models before adding clothes: bare skin in the character's own colour all over, "
+    + `${SMOOTH}. No suit, no collar, no cuffs, no seams. ${BUILD} ${BARE}` },
   underwear: { label: "Underwear", words: "The character wears only plain, seamless, matte grey sports underwear. No armour, no metal, no cloth, no shoes, bare feet flat on the ground. "
-    + "Both arms and both legs are ordinary human ones. Long hair is tied up in a tight, small bun, so the neck, shoulders and back are visible." },
+    + `The build is exactly that of the character in picture 1. ${BARE}` },
   own: { label: "Your own words", words: "" },
 };
 /**

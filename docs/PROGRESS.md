@@ -1,6 +1,6 @@
 # golem-studio progress (handoff)
 
-Last updated 2027-01-01 (0.9.0 passed on the host; 0.9.1 passed too; 0.10.0 is out; 0.11.0 is out; 0.12.0 is out; 0.13.0 is out; 0.14.0 is out; 0.14.1 is built and comes before the rest of the full test). The host is the computer that runs Golem Studio. Up to 0.5.0 the
+Last updated 2027-01-01 (0.9.0 passed on the host; 0.9.1 passed too; 0.10.0 is out; 0.11.0 is out; 0.12.0 is out; 0.13.0 is out; 0.14.0 is out; 0.14.1 is out; 0.14.2 is built and comes before the rest of the full test). The host is the computer that runs Golem Studio. Up to 0.5.0 the
 project had another name; older entries below use the new one throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
@@ -170,6 +170,9 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 - **0.14.1**, built 2027-01-02: on the host both side views faced the same way, because the words never said which way they should. Now they do (8 drawings on the
   host, 12 figures out of 12 right), and **Turn one around** mirrors one that doesn't (PLAN.md §18). To check on the host: **Side views**, and then
   **Body turnaround**, whose words changed the same way and haven't drawn anything yet.
+- **0.14.2**, built 2027-01-02: the blank mannequin came out as a woman in a body suit for a man, because the words asked for the suit and never said whose body it
+  is. New words and a choice (6 drawings on the host, all right; PLAN.md §18). To check on the host: the new **Blank mannequin**, its **Body turnaround**, and a
+  woman with long hair, which hasn't been drawn with these words yet.
 - Asked for by the maintainer, to plan first: installing and running it on a computer without a desktop, with everything the app does from the command
   line. Missing so far: leaving out the app when installing, staying on after logging out and starting at boot (only for who chooses it; the default stays
   as it is), downloading the page's models and signing in to Hugging Face, changing settings, and printing the address.

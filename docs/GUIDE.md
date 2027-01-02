@@ -90,7 +90,8 @@ Then it goes the same way: **Try again** or **Redraw**, fix what's small, and pr
 
 The body under the outfit. Modelers make the body first and dress it later, so they need to see it without the clothes.
 
-1. **Plain body:** the same character without the outfit. **Blank mannequin** is the easiest to shape and to dress later. Look at the build:
+1. **Plain body:** the same character without the outfit. Say whose body it is, a woman's or a man's: the outfit can hide that.
+   **Blank mannequin**, smooth and grey, is the easiest to shape and to dress later. Look at the build:
    this is what the 3D body follows.
 2. **Body turnaround:** that body from all four sides, in one picture.
 

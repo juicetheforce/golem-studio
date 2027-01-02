@@ -9,7 +9,7 @@ Status: **v0.2.0 (InvokeAI) released and proven on the host and from another com
 Admin app (§16) released as 0.3.0 and passed on the host (2026-09-28). Model import
 (docs/IMPORT-PLAN.md), the docs restructure and the app icon released as 0.4.0 and passed on the
 host (2026-09-28). 0.6.0 moved to InvokeAI 7 and the new name and passed on the host (2026-12-29).
-0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the host; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8); 0.9.1 makes the docs and labels general; 0.10.0 adds Matching views (§18); 0.11.0 adds the Body step (§19); 0.12.0 puts tasks inside projects, 0.13.0 puts the work in stages, and 0.14.0 gives those the names studios use and lets the turnaround follow the person's own pictures, and 0.14.1 makes the side views face the right way (§18).
+0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the host; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8); 0.9.1 makes the docs and labels general; 0.10.0 adds Matching views (§18); 0.11.0 adds the Body step (§19); 0.12.0 puts tasks inside projects, 0.13.0 puts the work in stages, and 0.14.0 gives those the names studios use and lets the turnaround follow the person's own pictures, 0.14.1 makes the side views face the right way, and 0.14.2 draws the plain body without a suit (§18).
 Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; the versions in §3 were checked again on 2026-12-29.
 
@@ -598,7 +598,10 @@ API, everything about models in `web/recipes.js`, the same checks before a new I
 - **0.14.1, side views that face the right way.** The words named the two sides but not the way each figure faces, so both could come out facing the same way.
   `PROFILE` in `recipes.js` says it now, everywhere a side is asked for. On the host: 12 figures out of 12 right. Each side as a picture of its own was
   tried too, and is worse: heights 3 to 5% apart, and turned a little to the front. **Turn one around** mirrors a figure in its place.
-  Known: in these pictures the near arm reaches forward, where a true A-pose from the side would have it hang almost straight down.
+- **0.14.2, a plain body that is the character's own.** The words for the blank mannequin asked for a grey body suit and a hair bun, and nothing said whether it's a
+  woman or a man, so a man in armour came out as a woman in a suit. Now the grey is the body itself, `whose` goes into the words and on to the base mesh, and the
+  hair stays as it is. On the host: right 6 times out of 6 (3 grey, 3 in skin colour). Grey is a little better to shape from.
+- **Side views, still open:** in these pictures the near arm reaches forward, where a true A-pose from the side would have it hang almost straight down.
 - **Wording (the maintainer's rule):** simple labels that say what the thing does; explanations go behind a "?".
 - **Waits, on purpose:** naming parts by itself, "Follow the steps", a painted finish for faces, anything 3D.
 - **Tested without a graphics card:** `tests/check-graphs.mjs` (a real InvokeAI 7.0.2 accepts every graph)

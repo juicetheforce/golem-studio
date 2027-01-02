@@ -2048,7 +2048,7 @@ const views = matching({
 const shape = body({
   V, button, stepButton, tip, helped, choices, byName, go, perform, save, render, drawStage, drawSide, loadPictures, pickPicture,
   get S() { return S; }, get project() { return project; }, projectName: () => nameOfTask(project), ownViews: () => !!own().ownViews,
-  sheet: views.sheet, approved: views.approved, openViews: () => pickStage(drawnIn()),
+  sheet: views.sheet, whose: views.whose, approved: views.approved, openViews: () => pickStage(drawnIn()),
 });
 
 render();

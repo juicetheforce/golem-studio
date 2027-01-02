@@ -196,7 +196,8 @@ same height, also called a model sheet. It's what 3D artists model from. The bod
 
 **Body reference**, without the outfit:
 
-1. **Plain body:** a **Blank mannequin**, in **Underwear**, or in **Your own words**.
+1. **Plain body:** say whose body it is, a woman's or a man's: an outfit can hide that. Then choose a **Blank mannequin** (smooth and grey, the
+   easiest to shape), a **Mannequin in skin color**, **Underwear**, or **Your own words**.
 2. **Body turnaround:** the plain body from all four sides in one picture.
 
 **Your own references:** the row below has the pictures you kept. Click one to have the open view follow it, such as your picture of the

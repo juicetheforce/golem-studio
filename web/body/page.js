@@ -409,7 +409,7 @@ export function body(app) {
   const progress = () => { const r = sofar(); return r ? [!!r.now || fresh(r), !!r.now, !!r.done, !!r.done] : STEPS.map(() => false); };
 
   return {
-    enter: () => { const r = run(); step(r.step && can[r.step]?.() ? r.step : r.now ? "shape" : "views"); },
+    enter: () => { const r = run(); r.who ||= app.whose(); step(r.step && can[r.step]?.() ? r.step : r.now ? "shape" : "views"); },
     steps: () => { const done = progress(); return STEPS.map(([id, name, about], i) => app.stepButton({ name, about, done: done[i], now: V.step === id, disabled: !can[id]() }, i, () => step(id))); },
     begun, progress, stepName: () => STEPS.find(([id]) => id === V.step)?.[1] || "Base mesh & rig",
     /** The step before this one. */
