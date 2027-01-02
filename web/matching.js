@@ -159,7 +159,7 @@ export function matching(app) {
     busy = "";
     app.drawSide();
   }
-  const change = (over = {}) => app.start("change", { prompt: S().ask.fix || "", kind: "part", vary: 0, face: false, best: false, amount: 1, helper: false, caption: "", like: null, bigger: false, step: V.step, ...over });
+  const change = (over = {}) => app.start("change", { prompt: S().ask.fix || "", kind: "part", vary: 0, face: false, best: false, amount: 1, blank: false, helper: false, caption: "", like: null, bigger: false, step: V.step, ...over });
 
   const putDown = () => busyWith("Putting it down…", async () => {
     const { done, gap } = fix.putDown(floating);

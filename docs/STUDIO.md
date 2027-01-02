@@ -50,7 +50,7 @@ back to it from anywhere.
   the bin. The very first one can be renamed and moved, but not deleted.
 - **Undo** on Home takes back names and moves of projects and tasks, until you make or delete one. In a task it takes back what
   you did there.
-- **Moving pictures:** tick them in the strip and press **Move to…**, or use **Move it elsewhere** beside an open one.
+- **Moving pictures:** tick them in the strip and press **Move to…**, or beside an open one.
 - **Using one from another task**, as a reference or to copy from: the window that asks for a picture has a list of all
   tasks at the top.
 - What's being drawn carries on when you open another task or go Home, and lands in the task you asked for it in.
@@ -77,7 +77,7 @@ back to it from anywhere.
 - **Below:** your pictures. The ones you keep come first, marked **Kept**; the rest follow, newest first.
 - **Right:** the controls of the step you're in. **← Back to …** above them goes one step back.
 - **Back**, at the top, returns to where you were before, in the end to Home. **Undo** and **Redo** cover painting, keeping and deleting.
-- **Keep** puts a picture at the front and protects it when you clean up. Pictures you build on or
+- **Keep**, on the picture itself, puts it at the front and protects it when you clean up. Pictures you build on or
   download are kept by themselves; press **Kept** to let one go again.
 
 | Keys and mouse | |
@@ -95,7 +95,7 @@ back to it from anywhere.
 Describe what you want to see, choose a style, and press **Make 4 pictures**. Or press **Add a picture** for one you already have.
 For characters, say how old they are, and check the result: these must be clearly adults.
 
-**Keep** the ones you like: the button is on every picture. A picture you add is kept already. **Go on with what you kept** leads to Edit.
+**Keep** the ones you like: the button is on every picture. A picture you add is kept already. **Done** leads to Edit.
 
 - **Style:** Semi-realistic, Realistic, Anime, 3D animated, Cartoon or Comic book. Each has starting
   words that go in front of your request. You can edit them, and put the original words back.
@@ -118,7 +118,8 @@ Fine-tune the design here. Nothing to change? Press **No changes needed**. Other
 3. Press the button. You get four tries, each shown whole; **What changed** zooms in on the area. The **How many** slider under the
    button goes from 1 to 16 and says about how long that takes; new pictures and other angles have it
    too, and it stays where you leave it. The tries zoom and move together, and
-   **100%** shows one pixel of the picture as one pixel of the screen.
+   **100%** shows one pixel of the picture as one pixel of the screen. You can leave while they're drawn: **See the tries**, under
+   the button that started them, brings you back and says how many are done.
 4. Open one. **Before and after** puts a slider on it; **Hold to see before** switches. **Use this one** keeps it, and you go on
    editing that one.
 5. Press **Done editing** when it looks the way you want. The picture that's open goes on to the matching views.
@@ -149,9 +150,11 @@ Only the painted area changes. The rest stays exactly as it was, at the same siz
   adds about 40 seconds. You can read and edit what it wrote beside the tries, or turn it off.
 - **A face:** choose that it's a face, and Qwen draws it instead: **Quick**, or **Best quality** at
   about 2½ minutes a try. **Choose an area to copy from** takes a face, or a material, from any picture.
-- **How to redraw it:** **Draw it new** can look completely different. **Keep its shape** holds the outline and
-  pose, for another colour, material or detail. **Touch it up** makes small fixes only.
-  With the last two, Variety goes less far, so it can't ask for another shape.
+- **How to redraw it:** **Draw it new** can look completely different. **Keep its shape** holds about the same outline, in another
+  material or design. Both hide the old one from the model, because it copies what it can see. So say all it should be: "make
+  the boots black" can also give them another design. **Touch it up** lets the model see the old one and makes small fixes only.
+  With **Keep its shape**, Variety goes less far, so it can't ask for another shape. With **Touch it up**, and for a face with anything
+  but **Draw it new**, it's off, and says so.
 
 ## Variety
 

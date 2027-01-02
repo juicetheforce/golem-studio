@@ -6,7 +6,7 @@ const PAGE = "https://github.com/juicetheforce/golem-studio/blob/main/docs/GUIDE
 /** A part for every stage: its id, its name, and its steps. The stage you are in starts out open. */
 const PARTS = [
   ["pictures", "1. Pictures", [
-    "Make or add: describe a picture and press Make, or add one from your computer. Press Keep on the ones you like, then Go on with what you kept.",
+    "Make or add: describe a picture and press Make, or add one from your computer. Press Keep on the ones you like, then Done.",
     "It works best with one character, standing, seen from the front, from head to feet.",
     "Edit: paint over anything you want different, say what should be there, and press Make tries. Open the best one and press Use this one.",
     "When it looks right, press Done editing. If it was right from the start, press No changes needed.",

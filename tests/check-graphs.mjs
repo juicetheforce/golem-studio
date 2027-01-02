@@ -51,6 +51,8 @@ const cases = [
   ["change", change],
   ["change", { ...change, helper: false, amount: 0.4 }],
   ["change", { ...change, kind: "part", vary: 2 }],
+  ["change", { ...change, kind: "part", vary: 2, blank: true }],
+  ["change", { ...change, blank: true, helper: false, like: { ...picture, box: { x_min: 800, y_min: 60, x_max: 1100, y_max: 330 } } }],
   ["change", { ...change, kind: "part", vary: 2, helper: false }],
   ["change", { ...change, kind: "part", vary: 2, caption: "written by hand" }],
   ["change", { ...change, face: true, kind: "face", vary: 3 }],

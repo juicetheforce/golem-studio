@@ -17,7 +17,7 @@ On **Home**, press **New project**, or open a project and press **New task**. Gi
 
 1. Describe your character at the right and press **Make 4 pictures**, or press **Add a picture** to use one you have.
 2. Press **Keep** on the ones you like. A picture you add is kept already.
-3. Press **Go on with what you kept**.
+3. Press **Done**.
 
 The best picture to start from has one character in it, standing, seen from the front, from head to feet. A weapon or a cape is fine;
 you leave those out in the next stage.

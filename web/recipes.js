@@ -170,6 +170,9 @@ const COPY = "Picture 1 again: the same composition, camera angle, pose, charact
 // Goes with a request when the area is not drawn completely new.
 const KEEP_SHAPE = " Keep its outline, pose and position exactly as they are.";
 
+// In front of a request when the painted part is hidden from the model.
+const FILL = "Picture 1 has an empty flat grey area. Fill that area completely, and continue everything around it without a seam. In it: ";
+
 // What the "Erase the painted area" button asks for.
 export const ERASE_REQUEST = "Remove what is in this area, as if it had never been there. Fill it by continuing what surrounds it: "
   + "the same surfaces, folds, background, colours, light and brushwork, with no visible seam. Add nothing new.";
@@ -271,11 +274,13 @@ export function bigSize(w, h) {
 
 /**
  * The part of a w × h picture to cut out and redraw for a painted area (left, top, right, bottom in
- * pixels): three times its size so the model sees what's around it, never narrower than 1:2, inside the picture.
+ * pixels), never narrower than 1:2, inside the picture. Three times its size, so the model sees what's around it. `close`:
+ * with less around it, so that a tall or wide piece isn't drawn much smaller than it is and comes back soft.
  */
-export function cutFor(area, w, h) {
-  const [l, t, r, b] = area, floor = Math.min(512, w, h);
-  let bw = Math.max((r - l) * 3, floor), bh = Math.max((b - t) * 3, floor);
+export function cutFor(area, w, h, close = false) {
+  const [l, t, r, b] = area, floor = Math.min(512, w, h), room = 0.6 * Math.max(r - l, b - t);
+  const wide = (size) => Math.max(close ? size + room : size * 3, floor);
+  let bw = wide(r - l), bh = wide(b - t);
   bw = Math.min(w, Math.max(bw, bh / 2)); bh = Math.min(h, Math.max(bh, bw / 2));
   bw = Math.round(bw); bh = Math.round(bh);
   const x = Math.round(clamp((l + r - bw) / 2, 0, w - bw)), y = Math.round(clamp((t + b - bh) / 2, 0, h - bh));
@@ -459,6 +464,7 @@ export const RECIPES = {
     // s.like: { name, width, height, box }, the area of another picture to go by; the models know it as picture 2.
     // s.also: one more of those, picture 3. s.clear: the same picture with the painted part emptied, for the model to look at
     // instead: when a whole figure is redrawn it otherwise copies the old one.
+    // s.blank: the painted part is flat grey in what the model and the helper look at, for that same reason.
     build(s, m, board) {
       const g = new Graph(), { box, size } = s, bw = box.x_max - box.x_min, bh = box.y_max - box.y_min;
       const { w, h } = sameShape(bw, bh);
@@ -474,6 +480,13 @@ export const RECIPES = {
       g.add("mask", "img_resize", { image: pic(s.mask), width: w, height: h, resample_mode: "bilinear" });
       g.add("soft", "create_gradient_mask", { edge_radius: 16 });
       g.link("mask", "image", "soft", "mask");
+      if (s.blank) {
+        g.add("grey", "blank_image", { width: w, height: h, mode: "RGB", color: { r: 128, g: 128, b: 128, a: 255 } });
+        g.add("shown", "canvas_paste_back", { mask_blur: 4 });
+        g.link("close_up", "image", "shown", "source_image");
+        g.link("grey", "image", "shown", "target_image");
+        g.link("mask", "image", "shown", "mask");
+      }
       const like = [];
       for (const [id, other] of [["like", s.like], ["also", s.also]]) if (other) {
         const from = other.box, fit = sameShape(from.x_max - from.x_min, from.y_max - from.y_min);
@@ -483,10 +496,11 @@ export const RECIPES = {
       }
       let prompt = s.prompt.trim();
       if (like.length && !/\bpicture\s+2\b/i.test(prompt)) prompt += " Go by picture 2 for how it should look.";
+      if (s.blank) prompt = FILL + prompt;
       if (s.amount < 1) prompt += KEEP_SHAPE;
       draw(g, s.face ? "qwen" : "flux", m, {
         prompt, caption: s.caption, helper: s.helper, best: s.best, w, h, start: 1 - s.amount,
-        pictures: [["close_up", "image"], ...like], inside: { cut: "close_up", soft: "soft" },
+        pictures: [[s.blank ? "shown" : "close_up", "image"], ...like], inside: { cut: "close_up", soft: "soft" },
       });
       // A big area is redrawn smaller than it is, so bring it back up with the 4K model instead of stretching it.
       if (s.bigger && bw > w * 1.4) enlarge(g, "fitted", "new", m.bigger, bw, bh); else resize(g, "fitted", "new", bw, bh);
