@@ -4,7 +4,7 @@ Installing, upgrading and removing golem-studio, setting it up again after a ref
 it. Keep this in step with README.md and the guides in docs/. Using it is in the
 [README](README.md); models in [docs/MODELS.md](docs/MODELS.md).
 
-> **Status: v0.17.0 (InvokeAI 7), in active development.**
+> **Status: v0.17.1 (InvokeAI 7), in active development.**
 
 ## Installing
 
@@ -19,7 +19,7 @@ and Noto Sans otherwise.
    from the repo's Releases page.
 2. **Run it.** The release notes show the exact command next to the download:
    ```bash
-   bash ~/Downloads/golem-studio-install-0.17.0.sh
+   bash ~/Downloads/golem-studio-install-0.17.1.sh
    ```
    That's all there is to it: nothing to extract.
    - It verifies its own contents by checksum first, and refuses if the file is damaged.
@@ -75,13 +75,13 @@ the release notes, next to the download.
 
 | To… | Do |
 |---|---|
-| **Install**, or **upgrade** by hand | In a terminal: `bash ~/Downloads/golem-studio-install-0.17.0.sh` |
+| **Install**, or **upgrade** by hand | In a terminal: `bash ~/Downloads/golem-studio-install-0.17.1.sh` |
 | Install **without the desktop app**, or add the app later | The same command with `--no-app`, or with `--app`. Without either, it stays the way it was |
 | **Update** Golem Studio and everything under it | **Maintenance → Updates** |
 | Go back to the version before the last update | **Maintenance → Rollback** |
-| **Uninstall** (keeps models, images, and Invoke's settings and database) | **Maintenance → Uninstall**, or `bash ~/Downloads/golem-studio-install-0.17.0.sh --uninstall` |
+| **Uninstall** (keeps models, images, and Invoke's settings and database) | **Maintenance → Uninstall**, or `bash ~/Downloads/golem-studio-install-0.17.1.sh --uninstall` |
 | Also delete models / images / settings | In the Uninstall dialog, untick what to delete and type the phrase it asks for |
-| Check a downloaded installer isn't damaged | `bash ~/Downloads/golem-studio-install-0.17.0.sh --check` |
+| Check a downloaded installer isn't damaged | `bash ~/Downloads/golem-studio-install-0.17.1.sh --check` |
 
 **Installing** sets up the InvokeAI version this release was tested with (7.0.2), and the Golem
 Studio app. It downloads:

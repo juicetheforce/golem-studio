@@ -633,6 +633,11 @@ keeps the pictures and the page's state.
   missing where it was 40%. Grey bodies still lose about 1% where the light on them has the background's colour. Also since then: a hand past the edge of the
   picture is left out of the fit, and of the five starts the one that covers the drawings best wins, where it was the one with the closest outline.
   What's drawn further out beside the neck counts for a tenth, except at the throat, because it can be hair.
+- **Where a side view begins** (`reach` in `fit.js`, since 0.17.1): an arm held out in front puts the middle of a drawn figure too far forward, by about 4 in 100 of its
+  height. Beginning there, the fit held the arm straight down and grew the belly into the drawn arm. Now it first tries 25 ways to hold the arms, each at 17 places, and begins
+  with what covers the drawing best; a pose that drifts away from there costs something, which keeps it from sliding back into a straight arm. On 18 made-up bodies (slim to
+  heavy, arms bent, hanging and raised) the front of the trunk is 4 mm off at most, where it was up to 178 mm, and the average error went from 2.5 to 1.5 mm. On 10 random
+  bodies it wasn't made with: 8 mm at most instead of 182, and 2.4 instead of 3.5 mm.
 - **Muscles** (`muscles.js`, since 0.15.0): an outline doesn't show the muscles inside it, so a muscular character comes out the right width but smooth, and the person
   brings them out. Every muscle is a few strands between real starting and ending points (checked against
   [Loyola University's muscle tables](https://www.stritch.luc.edu/lumen/meded/grossanatomy/homepage/muscletables/upperextremitymuscletable.pdf)), laid once on the plain
@@ -655,7 +660,7 @@ keeps the pictures and the page's state.
   pose at rest, so both bend alike.
 - **The GLB** (`glb.js`) has the seven moves with the helpers already moving, because no program moves them by itself. They have 30 pictures a second, which is how Godot reads them
   again when it imports: with the clips' own 24 its skin was up to 5 cm off in a run, now 2 mm at most (Godot 4.8). Names that end in `-loop` go round and round there. About 9.5 MB.
-- **Known:** deep in the groin the skin is still a little rough in the most extreme poses. Where the hands hide the belly in the side view, the fit can make the belly too big.
+- **Known:** deep in the groin the skin is still a little rough in the most extreme poses.
 - **Next:** the helpers moving live in Godot, with the game ready stage. Bones for the face, hair, cloth and hanging armour come with those steps.
   Also: typed requests that move these same controls, and bringing in a finished model.
 - **Tests:** `tests/check-body.mjs` draws the views of a body with known sliders and goes through the whole step in a real browser; `tests/check-rig-page.mjs` does the same for Rig.
