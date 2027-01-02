@@ -3,7 +3,7 @@
 // InvokeAI validates a graph when it's queued: every node, input, link and value. The models aren't
 // needed for that; the queued items are cancelled straight away. It leaves one small test picture and
 // a board behind, so use a throwaway InvokeAI root.
-import { pickFor, RECIPES, MODELS, SETS, SHAPES, STYLES, ANGLES, batchFor, seedsFrom, cutFor, bigSize, VIEW_STEPS, viewRequest } from "../web/recipes.js";
+import { pickFor, RECIPES, MODELS, SETS, SHAPES, STYLES, ANGLES, batchFor, seedsFrom, cutFor, bigSize, VIEW_STEPS, viewRequest, viewWords } from "../web/recipes.js";
 import { direction, THIS_ONE } from "../web/variety.js";
 
 const base = process.argv[2];
@@ -72,6 +72,7 @@ const cases = [
   ...Object.values(ANGLES).map((a) => ["angle", { prompt: a.request, shape: "same", pictures: [picture], helper: false }]),
   ["angle", { prompt: "picture 1 and picture 2", shape: "tall", pictures: [picture, picture, picture], helper: true }],
   ...VIEW_STEPS.map((v) => ["views", { step: v.id, w: v.w, h: v.h, prompt: viewRequest(v.words, "x"), pictures: v.from.map((f) => ({ ...picture, ...(f === "character" ? { box: { x_min: 690, y_min: 0, x_max: 1500, y_max: 1648 } } : {}) })) }]),
+  ...VIEW_STEPS.filter((v) => v.own).map((v) => ["views", { step: v.id, w: v.w, h: v.h, prompt: viewRequest(viewWords(v, v.id === "sides" ? 2 : 1), "x"), pictures: [...v.from, ...(v.id === "sides" ? "ab" : "a")].map(() => ({ ...picture, box: { x_min: 690, y_min: 0, x_max: 1500, y_max: 1648 } })) }]),
   ["big", { picture: small }],
   ["move", { prompt: "x", size: "480", picture }],
   ["move", { prompt: "x", size: "720", picture: { ...picture, width: 1648, height: 2960 } }],

@@ -1,6 +1,6 @@
 # golem-studio progress (handoff)
 
-Last updated 2027-01-01 (0.9.0 passed on the host; 0.9.1 passed too; 0.10.0 is out; 0.11.0 is out; 0.12.0 is out; 0.13.0 is built and comes before the full test). The host is the computer that runs Golem Studio. Up to 0.5.0 the
+Last updated 2027-01-01 (0.9.0 passed on the host; 0.9.1 passed too; 0.10.0 is out; 0.11.0 is out; 0.12.0 is out; 0.13.0 is out; 0.14.0 is built and comes before the rest of the full test). The host is the computer that runs Golem Studio. Up to 0.5.0 the
 project had another name; older entries below use the new one throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
@@ -161,12 +161,16 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   with any character; and words that stay with their task. To check on the host: group the projects that are there, and look that every
   picture came along; then a new character all the way from one picture to an approved body.
 - **0.13.0**, built 2027-01-01, from a mockup the maintainer approved with changes: four stages with their own steps, each opening when the one
-  before it is done; Make or add and Edit as separate steps; a way back in every step; and boxes that say what to write in them (PLAN.md §18). To check
-  on the host: a new character all the way from one picture to an approved body.
+  before it is done; Make or add and Edit as separate steps; a way back in every step; and boxes that say what to write in them (PLAN.md §18). The maintainer's
+  test on the host stopped at the back view: it started by itself, four tries were the same, and it couldn't follow a picture of the back.
+- **0.14.0**, built 2027-01-02, from those findings (PLAN.md §18): stages with the names studios use; a turnaround that follows the person's own
+  pictures, one picture at a time; an Edit that really changes the painted part (22 drawings on the host); Keep on the picture; a way back to
+  tries that are still being drawn. To check on the host: a back view with a picture of the back, **Redraw** with words, **Side views**, and then all the
+  way to an approved body. The words for a side or body picture of one's own, and for **Redraw**, haven't drawn anything on a graphics card yet.
 - Asked for by the maintainer, to plan first: installing and running it on a computer without a desktop, with everything the app does from the command
   line. Missing so far: leaving out the app when installing, staying on after logging out and starting at boot (only for who chooses it; the default stays
   as it is), downloading the page's models and signing in to Hugging Face, changing settings, and printing the address.
-- After the full test of 0.13.0, agreed with the maintainer: **New task** asks "What are you making?" (character, creature, weapon or
+- After the full test, agreed with the maintainer: **New task** asks "What are you making?" (character, creature, weapon or
   prop, building or scenery, vehicle or machine, icon or 2D art), and the answer decides which numbered steps there are. A mockup first,
   then the steps for a weapon or prop.
 - Later, whenever it's convenient: custom style presets that can use any installed model.

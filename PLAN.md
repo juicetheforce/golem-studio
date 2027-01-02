@@ -9,7 +9,7 @@ Status: **v0.2.0 (InvokeAI) released and proven on the host and from another com
 Admin app (§16) released as 0.3.0 and passed on the host (2026-09-28). Model import
 (docs/IMPORT-PLAN.md), the docs restructure and the app icon released as 0.4.0 and passed on the
 host (2026-09-28). 0.6.0 moved to InvokeAI 7 and the new name and passed on the host (2026-12-29).
-0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the host; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8); 0.9.1 makes the docs and labels general; 0.10.0 adds Matching views (§18); 0.11.0 adds the Body step (§19); 0.12.0 puts tasks inside projects, and 0.13.0 puts the work in four stages (§18).
+0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the host; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8); 0.9.1 makes the docs and labels general; 0.10.0 adds Matching views (§18); 0.11.0 adds the Body step (§19); 0.12.0 puts tasks inside projects, 0.13.0 puts the work in stages, and 0.14.0 gives those the names studios use and lets the turnaround follow the person's own pictures (§18).
 Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; the versions in §3 were checked again on 2026-12-29.
 
@@ -549,7 +549,7 @@ API, everything about models in `web/recipes.js`, the same checks before a new I
   star marks a kept one. Texts, colours and running batches are one JSON value in InvokeAI's
   client state (`golem-studio`), so every computer shows the same.
 - **Files:** `web/studio.js` (the page), `view.js` (drawing, zoom, painting), `models.js` (the Models window),
-  `base.js`, `recipes.js`, `variety.js` (what differs between tries), `stacks.js` (grouping and the edit history), `boards.js` (pictures and projects), `home.js` (the home page), `matching.js` and `fixes.js` (Matching views), `body/` (§19), `three/` (three.js, from `scripts/three.sh`), `logo.js`, and the Outfit typeface with its licence. No build step, no outside requests.
+  `base.js`, `recipes.js`, `variety.js` (what differs between tries), `stacks.js` (grouping and the edit history), `boards.js` (pictures and projects), `home.js` (the home page), `matching.js` and `fixes.js` (Turnaround and Body reference), `body/` (§19), `three/` (three.js, from `scripts/three.sh`), `logo.js`, and the Outfit typeface with its licence. No build step, no outside requests.
 - **0.8.1** took the left column out, with its "current" picture and named parts: naming areas took longer than
   it saved. The picture you click is the one every action works on. Clicking to zoom to a part
   was planned next and dropped: the wheel does that.
@@ -585,15 +585,25 @@ API, everything about models in `web/recipes.js`, the same checks before a new I
     body leads nowhere. Who has body views already presses **I already have body views**.
   - **Every step has its own way back**, above the controls: the step before it, which isn't always where you came from. The **Back** at the top is that one.
   - **Explanations** of what a box is for and why go behind its "?", never on the screen.
+- **0.14.0, the maintainer's findings from 0.13.0:**
+  - **The names studios use:** Concept art, Turnaround, Body reference, Base mesh & rig, Animation. Matching views became two stages. Both still run in `matching.js`;
+    `stage` in `VIEW_STEPS` says which one a step is in.
+  - **The turnaround follows the person's own pictures.** The row below shows only the kept ones, and a click uses one for the open view (`refs`, and `boxes` for
+    what's in them). No separate step for references: the screen stays as it was. The person's own back picture goes first and the approved front second, each with
+    its part in the words; on the host that gave a right back view 4 times out of 4.
+  - **One picture at a time**, and nothing starts by itself. A turnaround needs to be accurate, not varied. **Try again** and **Redraw** (with "Most important: …") make another;
+    `due` holds which one opens by itself when it's done, and `used` which ones were approved.
+  - **Edit hides the painted part from the model and its helper** (`blank`): a grey area goes into the reference picture in its place, and the cut-out is tighter. The model
+    copies what it can see there, so before this every try was the old part again. On the host: 9 new ones out of 9. **Touch it up** still shows the old part.
 - **Wording (the maintainer's rule):** simple labels that say what the thing does; explanations go behind a "?".
 - **Waits, on purpose:** naming parts by itself, "Follow the steps", a painted finish for faces, anything 3D.
 - **Tested without a graphics card:** `tests/check-graphs.mjs` (a real InvokeAI 7.0.2 accepts every graph)
   and `tests/check-page.mjs` (every action in a real browser, with the big models swapped for a flat colour).
-  `tests/check-views.mjs` does the same for Matching views, with simple figures.
+  `tests/check-views.mjs` does the same for Turnaround and Body reference, with simple figures.
 
-## 19. The Body step (0.11.0)
+## 19. Base mesh & rig (0.11.0, called Body until 0.13.0)
 
-From the plain views of Matching views to a 3D body with a skeleton. Everything runs in the browser, in plain JavaScript; InvokeAI only
+From the body reference to a 3D body with a skeleton. Everything runs in the browser, in plain JavaScript; InvokeAI only
 keeps the pictures and the page's state.
 
 - **One base body** (MakeHuman's, CC0, packed by `scripts/body-data.py` into `web/body/body.bin.gz`): always the same points, skeleton

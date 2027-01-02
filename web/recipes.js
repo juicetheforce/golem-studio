@@ -88,7 +88,7 @@ export const FLUX_LICENCE_PAGE = HF + "black-forest-labs/flux-3-image-klein-comf
 // What can be added and removed on its own. Sets share models, and removing one keeps what the others use.
 export const SETS = {
   change: {
-    title: "Editing, matching views, quick drafts", makes: "FLUX.3 and its request helper",
+    title: "Editing, turnaround, quick drafts", makes: "FLUX.3 and its request helper",
     models: ["flux", "fluxHelper", "fluxVae", "qwenText"],
   },
   best: { title: "New pictures", makes: "MOSS-Image", models: ["moss", "mossText", "fluxVae"] },
@@ -191,27 +191,36 @@ export const ANGLES = {
   front: { label: "Front", seen: /^[^.]*\bdirectly in front\b/, request: angle("directly in front", "facing the camera.") },
 };
 
-// Matching views: one character from the front, the back and both sides, first dressed and then as a plain body. Each step
+// Turnaround: one character from the front, the back and both sides, first dressed and then as a plain body. Each step
 // is one picture that gets approved, drawn from the approved ones in `from` (picture 1 first). `views` is what it shows,
 // from left to right. The words can be edited on the page; the pose, the plain background and "adult" always go with them.
+// `own` is for when the person has a picture of that side too: its words, and whether their picture comes first.
+// `stage`: the dressed ones are the stage Turnaround, the plain body is the stage Body reference.
 export const VIEW_STEPS = [
-  { id: "front", name: "Front view", about: "In the outfit, arms out", one: "front view", from: ["character"], w: 1024, h: 1536, views: ["Front"],
+  { id: "front", stage: "views", name: "Front view", about: "In the outfit, arms out", one: "front view", from: ["character"], w: 1024, h: 1536, views: ["Front"],
     words: "The same character as in picture 1, seen from directly in front, facing the camera. The same face, outfit, colours and proportions, and the same painted style. "
       + "No cape and no loose cloth, no weapon, nothing in the hands and nothing floating around the character." },
-  { id: "back", name: "Back", about: "The same outfit from behind", one: "back view", from: ["front"], w: 1024, h: 1536, views: ["Back"],
+  { id: "back", stage: "views", name: "Back view", about: "The same outfit from behind", one: "back view", from: ["front"], w: 1024, h: 1536, views: ["Back"],
     words: "The same character as in picture 1 with exactly the same height, size and proportions, seen from directly behind, facing away from the camera, the face not visible. "
-      + "The same outfit, each piece on the same side of the body, and the same painted style. No cape and no loose cloth." },
-  { id: "sides", name: "Both sides", about: "Left and right", one: "pair of sides", many: "pairs of sides", from: ["front", "back"], w: 1024, h: 1024, views: ["Left side", "Right side"],
+      + "The same outfit, each piece on the same side of the body, and the same painted style. No cape and no loose cloth.",
+    own: { first: true, words: () => "The character from picture 2, seen from directly behind, facing away from the camera, the face not visible. Picture 1 shows the same character's back: "
+      + "copy the outfit, every armour piece, its shape, size and place, and the colours from picture 1. Take the pose, the height and the size in the picture from picture 2. No cape and no loose cloth." } },
+  { id: "sides", stage: "views", name: "Side views", about: "Left and right", one: "pair of side views", many: "pairs of side views", from: ["front", "back"], w: 1024, h: 1024, views: ["Left side", "Right side"],
     words: "The character from picture 1, whose back is picture 2, drawn two times next to each other, both exactly the same height, heads and feet on the same level. "
       + "On the left: seen from the character's left side in full profile. On the right: seen from the character's right side in full profile. "
-      + "The same outfit, each piece on the same side of the body, and the same painted style. No cape and no loose cloth." },
-  { id: "body", name: "Plain body", about: "Without the outfit", one: "body", many: "bodies", from: ["front"], w: 1024, h: 1536, views: ["Front"],
-    words: "The same character as in picture 1 in exactly the same place, pose, height and body proportions, seen from directly in front. The same face and the same painted style." },
-  { id: "bodies", name: "Body views", about: "Front, sides and back", one: "set", from: ["body"], w: 2048, h: 1024, views: ["Front", "Left side", "Back", "Right side"],
+      + "The same outfit, each piece on the same side of the body, and the same painted style. No cape and no loose cloth.",
+    own: { words: (step, n) => `${step.words} ${n > 1 ? "Pictures 3 and 4 show" : "Picture 3 shows"} the same character from the side: copy from there how the outfit looks on that side.` } },
+  { id: "body", stage: "plain", name: "Plain body", about: "Without the outfit", one: "body", many: "bodies", from: ["front"], w: 1024, h: 1536, views: ["Front"],
+    words: "The same character as in picture 1 in exactly the same place, pose, height and body proportions, seen from directly in front. The same face and the same painted style.",
+    own: { words: (step) => `${step.words} Picture 2 shows the same character's body: take the build and the shape of the body from there.` } },
+  { id: "bodies", stage: "plain", name: "Body turnaround", about: "Front, sides and back", one: "body turnaround", from: ["body"], w: 2048, h: 1024, views: ["Front", "Left side", "Back", "Right side"],
     words: "A character turnaround sheet: the same character as in picture 1 drawn four times next to each other in one row, all exactly the same height and the same body proportions, "
       + "heads and feet on the same level. From left to right: from the front, from the character's left side in full profile, from directly behind, from the character's right side in full profile. "
-      + "Dressed exactly as in picture 1, in the same painted style." },
+      + "Dressed exactly as in picture 1, in the same painted style.",
+    own: { words: (step) => `${step.words} Picture 2 shows the same body from another side: take its shapes from there.` } },
 ];
+/** The words of a step, with `n` pictures of the person's own to go by as well. */
+export const viewWords = (step, n = 0) => (n && step.own ? step.own.words(step, n) : step.words);
 const VIEW_ALWAYS = "The character is an adult and stands upright and relaxed in an A-pose for a character reference sheet: legs straight and slightly apart, "
   + "both arms straight and held away from the body, pointing down at 45 degrees, hands open and empty, fingers slightly spread. "
   + "Eye-level camera far away, no perspective, like a technical drawing. The whole body is visible from the top of the head to the soles of the feet, with empty space above and below. "
@@ -560,8 +569,8 @@ export const RECIPES = {
   },
 
   views: {
-    title: "Matching views",
-    count: 3,
+    title: "Turnaround",
+    count: 1,           // these should follow the pictures they're drawn from, so a second try is for when the first one isn't right
     needs: () => ["flux", "fluxVae", "qwenText"],
     // s.pictures: { name, width, height, box }, where box (in pixels) is the part to go by, or missing for all of it.
     build(s, m, board) {

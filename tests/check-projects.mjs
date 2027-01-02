@@ -112,7 +112,7 @@ say(await tiles(4) && await page.locator("#inside").innerText() === "Big game" &
 await shot("04-task");
 // What's typed belongs to the task. Up to 0.11.0 it was the same everywhere, and came with words for one particular character.
 const want = page.locator("#want");
-say(await page.locator(".gallery").isVisible() && await button("Matching views").getAttribute("aria-disabled") === "true", "nothing in it was kept, so it opens with its pictures to choose from");
+say(await page.locator(".gallery").isVisible() && await button("Turnaround").getAttribute("aria-disabled") === "true", "nothing in it was kept, so it opens with its pictures to choose from");
 say(await want.inputValue() === "", "another task doesn't get the words typed for the one opened last");
 await want.fill("A wooden crate");
 await page.locator("#which").selectOption({ label: "Hero" });
@@ -123,7 +123,7 @@ await button("Another angle, as one loose picture").click();
 say(/^The same character as in picture 1, seen from directly behind\./.test(await want.inputValue()), "Another angle asks for the character, not for the one it used to come with");
 await page.getByText("Left side", { exact: true }).click();
 say(/plain red sky/.test(await want.inputValue()), "but a request that someone changed is kept");
-await button("Animations").click();
+await button("Animation").click();
 say(/^The character, an adult, walks slowly/.test(await want.inputValue()), "and so does Make it move");
 await page.goBack(); await tiles(4);
 say(await want.inputValue() === "A wooden crate", "each task has its own words again when you come back");
@@ -175,6 +175,9 @@ say(await has(["Big game", "Other game"]) && /^6 tasks/.test(await card("Big gam
 await open("Other game");
 say(await tiles(1) && await page.locator("#inside").isHidden(), "a project with only one task opens straight into it");
 await page.locator("#which").selectOption({ label: "Hero" });
+await button("Front view").waitFor();
+say(await tiles(1), "a task that got to Turnaround opens there, and the row has only what was kept");
+await button("Concept art").click();
 say(await tiles(2) && await page.locator("#inside").innerText() === "Big game", "its list leads to the tasks of other projects too");
 
 // Pictures go from task to task.

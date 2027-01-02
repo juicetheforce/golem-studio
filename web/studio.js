@@ -25,13 +25,18 @@ const LOOKS = {
   dusk: ["Dusk", "Plum with sky blue", ["#1a1529", "#271f3b", "#33386a", "#7fb2ff"]],
   reef: ["Reef", "Deep sea green with lilac", ["#0d1f26", "#143039", "#35356b", "#a99bff"]],
 };
-/** The stages from a picture to a moving character. A stage opens once the one in `after` is done. `tools`: what V.tool is in it. */
+/**
+ * The stages from a picture to a moving character, named the way game studios name them. A stage opens once the one in
+ * `after` is done. `tools`: what V.tool is in it; two of them are made with "views", and the open step tells which.
+ */
 const STAGES = [
-  { id: "pictures", name: "Pictures", tools: ["new", "change"], about: "Draw or add a picture, and edit it until it looks the way you want." },
-  { id: "views", name: "Matching views", tools: ["views", "angle"], after: "pictures", about: "Turns your picture into the same character from the front, the back and both sides. That is what a 3D model is shaped from." },
-  { id: "body", name: "Body", tools: ["body"], after: "views", about: "Makes the plain 3D body, with a skeleton inside. Clothes, hair and the face come on top of it later." },
-  { id: "move", name: "Animations", tools: ["move"], after: "pictures", about: "Makes a five-second video clip that starts from your picture." },
+  { id: "pictures", name: "Concept art", tools: ["new", "change"], about: "The design. Draw or add a picture, and edit it until it looks the way you want." },
+  { id: "views", name: "Turnaround", tools: ["views", "angle"], after: "pictures", about: "Your character from the front, the back and both sides, standing straight with the arms out (an A-pose). Also called a model sheet. It's what 3D artists model from." },
+  { id: "plain", name: "Body reference", tools: ["views"], after: "views", about: "The body under the outfit, from all sides. The 3D body is shaped from this." },
+  { id: "body", name: "Base mesh & rig", tools: ["body"], after: "plain", about: "The plain 3D body (the base mesh) with a skeleton inside (the rig). Clothes, hair and the face come on top of it later." },
+  { id: "move", name: "Animation", tools: ["move"], after: "pictures", about: "Makes a five-second video clip that starts from your picture." },
 ];
+const stageOf = (id) => STAGES.find((s) => s.id === id);
 /** The steps of the first stage. The others keep theirs themselves. */
 const PICTURE_STEPS = [["new", "Make or add", "Keep the ones you like"], ["change", "Edit", "Fine-tune your design"]];
 
@@ -64,8 +69,9 @@ const TAKE = [
 const reference = () => { const p = byName(S.ref) || (away?.name === S.ref ? away : null); return isImage(p) ? p : null; };
 const copying = () => !!reference() && S.opt.take === "close";
 const redrawn = () => REDRAW.reduce((a, b) => (Math.abs(b[0] - S.opt.amount) < Math.abs(a[0] - S.opt.amount) ? b : a));
-// step is for Matching views and for Body. open and edit are for Matching views: whether the step's picked picture is open, and which fix.
-const V = { tool: "new", batch: null, one: null, step: null, open: false, edit: null };
+// step is for Turnaround and for Body. The others are for Turnaround: whether the step's picked picture is open, whether its
+// references were asked for, and which fix.
+const V = { tool: "new", batch: null, one: null, step: null, open: false, ref: false, edit: null };
 let trail = [], view = null, brush = 16, mode = "paint", finding = 0, cut = 50, compare = false, full = false, showAll = false;
 let marks = [];                 // what's painted on S.current
 const painted = new Map();      // what was painted on the others, for when they come back
@@ -673,7 +679,7 @@ const needs = (tool) => RECIPES[tool].needs(settings(tool));
 async function start(tool, over = {}) {
   if (sending) return;
   const on = project, open = [V.tool, V.step, V.batch, S.current].join("|"), run = views.running();
-  const s = { ...settings(tool), ...over }, r = RECIPES[tool], from = s.picture || s.pictures?.[0] || null;
+  const s = { ...settings(tool), ...over }, r = RECIPES[tool], from = s.picture || s.madeFrom || s.pictures?.[0] || null;
   message = "";
   let area = null;
   const strokes = s.marks || marks;
@@ -714,7 +720,7 @@ async function start(tool, over = {}) {
     keepUsed([from, s.like, ...(s.pictures || [])]);
     // Sending takes a moment. Someone who moved on meanwhile stays where they are, and finds the tries where they belong.
     const here = project === on && open === [V.tool, V.step, V.batch, S.current].join("|");
-    if (s.step && (tool === "views" || !here)) views.record(on, run, s.step, id);
+    if (s.step && (tool === "views" || !here)) views.record(on, run, s.step, id, tool === "views");
     if (here) { if (tool === "views") views.show(s.step, { open: false }); else go({ batch: id, one: null }); }
   } catch (e) {
     sending = false;
@@ -836,7 +842,7 @@ async function look() {
 /** A batch of one opens by itself when it's done; nothing is there to choose from. */
 function opened() {
   const b = batchNow();
-  if (V.tool === "views") { if (V.batch && b?.items.length === 1 && byName(b.items[0].name)) views.adopt(b.items[0].name, b.step); return; }
+  if (V.tool === "views") { if (V.batch && b?.items.length === 1 && byName(b.items[0].name)) views.adopt(b.items[0].name, b.step); else views.landed(); return; }
   if (b && !V.one && b.items.length === 1 && b.items[0].name) { V.one = b.items[0].name; compare = b.recipe === "big"; }
 }
 
@@ -876,7 +882,7 @@ function render() {
 }
 
 /** The name of the one picture on screen. None while tries or a new picture's settings are there. */
-const onScreen = () => V.one || (V.batch || V.tool === "new" || V.tool === "body" || (V.tool === "views" && !V.open && V.step !== "character") ? null : S.current);
+const onScreen = () => V.one || (V.batch || V.tool === "new" || V.tool === "body" || (V.tool === "views" && !V.open && !views.atRefs()) ? null : S.current);
 
 // --- how far a task is ------------------------------------------------------------------------------------
 //
@@ -885,25 +891,25 @@ const onScreen = () => V.one || (V.batch || V.tool === "new" || V.tool === "body
 // the person brings the pictures of the plain body instead of having them drawn.
 
 const own = () => S.projects[project] || {};
-const begun = (id) => ({ views: views.begun(), body: shape.begun() || !!own().ownViews, move: pics.some((p) => p.video) })[id] || false;
-/** Whether a picture was made in Matching views. Those aren't pictures to choose from or to edit in the first stage. */
+const begun = (id) => ({ views: views.begun(), plain: views.begun("plain"), body: shape.begun() || !!own().ownViews, move: pics.some((p) => p.video) })[id] || false;
+/** Whether a picture was made in Turnaround or Body reference. Those aren't pictures to choose from or to edit in the first stage. */
 const ofViews = (p) => { const made = madeAs(p.name); return !!(made?.step || madeAs(made?.root)?.step); };
 /** A kept picture, or one the person added themselves. */
 const counts = (p) => isImage(p) && (p.used || p.mine) && !ofViews(p);
 const kept = () => pics.filter(counts);
 /** For each step of a stage, whether it's done. */
-const stepsDone = { pictures: () => [kept().length > 0, !!own().edited || begun("views") || begun("body")], views: () => views.progress(), body: () => shape.progress(), move: () => [] };
+const stepsDone = { pictures: () => [kept().length > 0, !!own().edited || begun("views") || begun("body")], views: () => views.progress("views"), plain: () => views.progress("plain"), body: () => shape.progress(), move: () => [] };
 const isDone = (id) => { const all = stepsDone[id](); return all.length > 0 && all.every(Boolean); };
 const isOpen = (s) => !s.after || isDone(s.after) || begun(s.id);
-const stageNow = () => STAGES.find((s) => s.tools.includes(V.tool));
+const stageNow = () => (V.tool === "views" ? stageOf(views.stage()) : STAGES.find((s) => s.tools.includes(V.tool)));
 /** What a stage that isn't open yet waits for. */
-const waitsFor = (s) => (s.after === "views" ? `Finish the matching views first. Still to do: ${views.left().join(", ")}.` : !kept().length ? "Keep a picture first."
-  : "Finish the pictures first: edit yours, or press “No changes needed”.");
+const waitsFor = (s) => (s.after !== "pictures" ? `Finish the ${stageOf(s.after).name.toLowerCase()} first. Still to do: ${views.left(s.after).join(", ")}.` : !kept().length ? "Keep a picture first."
+  : "Finish the concept art first: edit your picture, or press “No changes needed”.");
 
 /** The picture the next steps go on with. */
 function design() {
   const fits = (p) => (isImage(p) && !ofViews(p) ? p : null);
-  return fits(byName(V.one)) || fits(current()) || fits(byName(views.running())) || kept()[0] || pics.find(fits) || null;
+  return fits(byName(V.one)) || fits(current()) || fits(byName(views.character())) || kept()[0] || pics.find(fits) || null;
 }
 /** Remember something about the open task, in a way that can be undone. `home`: the tool it belongs to, to go back to on Undo. */
 function note(key, tool) {
@@ -926,11 +932,11 @@ function pickTool(tool) {
   const on = tool === "new" ? undefined : design()?.name;
   go({ tool, one: null, batch: null, on }, !!on && on === V.one && !!view);
 }
-const pickStage = (s) => pickTool(s.id === "pictures" && kept().length ? "change" : s.tools[0]);
+const pickStage = (s) => (s.tools[0] === "views" ? views.enter(design()?.name, s.id) : pickTool(s.id === "pictures" && kept().length ? "change" : s.tools[0]));
 
 /** From the kept pictures on to editing one: the one kept last, or the one that was open. */
 const editKept = () => { const p = [byName(lastKept), current()].find((x) => x && counts(x)) || kept()[0]; go({ tool: "change", one: null, batch: null, on: p.name }); };
-/** The picture is the way it should be: on to the matching views with it, unless those already have theirs. */
+/** The picture is the way it should be: on to Turnaround with it, unless that already has one. */
 function editingDone() {
   const p = design();
   keepUsed([p]);
@@ -943,6 +949,9 @@ function bringViews() {
   shape.enter();
 }
 
+/** The stage where the 3D body's pictures come from: the body reference, or the turnaround while that isn't done. */
+const drawnIn = () => stageOf(isOpen(stageOf("plain")) ? "plain" : "views");
+
 /** One step back from here: what that is called, and how to get there. Null at the very beginning. */
 function behind() {
   const here = { new: "your pictures", change: "Edit", angle: "Another angle", move: "Make it move", views: views.stepName(), body: shape.stepName() }[V.tool];
@@ -951,10 +960,11 @@ function behind() {
   if (V.one || V.batch) return to(here, () => go({ one: null, batch: null }, V.tool === "views"));
   if (V.tool === "new") return null;
   if (V.tool === "change") return to("Make or add", () => pickTool("new"));
-  if (V.tool === "angle") return to("Your character", () => views.show("character"));
+  if (V.tool === "angle") return to("Front view", () => views.show("front"));
   if (V.tool === "views") return views.behind() || to("Edit", () => pickTool("change"));
-  if (V.tool === "body") return shape.behind() || to("Matching views", () => pickTool("views"));
-  return isOpen(STAGES[2]) ? to("Body", () => pickTool("body")) : to("Edit", () => pickTool("change"));
+  const on = (s) => to(s.name, () => pickStage(s));
+  if (V.tool === "body") return shape.behind() || on(drawnIn());
+  return isOpen(stageOf("body")) ? on(stageOf("body")) : to("Edit", () => pickTool("change"));
 }
 
 /** A step in the row under the stages. */
@@ -969,7 +979,7 @@ function drawSteps() {
       open ? () => pickStage(s) : says.onfocus, { class: done ? "ok" : null, "aria-current": s === at ? "step" : null, "aria-label": s.name, ...(open ? { title: s.about } : { "aria-disabled": "true", ...says }) });
   }));
   $("tools").hidden = V.tool === "move";
-  fill($("tools"), { pictures: pictureSteps, views: views.steps, body: shape.steps, move: () => null }[at.id]());
+  fill($("tools"), { pictures: pictureSteps, views: () => views.steps("views"), plain: () => views.steps("plain"), body: shape.steps, move: () => null }[at.id]());
   $("behind").hidden = !back;
   if (back) { $("behind").textContent = `← Back to ${back.name}`; goBehind = back.act; }
 }
@@ -1037,7 +1047,7 @@ function drawStage() {
       both ? [el("canvas", { id: "cvb", class: "after" }), slider(), el("div", { class: "ba" }, "Before on the left, after on the right")] : null,
       painting() ? [el("div", { class: "ring", id: "ring" }), el("div", { class: "lasso", id: "lasso", hidden: true })] : null,
       painting() && (finding || !marks.some((s) => !s.e)) ? el("div", { class: "say", role: "status" }, finding ? "Finding its edges…" : mode === "pick" ? "Drag a loose box around a piece, or click on it" : "Paint over what you want to change") : null,
-      zoomer(), V.tool === "views" && !V.one ? (V.open ? views.extras() : null) : keeper(p), el("div", { class: "size" }, `${p.width} × ${p.height}`));
+      zoomer(), V.tool === "views" && !V.one ? (V.open ? views.extras() : null) : el("div", { class: "keeping" }, keeper(p), tip(KEEPING)), el("div", { class: "size" }, `${p.width} × ${p.height}`));
   }
   drawUnder();
   document.body.classList.toggle("full", full && !!stage.querySelector(".zoom"));
@@ -1051,14 +1061,14 @@ function example(id, kind = "") {
 
 /** Whether the pictures to choose from are on the stage. */
 const choosing = () => V.tool === "new" && !V.one && !V.batch;
-/** The pictures to choose from, newest first. An edit that wasn't kept is with the picture it was made from, and a matching view in its own stage. */
+/** The pictures to choose from, newest first. An edit that wasn't kept is with the picture it was made from, and a view of Turnaround in that stage. */
 function toChoose() {
   const { own: single, sets } = topRow(pics.filter((p) => isImage(p) && !ofViews(p)), madeAs);
   return [...single, ...sets].flatMap((t) => t.pics).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 }
+const KEEPING = "The ones you keep go on to the next steps: you can edit them, and use them as references in Turnaround. Cleaning up leaves them alone. Pictures you build on or download are kept by themselves.";
 /** Keep, on the picture itself. `name`: which one, among others. */
-const keeper = (p, name = "") => button(p.used ? "✓ Kept" : "Keep", () => keep(p, !p.used), { class: "keeps", "aria-pressed": String(!!p.used), ...(name ? { "aria-label": `Keep ${name}` } : {}),
-  title: "The next steps go on with the kept ones, and “Select the ones I didn't keep” leaves it alone. Pictures you build on or download are kept by themselves." });
+const keeper = (p, name = "") => button(p.used ? "✓ Kept" : "Keep", () => keep(p, !p.used), { class: "keeps", "aria-pressed": String(!!p.used), ...(name ? { "aria-label": `Keep ${name}` } : {}), title: KEEPING });
 
 function tryTile(b, i, n) {
   const p = byName(i.name), inViews = V.tool === "views";
@@ -1110,7 +1120,7 @@ function drawUnder() {
 /** From choosing pictures to editing one. */
 function goOn() {
   const n = kept().length;
-  return [el("span", { class: "sp" }), el("span", { class: "dim" }, n ? `${n} kept` : "Keep at least one to go on"), button("Done", editKept, { class: "main", disabled: !n, title: "On to Edit, with the pictures you kept" })];
+  return [el("span", { class: "sp" }), helped(el("span", { class: "dim" }, n ? `${n} kept` : "Keep at least one to go on"), KEEPING), button("Done", editKept, { class: "main", disabled: !n, title: "On to Edit, with the pictures you kept" })];
 }
 
 function holder() {
@@ -1317,7 +1327,7 @@ function tip(text) {
   const says = explains(text);
   return button("?", (e) => { e.preventDefault(); says.onfocus(e); }, { class: "tip", "aria-label": text, ...says });
 }
-const helped = (title, help) => (help ? el("div", { class: "row" }, title, tip(help)) : title);
+const helped = (title, help) => (help ? el("div", { class: "row helped" }, title, tip(help)) : title);
 
 function choices(name, title, options, value, onpick, help = "") {
   return el("fieldset", { "aria-label": title }, title ? el("legend", {}, helped(title, help)) : null, el("div", { class: "choices" }, options.map(([v, label]) => el("label", {},
@@ -1441,7 +1451,7 @@ const eraseButton = (label) => button([el("span", {}, label), el("small", {}, "F
 /** At the top of Edit: what says that the picture is ready. */
 function readyButton() {
   const made = pics.some((p) => { const m = madeAs(p.name); return m?.recipe === "change" && !m.step; });
-  return button(own().edited ? "Go on to Matching views" : made ? "Done editing" : "No changes needed", editingDone, { class: "main", title: "Goes on to the matching views with the picture that's open" });
+  return button(own().edited ? "Go on to Turnaround" : made ? "Done editing" : "No changes needed", editingDone, { class: "main", title: "Goes on to Turnaround with the picture that's open" });
 }
 
 function sideChange() {
@@ -1518,7 +1528,7 @@ function sideMove() {
 const keepRow = (p) => [el("div", { class: "row keep" },
   isImage(p) && small(p) ? button("Make it 4K", () => start("big", { picture: p }), { title: "Enlarges it with a model made for that. About 15 seconds." }) : null,
   button("Download", () => download([p]), { title: "Saves it on this computer, full size" })),
-isImage(p) ? button("Use as reference", () => { S.ref = p.name; extra.caption = ""; save(); go({ tool: "new", batch: null, one: null }); }, { title: "Makes new pictures with this one as their reference picture" }) : null];
+isImage(p) ? button("Make more like this", () => { S.ref = p.name; extra.caption = ""; save(); go({ tool: "new", batch: null, one: null }); }, { title: "Goes back to Make or add, to draw new pictures based on this one" }) : null];
 
 /** Paint the area again that was painted on `source`, now on `p`. */
 function again(p, source) {
@@ -1647,14 +1657,15 @@ function historyOf(name) {
 // --- the strip of pictures ----------------------------------------------------------------------------
 
 /** What nobody kept, of the pictures that can be seen: all of them in the strip, or those to choose from. */
-const unused = () => (choosing() ? toChoose() : pics.filter((p) => V.tool === "new" || p.name !== S.current)).filter((p) => !p.used && !p.mine).map((p) => p.name);
+const unused = () => referring() ? [] : (choosing() ? toChoose() : pics.filter((p) => V.tool === "new" || p.name !== S.current)).filter((p) => !p.used && !p.mine).map((p) => p.name);
 const older = () => { limit += PAGE; loadPictures().then(render).catch(fail); };
 
 function drawBar() {
   const n = selected.length, spare = unused(), busy = waiting().filter((i) => ours(i.batch)), b = busy[0]?.batch;
   fill($("bar"), n ? [el("strong", {}, `${n} selected`), button("Download", () => download(selected.map(byName))), button("Move to…", () => moveOut(selected)), button("Delete", () => remove(selected)),
     button("Cancel", () => { selected = []; drawPictures(); }), el("span", { class: "dim sm" }, "Shift-click selects a run")]
-    : [el("h3", {}, "Pictures"), el("span", { class: "dim" }, String(choosing() ? toChoose().length : total)),
+    : [referring() ? helped(el("h3", {}, "Your references"), "The pictures you kept. Click the one this view should follow, such as your picture of the back for the back view. Keep more of them in Concept art, or add one here.")
+      : [el("h3", {}, "Pictures"), el("span", { class: "dim" }, String(choosing() ? toChoose().length : total))],
       b && b.id !== V.batch ? button(`${busy.length} being drawn: see them`, () => openSet(b.id)) : null,
       spare.length ? button(`Select the ${spare.length} I didn't keep`, () => { selected = spare; drawPictures(); }) : null, el("span", { class: "sp" }),
       filePicker("Add a picture from this computer", addFiles, true),
@@ -1681,7 +1692,7 @@ function nameOf(p) {
   if (made?.recipe === "big") return "4K";
   if (made?.ask === ERASE_REQUEST) return "Erased";
   if (p.video) return "Clip";
-  if (made?.recipe === "views") return VIEW_STEPS.find((v) => v.id === made.step)?.name || "Matching views";
+  if (made?.recipe === "views") return VIEW_STEPS.find((v) => v.id === made.step)?.name || "Turnaround";
   if (made?.recipe === "angle") return Object.values(ANGLES).find((a) => a.seen.test(made.ask || ""))?.label || "Another angle";
   return shortName(made?.ask);
 }
@@ -1714,21 +1725,32 @@ function pile(where, tile, row, more = {}) {
 function thumb(tile, row, more = {}) {
   const [p] = tile.pics, many = tile.pics.length > 1, names = inTile(tile), on = names.length > 0 && names.every((n) => selected.includes(n));
   const kept = tile.pics.filter((x) => x.used).length;
-  const tag = many ? `${tile.pics.length}${kept ? `, ${kept} kept` : ""}` : p.video ? (p.used ? "▶ Kept" : "▶ Clip") : p.used ? "Kept" : p.mine ? "Added" : "";
+  const tag = "uses" in more ? (more.uses ? "✓ In use" : "") : many ? `${tile.pics.length}${kept ? `, ${kept} kept` : ""}` : p.video ? (p.used ? "▶ Kept" : "▶ Clip") : p.used ? "Kept" : p.mine ? "Added" : "";
   const what = many ? `set of ${tile.pics.length}` : p.video ? "clip" : "picture", here = many ? more.here || (V.batch === tile.batch && !V.one) : p.name === onScreen();
   return el("div", { class: "tile" },
     el("div", { class: "th" + (on ? " on" : "") + (many ? " many" : "") },
       el("button", { type: "button", "aria-current": String(here), "aria-label": `${many ? "Spread out" : "Open"} ${what} from ${when(p.at)}`, ...(many ? { "aria-expanded": "false" } : {}), title: [madeAs(p.name)?.ask, when(p.at)].filter(Boolean).join("\n"),
-        onclick: (e) => (e.shiftKey || e.ctrlKey || e.metaKey || selected.length ? pick(tile, row, e.shiftKey) : many ? more.spread() : openOne(p.name)) }, el("img", { src: p.thumb, loading: "lazy", alt: "" })),
+        onclick: (e) => (e.shiftKey || e.ctrlKey || e.metaKey || selected.length ? pick(tile, row, e.shiftKey) : many ? more.spread() : "uses" in more ? views.useRef(p.name) : openOne(p.name)), ...("uses" in more ? { "aria-pressed": String(more.uses) } : {}) }, el("img", { src: p.thumb, loading: "lazy", alt: "" })),
       names.length ? el("label", {}, el("input", { type: "checkbox", checked: on, "aria-label": "Select", onclick: (e) => { e.preventDefault(); const run = e.shiftKey; setTimeout(() => pick(tile, row, run)); } })) : null,
       more.edits ? el("span", { class: "edits" }, words(more.edits, "edit")) : null,
-      tag ? el("span", { class: !many && p.used ? "kept" : "" }, tag) : null),
+      tag ? el("span", { class: !many && (p.used || more.uses) ? "kept" : "" }, tag) : null),
     more.label ? el("div", { class: "cap" }, more.label) : null);
+}
+
+/** In Turnaround and Body reference the row has only the pictures to go by: the kept ones. A click uses one for the open view. */
+const referring = () => V.tool === "views" && !V.one && !V.batch && V.step !== "done";
+const references = () => pics.filter((p) => counts(p) || (isImage(p) && views.uses(p.name))).sort((a, b) => (a.at < b.at ? -1 : 1));
+function drawRefs() {
+  const strip = $("strip"), left = strip.scrollLeft, row = references().map((p) => ({ pics: [p], batch: null }));
+  strip.className = [showAll ? "all" : "", selected.length ? "picking" : ""].join(" ").trim();
+  fill(strip, row.map((t) => thumb(t, row, { uses: views.uses(t.pics[0].name) })), total > pics.length ? button("Older ones", older) : null);
+  strip.scrollLeft = left;
 }
 
 function drawStrip() {
   $("strip").hidden = choosing();       // the same pictures are on the stage then, larger
   if (choosing()) { fill($("strip")); drawFamily(); return; }
+  if (referring()) { drawRefs(); drawFamily(); return; }
   const strip = $("strip"), left = strip.scrollLeft, top = strip.scrollTop, { own, sets: piles } = topRow(pics, madeAs), edits = madeFrom(pics, madeAs), sets = laidOut("strip", piles), row = [...own, ...flat(sets)];
   strip.className = [showAll ? "all" : "", selected.length ? "picking" : ""].join(" ").trim();
   fill(strip, own.map((t) => thumb(t, row, { edits: edits.get(t.pics[0].name) })), own.length && sets.length ? el("div", { class: "line" }) : null,
@@ -1761,7 +1783,6 @@ const when = (at) => new Date(at.replace(" ", "T") + (/Z|[+-]\d\d:\d\d$/.test(at
 /** The picture you click is the one on screen. With an action open, that action carries on with it. */
 function openOne(name) {
   if (name === onScreen()) return;
-  if (V.tool === "views" && !V.one && V.step === "character" && isImage(byName(name))) return views.choose(name);
   const acting = !V.one && !V.batch && V.tool !== "new" && V.tool !== "views" && V.tool !== "body";
   if (acting && !byName(name).video) return go({ on: name });
   const same = V.batch && batchNow()?.items.some((i) => i.name === name);
@@ -2027,7 +2048,7 @@ const views = matching({
 const shape = body({
   V, button, stepButton, tip, helped, choices, byName, go, perform, save, render, drawStage, drawSide, loadPictures, pickPicture,
   get S() { return S; }, get project() { return project; }, projectName: () => nameOfTask(project), ownViews: () => !!own().ownViews,
-  sheet: views.sheet, approved: views.approved, openViews: () => pickTool("views"),
+  sheet: views.sheet, approved: views.approved, openViews: () => pickStage(drawnIn()),
 });
 
 render();

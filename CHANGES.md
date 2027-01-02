@@ -3,6 +3,19 @@
 One section per version, newest first, in plain words. The app's Updates page shows the sections
 newer than what's installed.
 
+## 0.14.0
+- The stages have the names game studios use: Concept art, Turnaround, Body reference, Base mesh & rig, Animation. Matching views is now
+  Turnaround (your character from the front, the back and both sides) and Body reference (the body under the outfit).
+- Turnaround can follow your own pictures. The row under the picture shows the ones you kept: click the one this view should follow, such
+  as your picture of the back for the back view. Click it again to go without.
+- Each view is one picture at a time, and nothing is drawn until you press Make. Press Try again for another one, or write what should be
+  different and press Redraw. Is your own picture right already? Use my picture as it is.
+- Edit really changes the part you painted. The model used to see the old part and copy it, so every try looked the same. Now it only sees the
+  rest, unless you choose Touch it up.
+- Keep is on the picture itself, and a question mark says what it does. Use as reference is now called Make more like this.
+- Left the screen while pictures are being drawn? See the tries, under the button that started them, brings you back and says how many are done.
+- Variety says when it has no effect: in Edit it only works with Draw it new.
+
 ## 0.13.0
 - Four stages at the top, in order: Pictures, Matching views, Body, Animations. Under them are the steps of the stage you're in,
   with a check mark on the ones that are done. A stage opens once the one it builds on is done, and it stays open when you go back.

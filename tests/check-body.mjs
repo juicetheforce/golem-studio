@@ -84,7 +84,7 @@ let asked = 0;
 await page.route("**/body.json", (r) => { asked += 1; return r.abort(); });
 await put(good);
 await page.goto("about:blank"); await page.goto(`${base}/studio/#project-${project}`);
-await page.getByRole("button", { name: "Body", exact: true }).click();
+await page.getByRole("button", { name: "Base mesh & rig", exact: true }).click();
 await page.getByText("A man's").click();
 await page.getByRole("alert").first().waitFor();
 await page.waitForTimeout(1500);
@@ -97,7 +97,7 @@ say(true, "and Try again loads it");
 errors.length = 0;
 
 // A view that doesn't belong to the others.
-const open = async () => { await page.goto("about:blank"); await page.goto(`${base}/studio/#project-${project}`); await page.getByRole("button", { name: "Body", exact: true }).click(); await page.getByText("Whose body is it?").waitFor(); };
+const open = async () => { await page.goto("about:blank"); await page.goto(`${base}/studio/#project-${project}`); await page.getByRole("button", { name: "Base mesh & rig", exact: true }).click(); await page.getByText("Whose body is it?").waitFor(); };
 if (!sheet) {
   await put(odd);
   await open();
@@ -112,11 +112,11 @@ await open();
 say(await page.getByText("The views match each other.").count() === 0, "another picture is checked again");
 await page.getByText(`A ${who}'s`).click();
 await page.getByText("Checking that the views match").waitFor();
-say(await button("Generate 3D bodies").isDisabled() && await button("Choose a body").isDisabled() && await page.locator("#behind").innerText() === "← Back to Matching views", "until then there's nothing to generate from, and Back leads to the matching views");
+say(await button("Generate 3D bodies").isDisabled() && await button("Choose a body").isDisabled() && await page.locator("#behind").innerText() === "← Back to Body reference", "until then there's nothing to generate from, and Back leads to Body reference");
 await page.locator("#behind").click();
-await page.getByText("Your views are ready").waitFor();
+await page.getByText("Your reference is ready").waitFor();
 await page.waitForTimeout(1500);
-await page.getByRole("button", { name: "Body", exact: true }).click();
+await page.getByRole("button", { name: "Base mesh & rig", exact: true }).click();
 if (!sheet) await page.getByText("The views match each other.").waitFor({ timeout: 90000 });
 await button("Generate 3D bodies").waitFor({ timeout: 90000 });
 await page.waitForFunction(() => ![...document.querySelectorAll("button")].find((b) => b.textContent === "Generate 3D bodies")?.disabled, null, { timeout: 90000 });
@@ -129,7 +129,7 @@ await page.locator("#behind").click();
 await button("Generate 3D bodies").waitFor();
 await click("Choose a body");
 await page.locator(".bodies button.one").first().waitFor();
-say(/^3\s*Body\s*1 of 4 done$/.test(await page.locator("#stages button").nth(2).innerText()), "Back leads to the views, and the step row back to the bodies");
+say(/^4\s*Base mesh & rig\s*1 of 4 done$/.test(await page.locator("#stages button").nth(3).innerText()), "Back leads to the views, and the step row back to the bodies");
 await page.locator(".bodies button.one").first().click();
 await button("Approve this body").waitFor();
 await page.waitForTimeout(800);
@@ -201,7 +201,7 @@ await page.keyboard.press("Escape");
 await page.mouse.up();
 await page.waitForTimeout(400);
 say(errors.length === 0, "leaving in the middle of a pull breaks nothing");
-await page.getByRole("button", { name: "Body", exact: true }).first().click().catch(() => {});
+await page.getByRole("button", { name: "Base mesh & rig", exact: true }).first().click().catch(() => {});
 await page.getByRole("button", { name: /^Shape it/ }).click();
 await button("Approve this body").waitFor();
 const kept = await state();
@@ -237,7 +237,7 @@ if (!(await muscle.isVisible())) await page.locator("summary", { hasText: "Build
 await muscle.evaluate((i) => { i.value = .33; i.dispatchEvent(new Event("input", { bubbles: true })); });
 await page.keyboard.press("Escape");
 await page.waitForTimeout(400);
-await page.getByRole("button", { name: "Body", exact: true }).first().click().catch(() => {});
+await page.getByRole("button", { name: "Base mesh & rig", exact: true }).first().click().catch(() => {});
 await page.getByRole("button", { name: /^Shape it/ }).click();
 await button("Approve this body").waitFor();
 say(near((await state()).now.sliders.weight, .33, .001), "a slider that was held while leaving keeps its value");
@@ -258,7 +258,7 @@ await click("Stand");
 
 // The other kind of body chosen for the views, while this one is still being shaped: its own versions keep working.
 const mine = (await state()).now;
-await page.getByRole("button", { name: /^Views/ }).click();
+await page.getByRole("button", { name: "Reference", exact: true }).click();
 await page.getByText(who === "man" ? "A woman's" : "A man's").click();
 await page.getByRole("button", { name: /^Shape it/ }).click();
 await click("Pick a part");
@@ -270,7 +270,7 @@ await click("Undo"); await click("Undo");
 say(JSON.stringify((await state()).now) === JSON.stringify(mine), "and Undo leads back");
 // The other kind of body started, and a kept one of this kind put back: the sliders are those of the body on screen.
 const own = who === "man" ? "pecs" : "bsize", other = who === "man" ? "bsize" : "pecs", shownSlider = (id) => page.locator(`#side [data-id=${id}]`).count();
-await page.getByRole("button", { name: /^Views/ }).click();
+await page.getByRole("button", { name: "Reference", exact: true }).click();
 await page.getByText(who === "man" ? "A woman's" : "A man's").click();
 await click("Start from a plain body");
 await button("Approve this body").waitFor();
@@ -290,7 +290,7 @@ await page.getByLabel("Name").fill("Second");
 await click("Create it");
 await page.getByText("Start with a picture").waitFor();
 await page.evaluate((id) => { location.hash = "project-" + id; }, project);
-await page.getByRole("button", { name: "Body", exact: true }).click();
+await page.getByRole("button", { name: "Base mesh & rig", exact: true }).click();
 await button("Approve this body").waitFor();
 
 // Approving and downloading.
@@ -304,31 +304,31 @@ say(bytes.readUInt32LE(8) === bytes.length && json.skins[0].joints.length === m.
 writeFileSync(`${out}/state.json`, JSON.stringify(await state()));
 say(JSON.stringify((await state()).done) === JSON.stringify((await state()).now), "what's approved is what was on screen");
 await page.reload();
-await page.getByRole("button", { name: "Body", exact: true }).click();
+await page.getByRole("button", { name: "Base mesh & rig", exact: true }).click();
 await page.getByText("The body is approved").waitFor();
-say(/^✓\s*Body\s*Done$/.test(await page.locator("#stages button").nth(2).innerText()), "the stage is done");
+say(/^✓\s*Base mesh & rig\s*Done$/.test(await page.locator("#stages button").nth(3).innerText()), "the stage is done");
 await page.locator("#behind").click();
 await button("Approve this body").waitFor();
 
-// Someone who has pictures of the plain body already, and no matching views.
+// Someone who has pictures of the plain body already, and nothing in Turnaround.
 const theirs = (await api("POST", "v1/boards/?board_name=" + encodeURIComponent("Golem Studio: Own views"))).board_id;
 await upload(sheet ? readFileSync(sheet) : await pngOf(figures({ all: truth })), theirs);
 await page.goto("about:blank"); await page.goto(`${base}/studio/#project-${theirs}`);
 await button("No changes needed").click();
-await button("I already have body views").waitFor();
-say(await button("Body").getAttribute("aria-disabled") === "true", "without matching views the body is closed");
-await click("I already have body views");
+await button("I already have a body reference").waitFor();
+say(await button("Base mesh & rig").getAttribute("aria-disabled") === "true", "without any views the body is closed");
+await click("I already have a body reference");
 await button("Generate 3D bodies").waitFor();
-say(await page.getByText("Choose your body views").isVisible() && await button("Generate 3D bodies").isDisabled() && !await button("Body").getAttribute("aria-disabled"), "someone with body views of their own goes straight to the body, which asks for them first");
+say(await page.getByText("Choose your body reference").isVisible() && await button("Generate 3D bodies").isDisabled() && !await button("Base mesh & rig").getAttribute("aria-disabled"), "someone with body views of their own goes straight to the body, which asks for them first");
 await shot("own-views");
 await page.getByText("A man's").click();
 await page.locator(".views figure").first().getByRole("button", { name: "Choose a picture" }).click();
 await page.locator("#dialog .thumbs button").first().click();
 await page.locator(".views .figure canvas").waitFor();
-say(await page.getByText("Choose your body views").count() === 0, "a picture that was chosen is used");
+say(await page.getByText("Choose your body reference").count() === 0, "a picture that was chosen is used");
 await page.locator("#undo").click(); await page.locator("#undo").click(); await page.locator("#undo").click();
-await button("I already have body views").waitFor();
-say(await button("Body").getAttribute("aria-disabled") === "true", "and Undo leads all the way back");
+await button("I already have a body reference").waitFor();
+say(await button("Base mesh & rig").getAttribute("aria-disabled") === "true", "and Undo leads all the way back");
 
 say(!errors.length, `no errors on the page${errors.length ? ": " + errors.join(" | ") : ""}`);
 await browser.close();

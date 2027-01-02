@@ -1,16 +1,17 @@
 name = "Golem Studio"
 summary = "From concept art to finished game asset on your own computer: InvokeAI as an on/off systemd user service, run from a desktop app."
 stage = "live"
-next = "Release 0.13.0, then test the whole workflow with it: a new character from one picture through Matching views to a 3D body."
+next = "Release 0.14.0, then finish testing the whole workflow with it: a character from concept art through the turnaround and body reference to a base mesh."
 category = "Homelab"
 paused = false
 focus = false
 notes = """
-0.12.0 is installed.
+0.13.0 is installed.
 0.10.0 added Matching views (one character from the front, the back and both sides, dressed and as a plain body, approved step by step).
 0.11.0 added the Body step (checks the views, makes first tries, and lets you shape a 3D body by parts, points, skin and sliders, with test moves and a GLB with its skeleton) and the new icon.
 0.12.0 added tasks inside projects, so Home shows one card for each game; numbers on the steps and a guide; and requests, labels and examples that go with any character.
-0.13.0 is built: four stages (Pictures, Matching views, Body, Animations) with their steps under them, each opening when the one before it is done, and a way back in every step.
+0.13.0 added stages with their steps under them, each opening when the one before it is done, and a way back in every step.
+0.14.0 is built: the stages have the names game studios use (Concept art, Turnaround, Body reference, Base mesh & rig, Animation), the turnaround follows your own pictures one view at a time, and Edit really changes the painted part.
 To plan: installing and running it on a computer without a desktop, with everything from the command line.
 After the full test: a new task asks what you're making (character, creature, weapon or prop, scenery, vehicle, 2D art), with its own steps for each kind.
 Then one part of a character at a time: typed requests for the body, head and face, hair, clothes and armour, surface, movement, animations, game ready (GLB, tested in Godot). Other kinds of assets reuse those parts afterwards.

@@ -18,7 +18,7 @@ import { glbOf } from "./glb.js";
 import * as data from "./data.js";
 
 const VIEWS = ["front", "left", "back", "right"], LABEL = { front: "Front", left: "Left", back: "Back", right: "Right" };
-const STEPS = [["views", "Views", "Check that they match"], ["tries", "Choose a body", "Pick one to start from"], ["shape", "Shape it", "Change anything"], ["done", "Approve", "Save the body"]];
+const STEPS = [["views", "Reference", "Check that it matches"], ["tries", "Choose a body", "Pick one to start from"], ["shape", "Shape it", "Change anything"], ["done", "Approve", "Save the body"]];
 const TOOLS = [["part", "Pick a part", "Click the part that bothers you and pick from a few versions of it."], ["points", "Points", "Drag a point in or out. Turn the body to reach the others."], ["grab", "Grab skin", "Grab the skin anywhere and pull. Both sides follow."]];
 const clone = (x) => structuredClone(x), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -330,13 +330,13 @@ export function body(app) {
     return [
       choices("who", "Whose body is it?", [["Woman", "A woman's"], ["Man", "A man's"]], r.who, (v) => { const was = { who: r.who, tall: r.tall }; if (v !== r.who) set(app.project, { who: v, tall: null }, was); }),
       r.who ? height() : null,
-      none ? app.ownViews() ? helped(el("h3", {}, "Choose your body views"), "One picture for each side you have: the whole body without the outfit, on a plain background, arms held away from it. The front alone is enough to begin, but each side makes the body more like yours.")
-        : [el("p", {}, "There are no plain body views yet."), button("Make matching views", () => app.openViews())] : null,
+      none ? app.ownViews() ? helped(el("h3", {}, "Choose your body reference"), "One picture for each side you have: the whole body without the outfit, on a plain background, arms held away from it. The front alone is enough to begin, but each side makes the body more like yours.")
+        : [el("p", {}, "There is no body reference yet."), button("Draw it first", () => app.openViews())] : null,
       busy?.error || broken ? [el("p", { class: "note bad", role: "alert" }, busy?.error || broken), button("Try again", () => { if (broken) prepare(true); if (busy?.error) check(true); app.render(); })] : null,
       busy && !busy.error ? el("div", { class: "stack", role: "status" }, el("span", {}, "Checking that the views match"), el("progress", { max: 1, value: busy.step })) : null,
       ok && !r.notes.length ? el("p", { role: "status" }, "The views match each other.") : null,
       ok && r.notes.length ? el("div", { class: "note bad" }, r.notes.map((n) => el("p", {}, n.text)), el("span", { class: "sm" }, "Redraw that view or choose another picture for it. You can also go on.")) : null,
-      button("Generate 3D bodies", () => step("tries"), { class: "main", disabled: !ok, title: ok ? "" : none ? "First choose your body views" : !r.who ? "First say whose body it is" : "" }),
+      button("Generate 3D bodies", () => step("tries"), { class: "main", disabled: !ok, title: ok ? "" : none ? "First choose your body reference" : !r.who ? "First say whose body it is" : "" }),
       plainStart(), bringIn()];
   }
   function sideTries() {
@@ -411,7 +411,7 @@ export function body(app) {
   return {
     enter: () => { const r = run(); step(r.step && can[r.step]?.() ? r.step : r.now ? "shape" : "views"); },
     steps: () => { const done = progress(); return STEPS.map(([id, name, about], i) => app.stepButton({ name, about, done: done[i], now: V.step === id, disabled: !can[id]() }, i, () => step(id))); },
-    begun, progress, stepName: () => STEPS.find(([id]) => id === V.step)?.[1] || "Body",
+    begun, progress, stepName: () => STEPS.find(([id]) => id === V.step)?.[1] || "Base mesh & rig",
     /** The step before this one. */
     behind: () => { const at = STEPS.findIndex(([id]) => id === V.step), to = STEPS.slice(0, Math.max(0, at)).filter(([id]) => can[id]()).at(-1); return to ? { name: to[1], act: () => step(to[0]) } : null; },
     /** What goes on the stage, in the one element it always uses for that. */

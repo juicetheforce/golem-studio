@@ -109,6 +109,8 @@ this tool is used. Don't pick versions from memory. Check upstream first:
   busctl, notify-send and curl, plus `tests/fake-invoke-api.py` for Invoke's model and queue API,
   against a temporary `$HOME`. The app has its own tests (`scripts/test-app.sh`: stdlib unittest,
   Qt offscreen, `app/tests/fake_golem_studio.py` in place of the CLI).
+- **Stages and steps have the names game studios and 3D artists use** (the maintainer's rule): concept art, turnaround, body reference, base mesh,
+  rig, and later sculpt, retopology, UVs, baking, textures. The "?" explains a term in plain words. Don't invent names for these.
 - **Mockups are a guide, not a spec** (design/admin/). Get as close as is practical: layout,
   hierarchy, spacing, colours and overall feel matter most. Every value in them is a placeholder
   (GPU, VRAM, versions, ports, file names, numbers, log lines): always show real values from the
