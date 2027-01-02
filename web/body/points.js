@@ -92,7 +92,8 @@ export function chart(m, S) {
     for (let z = 0; z < 4; z++) { const o = part[m.si[i * 4 + z]], k = m.sw[i * 4 + z] / 65535; if (o < 4) w[o] += k; else if (o === 4) foot += k; }
     w[LEG] += foot * ease((p.y - J("foot_" + h).y + .03) / .06);
     const up = (s[i * PARTS] = (p.y - hip.y) / (top.y - hip.y));
-    if (w[TRUNK]) D[TRUNK].set(flat(p.x, p.z - mix(pz, cz, ease(up / .7)) + .01), i * 3);
+    // Toward the neck the middle of the trunk comes forward, or the skin at the back of it would count as front.
+    if (w[TRUNK]) D[TRUNK].set(flat(p.x, p.z - mix(mix(pz, cz, ease(up / .7)) - .01, top.z + .02, ease((up - .7) / .25))), i * 3);
     if (w[LEG]) { const [t, r] = limb(J("thigh_" + h), J("calf_" + h), J("foot_" + h)); s[i * PARTS + LEG] = p.y > hip.y ? up : -t; D[LEG].set(r.toArray(), i * 3); }
     if (w[ARM]) { const [t, r] = limb(J("upperarm_" + h), J("lowerarm_" + h), J("hand_" + h)); s[i * PARTS + ARM] = t; D[ARM].set(r.toArray(), i * 3); }
     if (w[NECK]) { const t = (s[i * PARTS + NECK] = (p.y - top.y) / (skull.y - top.y)); D[NECK].set(flat(p.x, p.z - mix(top.z, skull.z, t)), i * 3); }
