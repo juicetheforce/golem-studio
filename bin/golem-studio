@@ -815,7 +815,7 @@ cmd_models() {
 cmd_model_sets() {  # sets|download|remove|sign-in [<argument>…]
   local opts=(--port "$PORT" --list "$here/../web/model-list.js")
   if ! unit_active || ! http_ok "$PORT"; then
-    [[ $1 == sets ]] || die "InvokeAI isn't running; start it first (golem-studio start)"
+    [[ $1 == sets ]] || die "InvokeAI is off or still starting; start it first (golem-studio start), or try again in a moment"
     opts+=(--off)
   fi
   "$HELPER_PY" "$here/../lib/model_sets.py" "${opts[@]}" "$@"

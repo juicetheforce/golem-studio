@@ -233,6 +233,13 @@ api_up() { installed; fake_invoke_api; echo '{"polls": 3}' > "$FAKE_API_STATE/do
   [ "$(wc -l < "$FAKE_API_STATE/installs.jsonl")" -eq 4 ]
 }
 
+@test "models download: a site that can't be reached is named, without the long address" {
+  api_up
+  printf '{"polls": 2, "fail": {"moss_image": "%s"}}' "X: Pool(host='cdn.example', port=443): Max retries exceeded with url: /a?Signature=secret" > "$FAKE_API_STATE/downloads.json"
+  run "$GS" models download pictures; echo "$output"
+  [ "$status" -eq 1 ]; [[ $output == *"Couldn't reach cdn.example."* && $output != *Signature* ]]
+}
+
 @test "models download all leaves the optional set out" {
   api_up
   run "$GS" models download all

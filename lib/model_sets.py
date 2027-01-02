@@ -99,6 +99,9 @@ def why_failed(job):
         return "Hugging Face refused the download. Accept the licence and check your sign-in, then try again."
     if re.search(r"no space", last, re.I):
         return "The disk is full."
+    if re.search(r"Max retries|resolve|timed out|connection", last, re.I):
+        host = re.search(r"host='([^']+)'", last)
+        return f"Couldn't reach {host[1] if host else 'the site it comes from'}. Check that this computer is online, then try again."
     return re.sub(r"^[\w.]+(Error|Exception):\s*", "", last) or "The download failed."
 
 
@@ -169,7 +172,7 @@ def show_sets(sets, on):
     if on:
         print("Download one with: golem-studio models download <set>, or all for everything but the optional ones.")
     else:
-        print("InvokeAI is off, so this can't say what's installed. Start it first: golem-studio start")
+        print("InvokeAI is off or still starting, so this can't say what's installed. To start it: golem-studio start")
     return 0
 
 
@@ -279,7 +282,10 @@ def follow(sets, waiting, failed, poll):
                 failed[m] = why_failed(job) if status == "error" else "cancelled"
                 line(f"  ! {spec['name']}: {failed[m]}")
             waiting.remove(m)
-            done_gb += spec["gb"]
+            if m in failed:
+                total -= spec["gb"]
+            else:
+                done_gb += spec["gb"]
         percent = int(100 * (done_gb + now) / total) if total else 100
         if live and waiting:
             print(f"\r\033[K  {percent}%, {gb(done_gb + now)} of {gb(total)}", end="", flush=True)
