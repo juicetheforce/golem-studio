@@ -3,13 +3,25 @@
 import * as T from "../three/three.module.js";
 import { OrbitControls } from "../three/OrbitControls.js";
 import { el, fill } from "../base.js";
-import { matrices, skin } from "./mesh.js";
+import { Bones } from "./bones.js";
+import { RIG, WIDE, helped, helpers, matrices } from "./helpers.js";
+import { Rig, skin } from "./mesh.js";
 import { LINES, PARTS, spread } from "./points.js";
 import { Builder, SIZE } from "./shape.js";
 import { PARTS_OF, partAt } from "./parts.js";
 import { pose, span } from "./moves.js";
-import { LIMIT, poseOf, posed, standing } from "./pose.js";
+import { LIMIT, baked, poseOf, posed, standing } from "./pose.js";
+import { LONG, isTest, testAt } from "./tests.js";
 
+// three.js lets four bones hold a point; here it's eight, in two sets of four.
+const HELD = ["skinIndex", "skinIndex2"].flatMap((at, i) => ["x", "y", "z", "w"].map((k) => `getBoneMatrix(${at}.${k}) * ${["skinWeight", "skinWeight2"][i]}.${k}`)).join(" + ");
+const eight = (shader) => {
+  const put = (name, text) => { shader.vertexShader = shader.vertexShader.replace(`#include <${name}>`, text); };
+  put("skinning_pars_vertex", "#include <skinning_pars_vertex>\nattribute vec4 skinIndex2;\nattribute vec4 skinWeight2;");
+  put("skinbase_vertex", `mat4 held = ${HELD};`);
+  put("skinnormal_vertex", "objectNormal = (held * vec4(objectNormal, 0.0)).xyz;");
+  put("skinning_vertex", "transformed = (held * vec4(transformed, 1.0)).xyz;");
+};
 const V3 = T.Vector3, Q = T.Quaternion;
 /** The four straight views: where the camera stands, and how much a picture turns to face it. */
 export const ANGLE = { front: 0, left: Math.PI / 2, right: -Math.PI / 2, back: Math.PI };
@@ -50,7 +62,7 @@ export function drawGrid(canvas, x0, y0, cm, tall) {
 export class Stage {
   /** on: { begin(), live(body), done(), part(name), turned(view) }. Throws where the browser can't show 3D. */
   constructor(m, on) {
-    this.m = m; this.on = on;
+    this.m = helped(m); this.on = on;
     this.tool = "part"; this.part = null; this.reach = 11; this.size = 9; this.locking = false; this.moving = null; this.speed = 1; this.time = 0; this.paused = false;
     this.sides = "both"; this.grid = false; this.overlay = 0; this.view = "front"; this.places = {}; this.plates = {};
     this.canvas = el("canvas", { class: "body3d", "aria-label": "The body in 3D. Drag to turn it, scroll to zoom." });
@@ -76,14 +88,17 @@ export class Stage {
     const g = (this.geometry = new T.BufferGeometry()), all = m.bones.length + m.extra.length;
     g.setIndex(new T.BufferAttribute(m.idx, 1));
     for (const k of ["position", "normal", "color"]) g.setAttribute(k, new T.BufferAttribute(new Float32Array(m.n * 3), 3));
-    g.setAttribute("skinIndex", new T.BufferAttribute(m.hi, 4));
-    g.setAttribute("skinWeight", new T.BufferAttribute(m.hw, 4, true));
+    const held = new T.InterleavedBuffer(m.hi, WIDE), much = new T.InterleavedBuffer(m.hw, WIDE);
+    for (const [k, from] of [["", 0], ["2", 4]]) { g.setAttribute("skinIndex" + k, new T.InterleavedBufferAttribute(held, 4, from)); g.setAttribute("skinWeight" + k, new T.InterleavedBufferAttribute(much, 4, from, true)); }
     // matrices() gives what each bone does to a point at rest, so the bones here only carry those.
     this.bones = Array.from({ length: all }, () => new T.Bone());
     this.mesh = new T.SkinnedMesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: .62 }));
+    this.mesh.material.onBeforeCompile = eight;
     this.mesh.frustumCulled = false;
     this.mesh.bind(new T.Skeleton(this.bones, this.bones.map(() => new T.Matrix4())), new T.Matrix4());
-    this.scene.add(this.mesh);
+    this.skeleton = new Bones(m);
+    this.xray = false;          // whether the skeleton shows through the skin
+    this.scene.add(this.mesh, this.skeleton.group);
     this.builder = new Builder(m);
     this.listen();
     new ResizeObserver(() => this.fit()).observe(this.el);
@@ -93,19 +108,34 @@ export class Stage {
 
   /** Shows a body. quick: while something is being dragged. */
   show(b, quick = false) {
-    const was = this.builder.rest, old = this.body;
+    const was = this.builder.rest, shape = JSON.stringify([b.who, b.sliders, b.points, b.details, b.grabs]);
     this.body = b;
-    // Only the pose is another one: the skin stays as it was built.
-    if (quick && old && this.S && ["who", "sliders", "points", "details", "grabs"].every((k) => old[k] === b[k])) { if (!this.moving) this.stand(); this.dirty = true; return; }
-    this.S = this.builder.build(b, quick);
-    if (this.builder.rest !== was) this.spots = null;
-    const g = this.geometry;
-    g.attributes.position.array.set(this.S.p);
-    g.attributes.position.needsUpdate = true;
-    g.computeVertexNormals();
+    this.quick = quick;
+    // With only another pose or rig, the skin stays as it was built.
+    if (shape !== this.shape || (this.rough && !quick)) {
+      this.S = this.builder.build(b, quick);
+      this.shape = shape;
+      this.rough = quick;
+      if (this.builder.rest !== was) this.spots = null;
+    }
     this.color();
     if (!this.moving) this.stand();
     this.dirty = true;
+  }
+  /** The body with its stance as its rest, as the file has it: what the moves start from. */
+  get rested() {
+    const key = JSON.stringify(this.body.pose);
+    if (this.bake?.S !== this.S || this.bake.key !== key) this.bake = { S: this.S, key, B: baked(this.m, this.S, this.body.pose) };
+    return this.bake.B;
+  }
+  /** Which skin the bones carry. */
+  lay(p) {
+    if (this.laid === p) return;
+    this.laid = p;
+    const g = this.geometry;
+    g.attributes.position.array.set(p);
+    g.attributes.position.needsUpdate = true;
+    g.computeVertexNormals();
   }
   color() {
     const { m, S, geometry } = this, c = geometry.attributes.color.array, half = (m.n - m.body) / 2;
@@ -122,21 +152,36 @@ export class Stage {
   stand() {
     const on = this.overlay > 0 && this.tool !== "joints" && this.view && this.places[this.view]?.pose, own = this.body.pose, same = on && (!own || JSON.stringify(own) === JSON.stringify(poseOf(this.places)));
     this.rig = same ? posed(this.m, this.S, on) : standing(this.m, this.S, own);
-    this.carry(this.rig);
-    this.now = skin(this.S.p, this.m.hi, this.m.hw, this.M, this.m.body, this.now);
+    // While something is dragged the bones carry the skin; once it's let go, it's the very skin that the file gets.
+    if (same || this.quick) {
+      this.lay(this.S.p);
+      this.carry(this.S, this.rig);
+      this.now = skin(this.S.p, this.m.hi, this.m.hw, this.M, this.m.body);
+    } else {
+      const B = this.rested;
+      this.lay(B.p);
+      this.carry(B, new Rig(this.m, B));
+      this.now = B.p;
+    }
   }
-  carry(rig) {
-    this.M = matrices(this.m, this.S, rig);
+  /** s: the body at rest; how: the settings of its rig, or null to only turn the bones. */
+  carry(s, rig, how = null) {
+    this.M = matrices(this.m, s, rig, how);
     this.M.forEach((x, i) => this.bones[i].matrixWorld.copy(x));
+    this.holding = { s, rig, how };
   }
-  /** Plays a move, or with null lets the body stand. */
-  move(clip) {
-    this.moving = clip; this.time = 0; this.paused = false;
-    this.span = clip ? span(this.m, this.S, clip) : null;
-    if (!clip) this.stand();
+  /** Plays a move or holds a test pose, or with null lets the body stand. */
+  move(id) {
+    const test = isTest(id);
+    this.moving = id; this.time = test ? .5 : 0; this.paused = test;
+    if (id) this.on.ticked?.(this.time);
+    this.span = id ? span((t) => this.moment(t)) : null;
+    if (!id) this.stand();
     if (this.view) this.look(this.view);
     this.dirty = true;
   }
+  /** The bones at a moment (0 to 1) of what's playing. */
+  moment(t) { return isTest(this.moving) ? testAt(this.m, this.S, this.rested, this.moving, t) : pose(this.m, this.rested, this.moving, t); }
   /** Lays the drawn views over the body: { front: canvas, … }, and where the body lies in each (from the fit). */
   pictures(canvases, places) {
     for (const p of Object.values(this.plates)) { p.material.map.dispose(); p.material.dispose(); p.geometry.dispose(); this.scene.remove(p); }
@@ -204,8 +249,9 @@ export class Stage {
       const dt = Math.min(.1, (n - last) / 1000);
       last = n;
       if (this.moving && this.S) {
-        if (!this.paused) { this.time = (this.time + (dt * this.speed) / this.m.moves.clips[this.moving].long) % 1; this.on.ticked?.(this.time); }
-        this.carry(pose(this.m, this.S, this.moving, this.time));
+        if (!this.paused) { this.time = (this.time + (dt * this.speed) / (isTest(this.moving) ? LONG : this.m.moves.clips[this.moving].long)) % 1; this.on.ticked?.(this.time); }
+        this.lay(this.rested.p);
+        this.carry(this.rested, this.moment(this.time), this.body.rig || RIG);
         this.dirty = true;
       }
       this.controls.update();
@@ -223,6 +269,8 @@ export class Stage {
       const [x, y] = this.screen(new V3(0, 0, 0)), [, top] = this.screen(new V3(0, SIZE, 0)), tall = this.body.tall * 100;
       drawGrid(this.lines, x, y, (y - top) / tall, tall);
     }
+    this.skeleton.group.visible = this.xray;
+    if (this.xray) { const { s, rig, how } = this.holding; this.skeleton.show(rig, helpers(this.m, s, rig, how)); }
     this.renderer.render(this.scene, this.camera);
   }
   /**
@@ -233,7 +281,7 @@ export class Stage {
     const { renderer: r, camera: cam } = this, was = { at: cam.position.clone(), q: cam.quaternion.clone(), aspect: cam.aspect, body: this.body, part: this.part, moving: this.moving, overlay: this.overlay }, k = r.getPixelRatio();
     const out = [], full = r.getSize(new T.Vector2());
     if (full.x * k < w || full.y * k < h) r.setSize(Math.max(full.x, w / k), Math.max(full.y, h / k), false);
-    this.part = null; this.moving = null; this.overlay = 0; this.floor.visible = false;
+    this.part = null; this.moving = null; this.overlay = 0; this.floor.visible = this.skeleton.group.visible = false;
     for (const p of Object.values(this.plates)) p.visible = false;
     cam.aspect = w / h;
     cam.updateProjectionMatrix();

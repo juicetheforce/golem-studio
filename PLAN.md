@@ -641,15 +641,25 @@ keeps the pictures and the page's state.
 - **The pose** (`pose.js`, since 0.15.0): part of a body's state, in degrees for each joint and side. Everything is built in the base body's own stance, and the pose only turns
   bones afterwards, so shaping and posing don't get in each other's way. New bodies stand in an A-pose; the fit finds the pose of the drawn figures, and the GLB has
   the pose as its rest.
-- **The mesh** (since 0.15.0): long edges are split until none is over 8 to 11 mm, with curved midpoints; about 106,000 points, 212,000 triangles.
+- **The mesh** (since 0.15.0): long edges are split until none is over 8 to 11 mm, with curved midpoints, finer around the navel and the nipples; about 115,000 points, 230,000 triangles.
 - **Measured:** outlines within 1 to 3 mm at 1.75 m for five made-up sheets (a strong man, a comic hero, two heavy men, a
   woman), and 2 to 7 mm for a sheet drawn by the picture models. Seen from angles that weren't drawn, widths are 10 to 13 mm off on scanned bodies: four outlines can't tell everything, which is why the person shapes it.
 - **The moves** (Mesh2Motion, CC0, packed by `scripts/body-moves.mjs`) are played on the body by turning every bone as in the clip, from this
   body's own rest. These clips never lift the collarbones, so a raised arm lifts its own, by up to 34 degrees (`raise`).
-- **Next (agreed with the maintainer):** helper bones that move by themselves, for the twist of the forearm, shoulders, hips, elbows, knees and bulging muscles, about 60 to 80 of them.
-  Bones for the face, hair, cloth and hanging armour come with those steps. The state doesn't name bones, and the GLB writes the ones it's given, so they can be
-  added without changing bodies that exist. Also: typed requests that move these same controls, and bringing in a finished model.
-- **Tests:** `tests/check-body.mjs` draws the views of a body with known sliders and goes through the whole step in a real browser.
+- **Helper bones** (`helpers.js`, since 0.16.0): 86 on top of the 53. Each hangs on one of the 53 and takes skin only from that one, so a program that moves just the 53 shows
+  the body exactly as if there were none (0.12 mm off at most). That's why a joint has two: one on the bone above, one on the bone below, both turned halfway. Others spread
+  a turn along a limb, and the rest sit at a muscle or beside a joint and only shift. What they do is worked out from the angles of the joints (`SHAPES`, `USUAL`) and the
+  rig's settings, which are in the body's state as `rig` (none: the usual ones). Bodies from before have no `rig`, and the helpers belong to the base mesh, so they get them by themselves.
+  A point of the skin follows up to eight bones, where three.js has four: `stage.js` adds the other four to its shader.
+- **The rig step** (`tests.js`): seven test poses, each bending some joints as far as they go. The page shows the moves and the tests on the same skin the GLB gets, standing in its
+  pose at rest, so both bend alike.
+- **The GLB** (`glb.js`) has the seven moves with the helpers already moving, because no program moves them by itself. They have 30 pictures a second, which is how Godot reads them
+  again when it imports: with the clips' own 24 its skin was up to 5 cm off in a run, now 2 mm at most (Godot 4.8). Names that end in `-loop` go round and round there. About 9.5 MB.
+- **Known:** deep in the groin the skin is still a little rough in the most extreme poses. Where the hands hide the belly in the side view, the fit can make the belly too big.
+- **Next:** the helpers moving live in Godot, with the game ready stage. Bones for the face, hair, cloth and hanging armour come with those steps.
+  Also: typed requests that move these same controls, and bringing in a finished model.
+- **Tests:** `tests/check-body.mjs` draws the views of a body with known sliders and goes through the whole step in a real browser; `tests/check-rig-page.mjs` does the same for Rig.
+  `tests/check-rig.mjs` needs no browser: it bends six bodies, slim to heavy, in every test pose and move, measures how thick the joints stay and how much skin is harmed, and reads the GLB back.
 
 ## 20. Without a desktop (0.17.0)
 

@@ -181,6 +181,8 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 - **0.15.0**, built 2027-01-02: muscles with a slider each, Definition, joints to drag and a pose that goes into the GLB, a finer mesh, shoulders that rise with a raised
   arm, a panel that scrolls by itself, and the parts in a dropdown (PLAN.md §19). Passed on the host: the same character again, from **Shape it** to the GLB.
 - **0.15.1**, built 2027-01-02: **Choose a body** keeps its full width when you come back from **Shape it**. To check on the host: just that.
+- **0.16.0**, built 2027-01-02: 86 helper bones, the **Rig** step, moves in the GLB, nipples for men, and the elbow and navel smoothed (PLAN.md §19). Opened in Godot 4.8: its skin
+  is 2 mm off the page at most. To check on the host: a finished character in every test pose, then its GLB in Godot.
 - **0.17.0**, built 2027-01-02, from a plan the maintainer agreed to: a computer without a desktop, with everything by command (PLAN.md §20). To check on the host:
   the update, that the app works as before, and `golem-studio models sets`. Not tried anywhere: drawing on a server with an NVIDIA card.
 - After the full test, agreed with the maintainer: **New task** asks "What are you making?" (character, creature, weapon or

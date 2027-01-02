@@ -366,7 +366,7 @@ page.on("download", () => { saved += 1; });
 await click("Download"); await page.waitForTimeout(1500);
 say(saved === 5, `Download saves them (${saved})`);
 const stageLine = async () => (await page.locator("#stages button").evaluateAll((all) => all.map((b) => `${b.innerText.replace(/\s+/g, " ")}${b.getAttribute("aria-disabled") ? " (grey)" : ""}`))).join("|");
-const allDone = "✓ Concept art Done|✓ Turnaround Done|✓ Body reference Done|4 Base mesh & rig 0 of 4 done|5 Animation Video clips";
+const allDone = "✓ Concept art Done|✓ Turnaround Done|✓ Body reference Done|4 Base mesh & rig 0 of 5 done|5 Animation Video clips";
 say(await stageLine() === allDone, "both stages are done, and the base mesh is open");
 await click("← Back to Body turnaround");
 await button("Use this body turnaround").waitFor();

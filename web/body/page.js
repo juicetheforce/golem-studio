@@ -1,18 +1,22 @@
 // The Body step: from the drawn views to a 3D body with a skeleton. Golem checks that the views belong together and makes a few first
-// tries; the person picks one, shapes it in the ways stage.js and parts.js offer, tries it in moves and approves it.
+// tries; the person picks one, shapes it in the ways stage.js and parts.js offer, tests how its rig bends and approves it.
 //
 // `app` is what studio.js lends, as for matching.js. What has to last is in S.projects[<project>].body:
 // { step, who, tall, from: view → { name, i, n }, checked: what the tries were made from, tries, notes, places: where the body lies in each view,
-//   start: the picked try, now: the body as it is (see shape.js), kept: [{ name, b }], done: the approved one, extra: [picture] }.
+//   start: the picked try, now: the body as it is (see shape.js), kept: [{ name, b }], rigged: whether Rig was opened, done: the approved one,
+//   extra: [picture] }.
 import { el, fill } from "../base.js";
 import * as eye from "../view.js";
 import { SLIDERS } from "./mesh.js";
-import { DETAIL_NAMES } from "./points.js";
+import { DETAIL_NAMES, NIPPLES } from "./points.js";
+import { COLORS } from "./bones.js";
+import { JOINTS, MOST_FLEX, RIG } from "./helpers.js";
+import { TESTS } from "./tests.js";
 import { MUSCLES } from "./muscles.js";
 import { APOSE, TURNS, baked, poseOf } from "./pose.js";
 import { BONES, PARTS_OF, GROUPS, INSIDE, MAX_DETAIL, UNDER, leastOf, versionsOf, withVersion } from "./parts.js";
 import { figures } from "./views.js";
-import { MOVES } from "./moves.js";
+import { MOVES, forFile } from "./moves.js";
 import { SIZE, plain } from "./shape.js";
 import { ANGLE, Stage } from "./stage.js";
 import { Pictures } from "./pictures.js";
@@ -20,8 +24,10 @@ import { glbOf } from "./glb.js";
 import * as data from "./data.js";
 
 const VIEWS = ["front", "left", "back", "right"], LABEL = { front: "Front", left: "Left", back: "Back", right: "Right" };
-const STEPS = [["views", "Reference", "Check that it matches"], ["tries", "Choose a body", "Pick one to start from"], ["shape", "Shape it", "Change anything"], ["done", "Approve", "Save the body"]];
+const STEPS = [["views", "Reference", "Check that it matches"], ["tries", "Choose a body", "Pick one to start from"], ["shape", "Shape it", "Change anything"], ["rig", "Rig", "Test how it bends"], ["done", "Approve", "Save the body"]];
 const TOOLS = [["part", "Pick a part", "Click the part that bothers you and pick from a few versions of it."], ["points", "Points", "Drag a point in or out. Turn the body to reach the others."], ["grab", "Grab skin", "Grab the skin anywhere and pull. Both sides follow."], ["joints", "Joints", "Drag an elbow, wrist, knee or ankle to change how the body stands. It keeps its shape."]];
+// The test pose that bends a joint most, shown when it's picked.
+const BENDS = { shoulder: "up", elbow: "elbows", wrist: "forward", hip: "squat", knee: "knees", ankle: "knees" };
 const clone = (x) => structuredClone(x), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export function body(app) {
@@ -30,8 +36,8 @@ export function body(app) {
   const run = (id = app.project) => { const all = S().projects; all[id] ??= {}; return (all[id].body ??= { step: "views", who: null, tall: null, from: null, kept: [], extra: [] }); };
   const on = () => V.tool === "body" && !V.one;
   let m = null, stage = null, pictures = null, loading = null, broken = "";
-  let tool = "part", part = null, pick = null, much = 1, base = null, before = false, open = "Build", chosen = 0, showPictures = innerWidth > 900;
-  let change = null;            // what is being dragged: { was, project }
+  let tool = "part", part = null, pick = null, much = 1, base = null, before = false, open = "Build", chosen = 0, showPictures = innerWidth > 900, joint = "shoulder", xray = false;
+  let change = null;            // what is being dragged: { was, project, step }
 
   // --- the views ----------------------------------------------------------------------------------------
 
@@ -127,30 +133,32 @@ export function body(app) {
   function paint(quick = false) {
     const b = shownBody();
     if (!stage || !b) return;
-    stage.tool = V.step === "done" || before ? "look" : tool;
+    stage.tool = V.step !== "shape" || before ? "look" : tool;
+    stage.xray = V.step === "rig" && xray;
     stage.part = V.step === "shape" && !before && tool === "part" && !pick ? part : null;
     const now = [b, stage.part, stage.tool];
     if (!seen || now.some((x, i) => x !== seen[i])) { stage.show(b, quick); seen = quick ? null : now; }
     stage.dirty = true;
   }
 
-  function begin() { before = false; change = { was: run().now, project: app.project }; }
+  function begin() { before = false; change = { was: run().now, project: app.project, step: V.step === "rig" ? "rig" : "shape" }; }
   function live(b, quick = false) { run(change.project).now = b; paint(quick); }
   function done() {
     if (!change) return;
-    const { was, project } = change, now = run(project).now;
+    const { was, project, step: made } = change, now = run(project).now;
     change = null;
     if (same(was, now)) { run(project).now = was; paint(); refresh(); return; }
-    record(project, now, was);
+    record(project, now, was, made);
   }
-  /** Keeps a change of the body, so that Undo puts the old one back wherever the person is by then. */
-  function record(id, now, was) {
+  /** Keeps a change of the body, so that Undo puts the old one back wherever the person is by then. made: the step it was made in. */
+  function record(id, now, was, made) {
     let first = true;
     const put = (b) => async () => {
       if (run(id).now !== b) { run(id).now = b; letGo(); }
+      if (!first) run(id).step = made;
       app.save();
       if (first) { first = false; return; }
-      if (V.tool !== "body" || V.step !== "shape") app.go({ tool: "body", step: "shape", one: null, batch: null, open: false, edit: null });
+      if (V.tool !== "body" || V.step !== made) app.go({ tool: "body", step: made, one: null, batch: null, open: false, edit: null });
     };
     return app.perform(put(now), put(was));
   }
@@ -176,7 +184,7 @@ export function body(app) {
   const placed = () => { const all = views(); return Object.fromEntries(Object.entries(run().places || {}).filter(([v, p]) => all[v] && p.of === source(all[v]))); };
   function start(b, at) {
     const all = views(), places = Object.fromEntries(Object.entries(at).filter(([v]) => all[v]).map(([v, p]) => [v, { ...p, of: source(all[v]) }]));
-    const r = run(), id = app.project, was = { start: r.start, now: r.now, places: r.places, step: r.step }, now = { start: b, now: b, places, step: "shape" };
+    const r = run(), id = app.project, was = { start: r.start, now: r.now, places: r.places, rigged: r.rigged, step: r.step }, now = { start: b, now: b, places, rigged: false, step: "shape" };
     letGo();
     const put = (v, step) => async () => { Object.assign(run(id), v); letGo(); seen = null; app.save(); app.go({ tool: "body", step, one: null, batch: null, open: false, edit: null }); };
     return app.perform(put(now, "shape"), put(was, was.now ? "shape" : run(id).tries ? "tries" : "views"));
@@ -193,10 +201,10 @@ export function body(app) {
     const r = run(), id = app.project, was = r.done, now = clone(r.now);
     const put = (v, step) => async () => { Object.assign(run(id), { done: v, step }); seen = null; app.save(); app.go({ tool: "body", step, one: null, batch: null, open: false, edit: null }); };
     if (stage.moving) stage.move(null);
-    app.perform(put(now, "done"), put(was, "shape"));
+    app.perform(put(now, "done"), put(was, "rig"));
   }
   function save() {
-    const b = shownBody(), name = app.projectName() || "Character", S3 = baked(m, stage.builder.build(b), b.pose), file = new Blob([glbOf(m, S3, { scale: b.tall / SIZE, name: `${name} body` })], { type: "model/gltf-binary" }), href = URL.createObjectURL(file);
+    const b = shownBody(), name = app.projectName() || "Character", S3 = baked(m, stage.builder.build(b), b.pose), file = new Blob([glbOf(m, S3, { scale: b.tall / SIZE, name: `${name} body`, how: rigOf(b), moves: forFile(m, S3) })], { type: "model/gltf-binary" }), href = URL.createObjectURL(file);
     const a = el("a", { href, download: `${name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").toLowerCase() || "character"}-body.glb` });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(href), 60000);
@@ -206,7 +214,7 @@ export function body(app) {
 
   const shots = new Map();      // what a body looked like: its description → canvas
   function shot(list, w, h, aims, tag, quick = false) {
-    const key = (b) => `${tag}|${JSON.stringify({ ...b, tall: 0 })}`, left = list.filter((b) => !shots.has(key(b)));
+    const key = (b) => `${tag}|${JSON.stringify({ ...b, tall: 0, rig: 0 })}`, left = list.filter((b) => !shots.has(key(b)));
     if (left.length) { const was = stage.moving; stage.shots(left, w, h, aims, quick).forEach((c, i) => shots.set(key(left[i]), c)); if (was) stage.moving = was; seen = null; }
     for (const k of shots.keys()) { if (shots.size <= 60) break; shots.delete(k); }
     return list.map((b) => { const c = shots.get(key(b)), copy = el("canvas", { width: c.width, height: c.height }); copy.getContext("2d").drawImage(c, 0, 0); return copy; });
@@ -294,10 +302,12 @@ export function body(app) {
   function bar() {
     if (!stage) return;
     const some = Object.keys(placed()).length > 0;
-    once(barBox, "bar", JSON.stringify([stage.view, showPictures, stage.grid, some]), () => [
+    once(barBox, "bar", JSON.stringify([stage.view, showPictures, stage.grid, some, V.step === "rig", xray]), () => [
       Object.keys(ANGLE).map((v) => pressed(LABEL[v], v, stage.view === v, () => { stage.look(v); pictures.match(v); bar(); })),
       pressed("Pictures", "pictures", showPictures, () => { showPictures = !showPictures; refresh(); }),
       pressed("Grid", "grid", stage.grid, () => { stage.grid = pictures.grid = !stage.grid; stage.dirty = true; pictures.draw(); bar(); }, { title: "Squares of 10 cm over the body and the pictures" }),
+      V.step === "rig" ? pressed("Bones", "bones", xray, () => { xray = !xray; paint(); bar(); }, { title: "Shows the skeleton through the skin. An animation moves the main bones; the helper bones follow by themselves and keep the joints in shape." }) : null,
+      V.step === "rig" && xray ? el("div", { class: "legend" }, [["Main bones", COLORS.bone], ["Helper bones", COLORS.helper]].map(([name, color]) => el("span", {}, el("i", { class: "key", style: `background:${color}` }), name))) : null,
       some ? el("label", { title: "Lays the drawn view over the body, which then stands as the drawing does" }, "Character overlay", overlay) : null,
       button("−", () => stage.zoom(1 / 1.25), { "aria-label": "Zoom out" }), button("+", () => stage.zoom(1.25), { "aria-label": "Zoom in" })]);
   }
@@ -372,14 +382,30 @@ export function body(app) {
         el("div", { class: "row" }, pressed("Lock points", "lock", stage.locking, () => { stage.locking = !stage.locking; refresh(); }, { title: "Turn this on, then click the points that have to stay where they are" }),
           Object.keys(r.now.lock).length ? button("Unlock all", () => edit((b) => ({ ...b, lock: {} }))) : null)) : null,
       tool === "grab" ? range("Size", "size", 3, 20, .5, stage.size, (e) => { stage.size = +e.target.value; }, { title: "How much skin comes along" }) : null,
-      el("div", {}, GROUPS.map(([name, , keysFor]) => group(name, [name === "Build" ? height() : null, keysFor(who).map((k) => slide(SLIDERS[k][0], k, SLIDERS[k][1], SLIDERS[k][2], (b) => b.sliders[k] || 0, (b, v) => { b.sliders[k] = v; return b; }))])),
+      el("div", {}, GROUPS.map(([name, , keysFor]) => group(name, [name === "Build" ? height() : null, keysFor(who).map((k) => slide(SLIDERS[k][0], k, SLIDERS[k][1], SLIDERS[k][2], (b) => b.sliders[k] || 0, (b, v) => { b.sliders[k] = v; return b; })), name === "Chest" && who === "Man" ? nippleSliders() : null])),
         group("Muscles", [helped(under("definition", "Definition"), "From smooth to cut. It brings out every muscle at once; the sliders below change one at a time."), UNDER.map(([name, keys]) => [el("h4", {}, name), ...had(keys, who).map((k) => under(k))])]),
         group("Bones", BONES.map((k) => under(k))),
         group("Pose", poseGroup())),
       el("div", { class: "stack" }, el("h3", {}, "Versions"), el("div", { class: "row" }, button("Keep this one", keep, { disabled: before }), pressed("Show the first try", "before", before, () => { before = !before; refresh(); }, { disabled: !r.start })),
         r.kept.length ? el("div", { class: "takes kept" }, shot(r.kept.map((k) => k.b), 110, 220, [Stage.whole(.3)], "kept").map((c, i) => el("div", {}, button([c, el("span", {}, r.kept[i].name)], () => { const b = clone(r.kept[i].b); edit(() => b); letGo(); refresh(); }, { title: "Go back to this one" }),
           button("×", () => { const was = r.kept; set(app.project, { kept: was.filter((_, n) => n !== i) }, { kept: was }); }, { class: "x", "aria-label": `Remove ${r.kept[i].name}` })))) : null),
-      button("Approve this body", approve, { class: "main", disabled: before }),
+      button("Rig this body", () => step("rig"), { class: "main", disabled: before }),
+    ];
+  }
+  const nippleSliders = () => Object.entries(NIPPLES).map(([k, [name, lo, hi, usual]], i) => { const s = slide(name, "d-" + k, lo, hi, (b) => b.details[k] ?? usual, (b, v) => { b.details[k] = v; return b; }); return i ? s : helped(s, "All the way to the left there are none."); });
+
+  const rigOf = (b) => b.rig || RIG;
+  function sideRig() {
+    inputs = [];
+    const ofJoint = (label, k) => slide(label, "j-" + k, -1, 1, (b) => rigOf(b).joints[joint]?.[k] || 0, (b, v) => { const r = rigOf(b); return { ...b, rig: { ...r, joints: { ...r.joints, [joint]: { ...r.joints[joint], [k]: v } } } }; });
+    return [
+      helped(slide("Muscle flex", "flex", 0, MOST_FLEX, (b) => rigOf(b).flex, (b, v) => ({ ...b, rig: { ...rigOf(b), flex: v } })), "How much muscles bulge when a joint bends, from not at all to exaggerated."),
+      el("div", { class: "stack" }, helped(el("h3", {}, "Joint"), "Pick one to see it bent and to change how it folds. Left and right get the same."),
+        el("div", { class: "row" }, Object.entries(JOINTS).map(([id, [name]]) => pressed(name, "joint-" + id, joint === id, () => { joint = id; if (!stage.moving || stage.moving in TESTS) stage.move(BENDS[id]); refresh(); }))),
+        helped(ofJoint("Fullness", "full"), "How thick the joint stays when it bends."),
+        helped(ofJoint("Fold sharpness", "fold"), "To the left the fold is soft and round, to the right it's tight, with a clearer corner on the outside.")),
+      el("div", { class: "row" }, button("Reset", () => edit((b) => { delete b.rig; return b; }), { disabled: !run().now.rig, title: "Puts muscle flex and every joint back to where they started" })),
+      button("Approve this body", approve, { class: "main" }),
     ];
   }
   /** A slider for what lies under the skin. */
@@ -423,34 +449,37 @@ export function body(app) {
     set(app.project, { kept: [...r.kept, { name: `Version ${n}`, b: clone(r.now) }] }, { kept: r.kept });
   }
   function sideDone() {
-    return [el("h2", {}, "The body is approved"), el("p", {}, "It's kept in this task, with its skeleton."),
-      button("Download it as GLB", save, { class: "main", title: "For Godot, Blender and other 3D programs" })];
+    return [el("h2", {}, "The body is approved"), el("p", {}, "It's kept in this task, with its rig."),
+      helped(button("Download it as GLB", save, { class: "main", title: "For Godot, Blender and other 3D programs" }), "The body with all its bones and the seven moves. In the moves the helper bones move too. An animation from somewhere else moves only the main bones, and the helpers go along with them.")];
   }
   /** The side of the page. It stays the same element, so nothing under the pointer is swapped while it's used. */
   function side() {
     const r = run(), b = V.step === "done" ? r.done : r.now;
-    const key = JSON.stringify([app.project, V.step, r.who, !!stage, broken, V.step === "views" ? [views(), app.ownViews(), r.checked, tallNow(), fitting?.project === app.project && [fitting.step, fitting.error]] : V.step === "shape" ? [tool, part, pick, before, stage?.locking, stage?.sides, !!matching, drawn(), r.now?.who, r.kept, !!r.start, Object.keys(r.now?.lock || {}).length > 0, part && chosen] : ""]);
-    once(sideBox, "side", key, { views: sideViews, tries: sideTries, shape: () => (stage ? sideShape() : []), done: sideDone }[V.step]);
-    if (V.step === "shape" && b && !change) { for (const [i, read] of inputs) i.value = read(b); const t = sideBox.querySelector("[data-id=tall]"); if (t && t !== document.activeElement) t.value = Math.round(b.tall * 100); }
+    const key = JSON.stringify([app.project, V.step, r.who, !!stage, broken, V.step === "views" ? [views(), app.ownViews(), r.checked, tallNow(), fitting?.project === app.project && [fitting.step, fitting.error]] : V.step === "shape" ? [tool, part, pick, before, stage?.locking, stage?.sides, !!matching, drawn(), r.now?.who, r.kept, !!r.start, Object.keys(r.now?.lock || {}).length > 0, part && chosen] : V.step === "rig" ? [joint, !!r.now?.rig] : ""]);
+    once(sideBox, "side", key, { views: sideViews, tries: sideTries, shape: () => (stage ? sideShape() : []), rig: () => (stage ? sideRig() : []), done: sideDone }[V.step]);
+    if ((V.step === "shape" || V.step === "rig") && b && !change) { for (const [i, read] of inputs) i.value = read(b); const t = sideBox.querySelector("[data-id=tall]"); if (t && t !== document.activeElement) t.value = Math.round(b.tall * 100); }
     return sideBox;
   }
   function drawMoves() {
-    if (!stage || (V.step !== "shape" && V.step !== "done")) { keys.moves = ""; return null; }
-    once(underBox, "moves", JSON.stringify([stage.moving, stage.paused]), () => [
-      helped(el("span", { class: "dim" }, "Move"), "To see whether the body holds its shape when it bends. They are test moves, not the character's own."),
-      pressed("Stand", "stand", !stage.moving, () => play(null)), MOVES.map(([name, clip]) => pressed(name, clip, stage.moving === clip, () => play(clip))),
+    if (!stage || !["shape", "rig", "done"].includes(V.step)) { keys.moves = ""; return null; }
+    const tests = V.step === "rig", stand = pressed("Stand", "stand", !stage.moving, () => play(null));
+    once(underBox, "moves", JSON.stringify([tests, stage.moving, stage.paused]), () => [
+      tests ? [helped(el("span", { class: "dim" }, "Test pose"), "Each one bends some joints as far as they go, so you see where the skin gets thin or folds badly. Studios call it a range of motion test. Play goes into the pose and back."),
+        stand, Object.entries(TESTS).map(([id, [name]]) => pressed(name, "test-" + id, stage.moving === id, () => play(id))), el("i", { class: "break" })] : null,
+      helped(el("span", { class: "dim" }, "Move"), "To see whether the body holds its shape when it bends. They are test moves, not the character's own. The downloaded file has them too."),
+      tests ? null : stand, MOVES.map(([name, clip]) => pressed(name, clip, stage.moving === clip, () => play(clip))),
       stage.moving ? [button(stage.paused ? "Play" : "Pause", () => { stage.paused = !stage.paused; drawMoves(); }, { "data-id": "pause" }), scrub,
         el("label", { class: "row" }, "Speed", el("input", { type: "range", min: .1, max: 1.5, step: .05, value: stage.speed, "data-id": "speed", oninput: (e) => { stage.speed = +e.target.value; } }))] : null]);
     return underBox;
   }
 
-  function step(id) { run().step = id; letGo(); if (stage?.moving) stage.move(null); app.save(); app.go({ tool: "body", step: id, one: null, batch: null, open: false, edit: null }); }
+  function step(id) { const r = run(); r.step = id; if (id === "rig") r.rigged = true; letGo(); if (stage?.moving) stage.move(null); app.save(); app.go({ tool: "body", step: id, one: null, batch: null, open: false, edit: null }); }
   let where = "";
-  const can = { views: () => true, tries: () => fresh(), shape: () => !!run().now, done: () => !!run().done };
+  const can = { views: () => true, tries: () => fresh(), shape: () => !!run().now, rig: () => !!run().now, done: () => !!run().done };
   /** The body of the open task, without starting one. */
   const sofar = () => S().projects[app.project]?.body;
   const begun = () => { const r = sofar(); return !!r && !!(r.start || r.now || r.done || Object.keys(r.from || {}).length); };
-  const progress = () => { const r = sofar(); return r ? [!!r.now || fresh(r), !!r.now, !!r.done, !!r.done] : STEPS.map(() => false); };
+  const progress = () => { const r = sofar(); return r ? [!!r.now || fresh(r), !!r.now, !!(r.rigged || r.done), !!r.done, !!r.done] : STEPS.map(() => false); };
 
   return {
     enter: () => { const r = run(); r.who ||= app.whose(); step(r.step && can[r.step]?.() ? r.step : r.now ? "shape" : "views"); },
@@ -471,7 +500,7 @@ export function body(app) {
     /** Every picture this step uses, so the page keeps them at hand. */
     pictures: () => { const b = S().projects[app.project]?.body; return b ? [...Object.values(b.from || {}).map((f) => f?.name), ...(b.extra || [])].filter(Boolean) : []; },
     /** Going somewhere else, also to another step of this one, ends whatever was being dragged. here: still on the Body screen. */
-    arrived: (here) => { const now = here ? `${app.project}|${V.step}` : ""; if (now !== where) { where = now; letLoose(); } if (!here) left(); },
+    arrived: (here) => { const now = here ? `${app.project}|${V.step}` : ""; if (now !== where) { where = now; letLoose(); if (stage?.moving) stage.move(null); } if (!here) left(); },
     left,
   };
   function letLoose() { stage?.stopFollowing?.(); done(); }

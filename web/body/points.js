@@ -1,7 +1,7 @@
 // Points on the outline of a body. Each one moves the skin of its own stretch in or out, in centimetres. Lines run from the
 // neck over the hip to the ankle, along the arms and up the neck; both sides of the body follow.
 import * as T from "../three/three.module.js";
-import { mix, ease, normals } from "./mesh.js";
+import { NIPPLE, mix, ease, normals } from "./mesh.js";
 
 const V3 = T.Vector3;
 // Where a point sits on its line: 1 is the bottom of the neck, 0 the hip joint, -1 the knee, -2 the ankle. On an arm 0 is the
@@ -146,13 +146,71 @@ export const JOINTS = {
 };
 export const DETAIL_NAMES = Object.fromEntries(Object.entries({ ...DETAILS, ...JOINTS }).map(([k, v]) => [k, v[0]]));
 
+/** A man's nipples: how big they are (0: none), and how far up and out they sit, in centimetres. A man has them unless they're turned off. */
+export const NIPPLES = { nipples: ["Nipples", 0, 2, 1], nippleup: ["Nipples, higher or lower", -2, 2, 0], nippleout: ["Nipples, apart", -2, 2, 0] };
+const OWN = [8434, 8441, 8442, 8449, 8450, 8451, 8456, 8457, 8458, 8459, 8463, 8464, 8465];      // points of the base mesh around its own
+/** The points of a man's chest, and the faces they're in. */
+function chest(m) {
+  if (m.chest) return m.chest;
+  const { base, j0 } = m.who.Man, p = m.fine(base), y = j0[m.at.spine_03 * 3 + 1], front = j0[m.at.spine_03 * 3 + 2], on = new Uint8Array(m.body), list = [], idx = [];
+  for (let i = 0; i < m.body; i++) if (p[i * 3 + 2] > front && Math.abs(p[i * 3 + 1] - y) < 1.8 && Math.abs(p[i * 3]) < 2.1) { on[i] = 1; list.push(i); }
+  for (let i = 0; i < m.bodyTris * 3; i += 3) if (on[m.idx[i]] || on[m.idx[i + 1]] || on[m.idx[i + 2]]) idx.push(m.idx[i], m.idx[i + 1], m.idx[i + 2]);
+  return (m.chest = { list, idx, tris: idx.length / 3 });
+}
+/** The base man has faint nipples of his own, too low and too close together. This lays a smooth curve through the skin around them, so there's one pair, or none. */
+export function withoutOwn(m, S, p) {
+  const mid = [0, 1, 2].map((z) => OWN.reduce((a, i) => a + Math.abs(S.p[i * 3 + z]), 0) / OWN.length), { list } = chest(m);
+  for (const side of [1, -1]) {
+    const A = Array.from({ length: 6 }, () => new Float64Array(7)), inside = [], row = (i) => { const u = (p[i * 3] * side - mid[0]) * 30, v = (p[i * 3 + 1] - mid[1]) * 30; return [1, u, v, u * u, u * v, v * v]; };
+    for (const i of list) {
+      const d = Math.hypot(S.p[i * 3] * side - mid[0], S.p[i * 3 + 1] - mid[1]);
+      if (d < .03) inside.push([i, d]);
+      if (d > .013 && d < .036) { const r = row(i); for (let a = 0; a < 6; a++) { for (let b = 0; b < 6; b++) A[a][b] += r[a] * r[b]; A[a][6] += r[a] * p[i * 3 + 2]; } }
+    }
+    for (let a = 0; a < 6; a++) {
+      let top = a;
+      for (let b = a + 1; b < 6; b++) if (Math.abs(A[b][a]) > Math.abs(A[top][a])) top = b;
+      if (Math.abs(A[top][a]) < 1e-9) return p;
+      [A[a], A[top]] = [A[top], A[a]];
+      for (let b = 0; b < 6; b++) if (b !== a) { const k = A[b][a] / A[a][a]; for (let c = a; c < 7; c++) A[b][c] -= k * A[a][c]; }
+    }
+    for (const [i, d] of inside) p[i * 3 + 2] += (row(i).reduce((a, r, k) => a + (r * A[k][6]) / A[k][k], 0) - p[i * 3 + 2]) * ease((.03 - d) / .019);
+  }
+  return p;
+}
+export function nipples(m, S, p, amounts) {
+  const size = amounts.nipples ?? NIPPLES.nipples[3];
+  if (!size) return p;
+  const rest = S.p, J = (b) => S.head[m.at[b]], y0 = J("thigh_l").y, wide = J("upperarm_l").x / .158, big = S.tall / 1.75, near = chest(m), N = normals(near, p), out = p.slice();
+  const x = (NIPPLE[0] / 100) * wide + ((amounts.nippleout || 0) / 100) * big, y = y0 + NIPPLE[1] * (J("neck_01").y - y0) + ((amounts.nippleup || 0) / 100) * big, wider = .8 + .2 * size;
+  for (const side of [1, -1]) {
+    // Its middle, between the closest points of the skin.
+    const some = [], c = [0, 0, 0];
+    for (const i of near.list) { const d = Math.hypot(rest[i * 3] * side - x, rest[i * 3 + 1] - y); if (d < .02 && N[i * 3 + 2] > .2) some.push([d, i]); }
+    some.sort((a, b) => a[0] - b[0]);
+    let sum = 0;
+    for (const [d, i] of some.slice(0, 6)) { const w = 1 / (d + 1e-4); sum += w; for (let z = 0; z < 3; z++) c[z] += p[i * 3 + z] * w; }
+    if (!sum) continue;
+    for (const i of near.list) {
+      const d = (Math.hypot(p[i * 3] - c[0] / sum, p[i * 3 + 1] - c[1] / sum, p[i * 3 + 2] - c[2] / sum) * 1000) / big / wider;
+      if (d > 14 || N[i * 3 + 2] < 0) continue;
+      const h = (size * big * (1.1 * ease((14 - d) / 7) + 2.6 * ease((5.2 - d) / 3.4))) / 1000;      // the areola, and the tip on it
+      for (let z = 0; z < 3; z++) out[i * 3 + z] += N[i * 3 + z] * h;
+    }
+  }
+  return out;
+}
+
+const NAVEL = 4121, DRAWN = .2975;      // the base mesh's own navel, and where the belly lines above have theirs
 /** The skin with the small forms laid on, each by its own amount: { collar: 0 to 2, … }. lift: what else lifts each skin point, in millimetres. */
 export function detail(m, S, p, amounts, lift = null) {
   const cut = (amounts.definition || 0) * .3, small = ["belly", "sides", "collar", "knees"];
   const some = Object.keys({ ...DETAILS, ...JOINTS }).map((k) => [k, (amounts[k] || 0) + (small.includes(k) ? cut : 0)]).filter(([, v]) => v);
   if (!some.length && !lift) return p;
   const N = normals(m, p), J = (b) => S.head[m.at[b]], y0 = J("thigh_l").y, H = J("neck_01").y - y0, size = S.tall / 1.75, wide = J("upperarm_l").x / .158, arm = m.bones.map((b) => /arm|hand|thumb|index|middle|ring|pinky/.test(b));
-  const lines = some.flatMap(([k, a]) => (DETAILS[k]?.[1] || []).map(([f, at, w, h]) => ({ f, at: at.map(([x, t]) => [(x / 100) * wide, y0 + t * H]), w: (w / 1000) * size, h: (h / 1000) * a * size })));
+  // The lines of the belly go to where this body has its navel, or it would have two.
+  const navel = (S.p[NAVEL * 3 + 1] - y0) / H - DRAWN, down = (k, x, t) => (k === "belly" && !x ? navel * ease((t - .1) / .15) * ease((.58 - t) / .2) : 0);
+  const lines = some.flatMap(([k, a]) => (DETAILS[k]?.[1] || []).map(([f, at, w, h]) => ({ f, at: at.map(([x, t]) => [(x / 100) * wide, y0 + (t + down(k, x, t)) * H]), w: (w / 1000) * size, h: (h / 1000) * a * size })));
   const spots = some.flatMap(([k, a]) => (JOINTS[k]?.[1] || []).map(([b, f, x, y, w, h]) => ({ f, z: J(b + "l").z, x: J(b + "l").x + (x / 100) * size, y: J(b + "l").y + (y / 100) * size, w: (w / 1000) * size, h: (h / 1000) * a * size })));
   const out = p.slice();
   for (let i = 0; i < m.body; i++) {

@@ -182,6 +182,8 @@ node tests/check-graphs.mjs <address>      # the page's jobs against a running I
 node tests/check-page.mjs <address> <dir>  # the page in a real browser (needs Playwright; cloud sessions have it)
 node tests/check-views.mjs <address> <dir> # the same for Turnaround
 node tests/check-body.mjs <address> <dir>  # the same for the 3D body
+node tests/check-rig-page.mjs <address> <dir> # the same for its rig
+node tests/check-rig.mjs                   # how well the skin bends, measured (no browser)
 node tests/check-projects.mjs <address> <dir> # the same for projects and tasks
 scripts/check-lock.sh                      # really install the CUDA packages in a temp folder,
                                            # hashes checked (~5 GB download, no graphics card needed)

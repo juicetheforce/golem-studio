@@ -11,6 +11,17 @@ newer than what's installed.
 - `golem-studio start` and `open` print the address of the studio page.
 - The installer says at the start when a system library is missing that InvokeAI needs.
 
+## 0.16.0
+- Base mesh & rig has a new step, **Rig**, between Shape it and Approve. Seven test poses show how the body bends, **Bones** shows the skeleton through the skin,
+  **Muscle flex** sets how much muscles bulge, and every joint can be made fuller or sharper.
+- The body has 86 helper bones that move by themselves, on top of the 53 an animation moves. Raised shoulders no longer swell, a deep squat folds cleanly, forearms turn
+  along their whole length, and muscles bulge when a joint bends.
+- The GLB has all the bones and the seven test moves, ready to play in Godot. It bends the way it does on the page now.
+- Bodies you made before get the new bones by themselves. Nothing has to be done again; download the GLB once more to have them in the file.
+- Men have nipples, with sliders in **Chest**. All the way to the left there are none.
+- The step at the outside of the elbow and the rough spot at the navel are gone.
+- The test move Arms up is called Jumping jacks now, because one of the test poses is Arms up.
+
 ## 0.15.1
 - Choose a body shows the bodies across the whole width again when you come back from Shape it. They were squeezed into the left third.
 

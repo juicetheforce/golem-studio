@@ -125,9 +125,20 @@ The base mesh is the plain 3D body that everything else is built on. The rig is 
    - Want to push it around by hand? **Grab skin**.
    - Want a number to turn? The sliders are in groups below.
    - **Character overlay** lays your drawing over the body, and **Grid** puts the same squares over both.
-   - **Move** shows how the body bends. Look at the shoulders, hips and knees.
 
-4. **Approve.** Press **Approve this body**, then **Download it as GLB**. The skeleton is in the file. Blender, Godot and most other 3D programs
+   Then press **Rig this body**.
+
+4. **Rig.** See how the body bends.
+
+   ![Testing the rig](guide/7-rig.jpg)
+
+   - Press the test poses one after another and turn the body. Look at the shoulders, elbows, hips and knees.
+   - **Muscle flex** sets how much the muscles bulge.
+   - A joint looks too thin, too thick or too sharp? Pick it under **Joint** and change it there.
+   - **Bones** shows the skeleton through the skin.
+   - All fine as it is? Go straight on.
+
+5. **Approve.** Press **Approve this body**, then **Download it as GLB**. The rig and the seven test moves are in the file. Blender, Godot and most other 3D programs
    open it.
 
 This is as far as the 3D part goes for now. In a studio the next steps are sculpting the details (head, hair, clothes), retopology (a clean,
