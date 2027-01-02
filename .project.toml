@@ -1,13 +1,14 @@
 name = "Golem Studio"
 summary = "From concept art to finished game asset on your own computer: InvokeAI as an on/off systemd user service, run from a desktop app."
 stage = "live"
-next = "Release 0.15.0, then finish testing the whole workflow with it, up to an approved base mesh and rig. Then somebody who has never used it tries the same."
+next = "Release 0.15.1. Then somebody who has never used it goes through it, up to an approved base mesh and rig."
 category = "Homelab"
 paused = false
 focus = false
 notes = """
-0.14.3 is installed.
-0.15.0 is built: muscles with a slider each and one for how defined they are, an A-pose that can be changed by dragging joints, a finer mesh, and a side panel that scrolls by itself.
+0.15.0 is installed, and the whole workflow up to an approved base mesh and rig passed with it.
+0.15.1 is built: Choose a body keeps its full width when you come back from Shape it.
+0.15.0 added muscles with a slider each and one for how defined they are, an A-pose that can be changed by dragging joints, a finer mesh, and a side panel that scrolls by itself.
 After that: helper bones that move by themselves (forearm twist, shoulders, hips, elbows, knees, bulging muscles).
 0.10.0 added Matching views (one character from the front, the back and both sides, dressed and as a plain body, approved step by step).
 0.11.0 added the Body step (checks the views, makes first tries, and lets you shape a 3D body by parts, points, skin and sliders, with test moves and a GLB with its skeleton) and the new icon.

@@ -1,6 +1,6 @@
 # golem-studio progress (handoff)
 
-Last updated 2027-01-01 (0.9.0 passed on the host; 0.9.1 passed too; 0.10.0 is out; 0.11.0 is out; 0.12.0 is out; 0.13.0 is out; 0.14.0 is out; 0.14.1 is out; 0.14.2 is out; 0.14.3 is out; 0.15.0 is built). The host is the computer that runs Golem Studio. Up to 0.5.0 the
+Last updated 2027-01-01 (0.9.0 passed on the host; 0.9.1 passed too; 0.10.0 is out; 0.11.0 is out; 0.12.0 is out; 0.13.0 is out; 0.14.0 is out; 0.14.1 is out; 0.14.2 is out; 0.14.3 is out; 0.15.0 passed on the host; 0.15.1 is built). The host is the computer that runs Golem Studio. Up to 0.5.0 the
 project had another name; older entries below use the new one throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
@@ -179,7 +179,8 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   reference goes to the step before instead of staying in the same one. **The whole workflow was tested with it, 2027-01-01:** it works and is quick. Missing in Shape it: control
   over the chest, forearms and legs, and a body that stands like the drawing.
 - **0.15.0**, built 2027-01-02: muscles with a slider each, Definition, joints to drag and a pose that goes into the GLB, a finer mesh, shoulders that rise with a raised
-  arm, a panel that scrolls by itself, and the parts in a dropdown (PLAN.md §19). To check on the host: the same character again, from **Shape it** to the GLB.
+  arm, a panel that scrolls by itself, and the parts in a dropdown (PLAN.md §19). Passed on the host: the same character again, from **Shape it** to the GLB.
+- **0.15.1**, built 2027-01-02: **Choose a body** keeps its full width when you come back from **Shape it**. To check on the host: just that.
 - Asked for by the maintainer, to plan first: installing and running it on a computer without a desktop, with everything the app does from the command
   line. Missing so far: leaving out the app when installing, staying on after logging out and starting at boot (only for who chooses it; the default stays
   as it is), downloading the page's models and signing in to Hugging Face, changing settings, and printing the address.

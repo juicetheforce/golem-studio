@@ -154,6 +154,11 @@ await page.locator(".bodies button.one").first().click();
 await button("Approve this body").waitFor();
 await page.waitForTimeout(800);
 await shot("shape");
+await click("Choose a body");
+await page.locator(".bodies button.one").first().waitFor();
+say(await page.evaluate(() => document.querySelector(".bodies").offsetWidth > document.querySelector("#stage").clientWidth - 2), "back from Shape it, the bodies still have the whole width");
+await click("Shape it");
+await button("Approve this body").waitFor();
 const first = await state();
 if (!sheet) {
   const b = first.now, right = builder.build(truth).p, got = builder.build(b).p;

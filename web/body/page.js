@@ -257,6 +257,7 @@ export function body(app) {
       return el("div", { class: "bodies" }, el("div", { class: "one" }, drawn, el("span", {}, "Your pictures")),
         [...r.tries, { name: "Plain body", places: r.tries[0].places }].map((t, i) => button([pics[i], el("span", {}, t.name)], () => start({ ...list[i], tall: tallNow() }, t.places), { class: "one" })));
     });
+    work.classList.remove("beside-it");       // Shape it leaves room there for the pictures
     return work;
   }
   /** The pictures beside the body: the plain views first, then the approved ones, then what was added. */
