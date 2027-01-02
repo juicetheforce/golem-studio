@@ -396,17 +396,19 @@ export class Stage {
   jointAt(j, pose) { return this.screen(standing(this.m, this.S, pose).places()[this.m.at[j.bone]]); }
   /** The pose that brings a joint closest to a place on the screen: its bones turn, their length stays. */
   reached(j, from, x, y) {
-    let now = { ...from };
     const keys = j.turns.map((k) => `${k}_${j.h}`), held = (k, v) => Math.min(LIMIT[k][1], Math.max(LIMIT[k][0], v));
+    let now = { ...Object.fromEntries(keys.map((k) => [k, 0])), ...from }, moved = false;
     for (let round = 0; round < 6; round++) {
       const [ax, ay] = this.jointAt(j, now), rx = x - ax, ry = y - ay;
       if (Math.hypot(rx, ry) < .5) break;
+      moved = true;
       const J = keys.map((k) => { const [bx, by] = this.jointAt(j, { ...now, [k]: (now[k] || 0) + 1 }); return [bx - ax, by - ay]; }), calm = .15;
       const a = J[0][0] ** 2 + J[0][1] ** 2 + calm, g = J[0][0] * rx + J[0][1] * ry;
       let d = [g / a];
       if (J[1]) { const b = J[0][0] * J[1][0] + J[0][1] * J[1][1], c = J[1][0] ** 2 + J[1][1] ** 2 + calm, h = J[1][0] * rx + J[1][1] * ry, D = a * c - b * b; d = [(g * c - h * b) / D, (a * h - b * g) / D]; }
       now = { ...now, ...Object.fromEntries(keys.map((k, i) => [k, held(j.turns[i], (now[k] || 0) + Math.min(15, Math.max(-15, d[i])))])) };
     }
+    if (!moved) return from;
     for (const [i, k] of keys.entries()) { now[k] = Math.round(now[k] * 10) / 10; if (this.sides === "both") now[`${j.turns[i]}_${j.h === "l" ? "r" : "l"}`] = now[k]; }
     return now;
   }

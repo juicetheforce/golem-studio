@@ -388,6 +388,11 @@ await page.waitForFunction(() => ![...document.querySelectorAll("#side button")]
 const met = (await state()).now;
 say(JSON.stringify(met.pose) !== JSON.stringify(plainly) && !Object.keys(met.sliders).length, "a plain body can be matched to the reference too, and only its pose changes");
 await click("Undo");
+const spot = await at(page.locator(".joints [data-id=hand_l]"));      // a press that hardly moves, on a pose that has no number yet for the forearm
+await page.mouse.move(...spot); await page.mouse.down(); await page.mouse.move(spot[0] + .2, spot[1]); await page.mouse.up();
+const hardly = (await state()).now.pose;
+say(Object.values(hardly).every(Number.isFinite), `a joint that hardly moves leaves the body whole (${JSON.stringify(hardly)})`);
+if (JSON.stringify(hardly) !== JSON.stringify(plainly)) await click("Undo");
 await click("Pick a part");
 await page.getByRole("button", { name: "Version 1", exact: true }).click();
 await page.waitForTimeout(400);
