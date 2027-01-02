@@ -978,7 +978,7 @@ function note(key, tool) {
 
 /** Where a task opens: where its work is. */
 function land() {
-  if (weapon() && begun("high")) high.enter();
+  if (weapon() && (begun("high") || (own().high && isOpen(stageOf("high"))))) high.enter();
   else if (shape.begun()) shape.enter();
   else if (begun("views") || own().edited) views.enter(design()?.name);
   else if (kept().length) { V.tool = "change"; work(design().name); }

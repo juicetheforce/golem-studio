@@ -727,7 +727,7 @@ const card = (name) => page.locator(".project", { has: page.getByText(name, { ex
 const theirs = () => page.locator("#strip .tile").count();
 const inFirst = await count();
 await page.locator("#home-open").click();
-await card("My first project").getByText(new RegExp(`^${inFirst} pictures`)).or(card("My first project").getByText(/pictures, 1 clip/)).first().waitFor();
+await card("My first project").getByText(new RegExp(`^Character · ${inFirst} pictures`)).or(card("My first project").getByText(/pictures, 1 clip/)).first().waitFor();
 await page.locator(".hero img").waitFor();
 await wait(500);
 await page.waitForFunction(() => /[GM]B\s+in total/.test(document.querySelector(".totals").innerText));
@@ -735,6 +735,8 @@ say(/\d\s+models?\s+Space used[^]*pictures and clips[^]*models[^]*in total/i.tes
 await shot("23-home");
 await button("New project").click();
 await page.locator("#name").fill("Style tests");
+await button("Go on").click();
+await button("Character").click();
 await button("Create it").click();
 await text("Start with a picture").waitFor();
 say(await page.locator("#which option:checked").textContent() === "Style tests" && await theirs() === 0, "a new project opens empty, with its name at the top");

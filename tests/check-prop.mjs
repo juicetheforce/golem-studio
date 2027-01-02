@@ -8,6 +8,7 @@ import { blockout, measured } from "../web/prop/blockout.js";
 import { read } from "../web/prop/read.js";
 import { ready, normals } from "../web/prop/shape.js";
 import { write } from "../web/prop/write.js";
+import { MODELS } from "../web/recipes.js";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const [base, out, mine] = process.argv.slice(2);
@@ -63,7 +64,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => { if (m.type() === "error" && !/styles\/|404/.test(m.text())) errors.push(m.text()); });
 const shot = async (name) => { await wait(350); await page.screenshot({ path: `${out}/${name}.png` }); };
 const button = (name) => page.getByRole("button", { name, exact: true }), side_ = page.locator("#side"), press = (name) => side_.getByRole("button", { name, exact: true }).click();
-const until = async (test, what) => { for (let i = 0; i < 80; i++) { if (await test().catch(() => false)) return true; await wait(150); } console.log("   waited for:", what); return false; };
+const until = async (test, what) => { for (const end = Date.now() + 15000; Date.now() < end;) { if (await test().catch(() => false)) return true; await wait(150); } console.log("   waited for:", what); return false; };
 const sees = (text, where = page) => until(() => where.getByText(text).first().isVisible(), String(text));
 const size = async () => (await page.locator(".room .size").innerText()).match(/([\d.]+ \w+) high, ([\d.]+ \w+) wide, ([\d.]+ \w+) thick/)?.slice(1) || [];
 const inside = (s) => { const [n, unit] = (s || "0 m").split(" "); return +n * { m: 1, cm: .01, mm: .001 }[unit]; };
@@ -250,6 +251,47 @@ await page.locator("#inside").click();
 await until(async () => await page.locator("#home .project").count() === 2, "two tasks");
 say(/^Weapon or prop/.test(await page.locator("#home .project", { hasText: "Short sword" }).locator(".about .dim").innerText()), "a project's page says what each task makes");
 await shot("16-project");
+
+// --- from a picture to the blockout, with the drawing itself left out -----------------------------------------------------------
+const loose = async (file) => { const form = new FormData(); form.append("file", new Blob([png(file)], { type: "image/png" }), "a.png"); return (await api("POST", "v1/images/upload?image_category=other&is_intermediate=true", form)).image_name; };
+const installed = Object.entries(MODELS).map(([k, m]) => ({ key: k, hash: "blake3:0", name: m.name, base: m.base, type: m.type, source: m.source })), queued = [];
+await page.route(/\/api\/v2\/models\/$/, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ models: installed }) }));
+await page.route(/\/enqueue_batch$/, async (r) => {
+  const body = JSON.parse(r.request().postData()), { nodes: n } = body.batch.graph, { width, height } = n.draw, { step: at } = n.settings.studio;
+  queued.push(structuredClone(body.batch.graph));
+  for (const [id, node] of Object.entries(n)) {
+    if (/^(img_|crop_|canvas_|paste_|core_metadata)/.test(node.type) || id === "grey") continue;
+    if (id !== "new") delete n[id];
+    else n[id] = { id, is_intermediate: node.is_intermediate, use_cache: node.use_cache, type: "img_resize", image: { image_name: await loose(at === "ends" ? ends : side) }, width, height, board: node.board };
+  }
+  body.batch.graph.edges = body.batch.graph.edges.filter(({ source: a, destination: b }) => n[a.node_id] && n[b.node_id] && (b.node_id !== "new" || b.field === "metadata"));
+  body.batch.data[0] = body.batch.data[0].filter((d) => n[d.node_path]);
+  return r.continue({ postData: JSON.stringify(body) });
+});
+await page.reload();
+await button("New task").click(); await button("Weapon or prop").click(); await page.locator("#task-name").fill("Drawn"); await button("Create it").click();
+await sees("Start with a picture");
+await page.locator("#stage input[type=file]").setInputFiles({ name: "sword.png", mimeType: "image/png", buffer: png(side) });
+await button("No changes needed").click();
+say(await sees("Draw a box around it", side_) && await page.locator("#tools button:enabled").count() === 1, "the picture goes on to Isolate, and only that step is open");
+await page.getByLabel("What's hidden?").fill("The grip, which is under a hand.");
+await shot("17-isolate");
+const made = async (what) => { await press(`Make the ${what}`); await button(`Use this ${what}`).waitFor({ timeout: 30000 }); await wait(500); await shot(`18-${what.replaceAll(" ", "-")}`); await press(`Use this ${what}`); await wait(500); };
+await made("clean picture");
+await page.getByLabel("What is it made of?").fill("A steel blade");
+await side_.getByText("Level", { exact: true }).click();
+say(await until(() => side_.locator("input[value=wide]").isChecked(), "Level"), "how it lies can be chosen");
+await side_.getByText("Upright", { exact: true }).click();
+await made("side view");
+await made("front and top view");
+const asked = queued.map((g) => g.nodes.words.prompt);
+say(/doesn't show: The grip, which is under a hand\./.test(asked[0]) && /made of: A steel blade\./.test(asked[1]) && /stands upright/.test(asked[1]) && asked.every((t) => /no person and no hands/.test(t) && !/character|A-pose|adult/i.test(t)), "every request is about the object, with what was said about it");
+say(queued[1].nodes.draw.width === 1024 && queued[1].nodes.draw.height === 1536 && /<ref_image_1>/.test(asked[2]), "the last one is drawn from both pictures before it");
+say(await until(async () => await step("Blockout").getAttribute("aria-pressed") === "true" && await page.locator(".room .body3d").isVisible(), "the blockout"), "the last view leads on to the blockout");
+await wait(1200); await shot("19-from-drawings");
+await page.reload();
+say(await until(async () => await step("Blockout").getAttribute("aria-pressed") === "true" && await page.locator(".room .body3d").isVisible(), "the blockout"), "and that's where the task opens again");
+await page.locator("#inside").click(); await until(async () => await page.locator("#home .project").count() === 3, "three tasks");
 
 // --- a model of your own -----------------------------------------------------------------------------------------------------------
 if (mine) {
