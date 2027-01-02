@@ -176,6 +176,9 @@ footer { grid-column: 1; grid-row: 4; }
 .beside canvas { width: 100%; height: 100%; display: block; }
 .moves { gap: 6px; }
 .moves > input { width: 180px; }
+.moves > .break { flex-basis: 100%; height: 0; }
+.looks .key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+.looks .legend { display: flex; align-items: center; gap: 12px; border-radius: 10px; font-size: 14px; }
 .views { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 12px; }
 .views figure { margin: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; background: #202633; border-radius: 12px; padding: 10px; border: 2px solid transparent; min-height: 0; }
 .views figure.off { border-color: var(--bad); }
@@ -188,6 +191,7 @@ footer { grid-column: 1; grid-row: 4; }
 .bodies button.one:hover { border-color: var(--ac); }
 .bodies canvas { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
 .slide { display: grid; grid-template-columns: minmax(0, 1fr) 140px; gap: 10px; align-items: center; font-size: 15px; }
+.helped > .slide { flex: 1; }
 .slide input[type=number] { min-height: 38px; padding: 4px 10px; }
 .takes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .takes button:not(.x) { padding: 0 0 6px; overflow: hidden; display: grid; gap: 4px; justify-items: center; font-size: 14px; line-height: 1.2; align-content: start; width: 100%; }

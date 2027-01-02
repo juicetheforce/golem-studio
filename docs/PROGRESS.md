@@ -181,6 +181,8 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 - **0.15.0**, built 2027-01-02: muscles with a slider each, Definition, joints to drag and a pose that goes into the GLB, a finer mesh, shoulders that rise with a raised
   arm, a panel that scrolls by itself, and the parts in a dropdown (PLAN.md §19). Passed on the host: the same character again, from **Shape it** to the GLB.
 - **0.15.1**, built 2027-01-02: **Choose a body** keeps its full width when you come back from **Shape it**. To check on the host: just that.
+- **0.16.0**, built 2027-01-02: 86 helper bones, the **Rig** step, moves in the GLB, nipples for men, and the elbow and navel smoothed (PLAN.md §19). Opened in Godot 4.8: its skin
+  is 2 mm off the page at most. To check on the host: a finished character in every test pose, then its GLB in Godot.
 - Asked for by the maintainer, to plan first: installing and running it on a computer without a desktop, with everything the app does from the command
   line. Missing so far: leaving out the app when installing, staying on after logging out and starting at boot (only for who chooses it; the default stays
   as it is), downloading the page's models and signing in to Hugging Face, changing settings, and printing the address.

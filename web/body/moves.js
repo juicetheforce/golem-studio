@@ -5,7 +5,7 @@ import { Rig, ease } from "./mesh.js";
 
 const V3 = T.Vector3, Q = T.Quaternion;
 /** The moves on the page: [name, clip]. */
-export const MOVES = [["Idle", "idle-subtle"], ["Walk", "walk-relaxed"], ["Run", "jog"], ["Arms up", "jumping-jacks"], ["Squat and jump", "burpee"], ["Kick", "kick-front"], ["Sword swings", "sword-regular-combo"]];
+export const MOVES = [["Idle", "idle-subtle"], ["Walk", "walk-relaxed"], ["Run", "jog"], ["Jumping jacks", "jumping-jacks"], ["Squat and jump", "burpee"], ["Kick", "kick-front"], ["Sword swings", "sword-regular-combo"]];
 
 export function loadMoves(m, meta, buf) { m.moves = { clips: meta.clips, data: new Int16Array(buf), rest: meta.rest.map((p) => new V3(...p)) }; }
 
@@ -32,7 +32,7 @@ function toTheirs(m, s) {
 
 const LIFT = 34;      // degrees a shoulder goes up with an arm that's straight up
 /** A raised arm takes its shoulder along, as it does on a person: most clips only turn the arm, and the shoulder caves in. */
-function raise(m, s, r) {
+export function raise(m, s, r) {
   const chest = r.w[m.at.spine_03], back = chest.clone().invert(), front = new V3(0, 0, 1).applyQuaternion(chest);
   for (const [h, way] of [["l", 1], ["r", -1]]) {
     const at = (b) => m.at[b + h], dir = (a, b) => s.head[at(b)].clone().sub(s.head[at(a)]).normalize();
@@ -59,9 +59,13 @@ export function pose(m, s, clip, t) {
   return r;
 }
 
-/** How high and how wide a move gets, with room for hands and hair. */
-export function span(m, s, clip) {
+const ROUND = ["Idle", "Walk", "Run", "Jumping jacks"];      // these go round and round. Godot repeats a move whose name ends in "-loop"
+/** The moves as a GLB has them (see glb.js). */
+export const forFile = (m, s) => MOVES.map(([name, clip]) => ({ name: ROUND.includes(name) ? `${name}-loop` : name, pose: (t) => pose(m, s, clip, t), long: m.moves.clips[clip].long }));
+
+/** How high and how wide a move gets, with room for hands and hair. at(t): the bones at a moment from 0 to 1. */
+export function span(at) {
   let high = 0, wide = 0;
-  for (let i = 0; i < 24; i++) for (const p of pose(m, s, clip, i / 24).places()) { high = Math.max(high, p.y); wide = Math.max(wide, Math.abs(p.x), Math.abs(p.z)); }
+  for (let i = 0; i < 24; i++) for (const p of at(i / 24).places()) { high = Math.max(high, p.y); wide = Math.max(wide, Math.abs(p.x), Math.abs(p.z)); }
   return { high: high + .12, wide: wide * 2 + .3 };
 }

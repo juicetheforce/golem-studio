@@ -1,7 +1,8 @@
 // How a body stands, in degrees. The base body's own stance has bent elbows; the drawn figures stand in an A-pose, arms nearly
 // straight and a little away from the body. A pose only turns bones, so the body keeps the shape it was given.
 import * as T from "../three/three.module.js";
-import { Rig, matrices, skin, turn } from "./mesh.js";
+import { matrices } from "./helpers.js";
+import { Rig, ease, even, skin, turn } from "./mesh.js";
 
 const Q = T.Quaternion, ROUND = (v) => Math.round(v * 10) / 10;
 /** The sliders of a pose, each for the left and the right side: [what it turns, name on the page, from, to]. 0 is the base body's own stance. */
@@ -41,7 +42,25 @@ export function standing(m, s, pose = APOSE) {
 export function baked(m, s, pose) {
   const r = standing(m, s, pose), head = r.places();
   head[0].set(0, 0, 0);
-  return { ...s, p: skin(s.p, m.hi, m.hw, matrices(m, s, r), m.n), head };
+  const M = matrices(m, s, r);      // first, because it's what gives the skin its helpers
+  return { p: unfolded(m, skin(s.p, m.hi, m.hw, M, m.n), pose), head, tall: s.tall, turned: r.w };
+}
+/** The base body's elbows are bent, so straightening them folds the skin behind them. This smooths it, the more the further they were straightened. */
+function unfolded(m, p, pose) {
+  const list = [], much = [], arm = ["l", "r"].map((h) => [m.at["upperarm_" + h], m.at["lowerarm_" + h], ease(Math.abs(pose?.["elbowx_" + h] ?? pose?.elbowx ?? 0) / 38)]);
+  for (let i = 0; i < m.body; i++) for (const [a, b, bent] of arm) {
+    let up = 0, low = 0;
+    for (let k = i * 4; k < i * 4 + 4; k++) { if (m.si[k] === a) up = m.sw[k] / 65535; else if (m.si[k] === b) low = m.sw[k] / 65535; }
+    const w = bent * ease(up * low * 8);
+    if (w > .01) { list.push(i); much.push(w); }
+  }
+  for (const z of [0, 1, 2]) {
+    const v = new Float32Array(m.body);
+    for (let i = 0; i < m.body; i++) v[i] = p[i * 3 + z];
+    for (let t = 0; t < 10; t++) { even(m, v, 1, .55, list); even(m, v, 1, -.57, list); }      // there and back, so the arm gets no thinner
+    list.forEach((i, k) => { p[i * 3 + z] += (v[i] - p[i * 3 + z]) * much[k]; });
+  }
+  return p;
 }
 
 /** One pose for the whole body from the ones the fit found in each view: { view: { pose } }. Both sides get the same. null without any. */

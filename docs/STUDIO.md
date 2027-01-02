@@ -257,8 +257,10 @@ characters with two arms and two legs. It needs no extra models and no graphics 
 2. **Choose a body.** A few bodies made from your views, next to your own pictures, and the plain body. Click the one you like best.
    They follow the outline of your pictures, which doesn't show the muscles inside it. **More muscle** already shows some; bring out the rest in the next step.
 3. **Shape it.** Change anything, in any order. **Undo** takes back every step.
-4. **Approve.** The body is kept in the task, and **Download it as GLB** saves it with its skeleton. **← Back to Shape it** goes on
-   shaping.
+   **Rig this body** goes on.
+4. **Rig.** See how the body bends, and change it where you don't like it. The settings it starts with are good enough to go straight on to **Approve this body**.
+5. **Approve.** The body is kept in the task, and **Download it as GLB** saves it with its rig. **← Back to Rig** goes on
+   testing, and from there **← Back to Shape it** goes on shaping.
 
 **Ways to change it:**
 
@@ -274,14 +276,29 @@ characters with two arms and two legs. It needs no extra models and no graphics 
   **Definition**, at the top of Muscles, goes from smooth to cut for all of them at once. Each muscle has a slider of its own below it: to the right
   there is more of it, and to the left less than the body had.
 
-The muscles begin and end where real ones do, in a simplified form. They don't bulge yet when a joint bends.
+The muscles begin and end where real ones do, in a simplified form. A man's nipples are in **Chest**: how large, how high and how far apart. All the
+way to the left there are none.
 
 **To compare with your pictures:** they stay beside the body and turn with it. Scroll to zoom in and drag to move. **Add a picture**
 puts any other one there. **Grid** lays the same squares of 10 cm over the pictures and the body. **Character overlay** lays
 the drawn view over the body, in the same pose.
 
 **Move** shows the body in motion, so you can see how it bends before you approve it. Pause and drag the bar to look at one moment.
-These moves are for checking only; they aren't in the GLB.
+
+**How it bends**, in **Rig**. The rig has 53 main bones, which are the ones an animation moves, and 86 helper bones. The helpers move by themselves: they keep joints
+from getting thin, spread a turn along the forearm, and let muscles bulge.
+
+- **Test pose:** each one bends some joints as far as they go: **Elbows bent**, **Knees bent**, **Arms up**, **Arms forward**, **Deep squat**, **High kick** and
+  **Twist**. Look for skin that gets thin, swells or folds badly. The body holds the pose; **Play** goes into it and back.
+- **Bones** shows the skeleton through the skin, main bones in one colour and helpers in the other.
+- **Muscle flex:** how much muscles bulge when a joint bends, from not at all to exaggerated.
+- **Joint:** pick the shoulder, elbow, wrist, hip, knee or ankle to see it bent. **Fullness** is how thick it stays, and **Fold sharpness** goes from a soft, round
+  fold to a tight one. Left and right get the same.
+- **Reset** puts all of that back.
+
+**The GLB** has the body, all its bones and the seven moves. Press play on one in Godot and the helpers move too; Idle, Walk, Run and Jumping jacks go round and round.
+An animation from somewhere else moves only the main bones. The helpers go along with them, and the body then bends as it would without helpers.
+A body approved with an older version gets the new bones when you download it again.
 
 **Keep this one** remembers a version, to go back to or to compare. **Show the first try** shows where you started.
 

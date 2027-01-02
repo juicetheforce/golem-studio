@@ -8,7 +8,7 @@
 // ["l", t, angle, w] on the leg, t 0 at the hip, -1 at the knee, -2 at the ankle. An angle runs around the limb in degrees: 0 is
 // the front (on an arm the side of the biceps), 90 the outside, 180 the back, -90 the inside. w is half the width in millimetres.
 import * as T from "../three/three.module.js";
-import { ease, mix, normals, shapeOf } from "./mesh.js";
+import { ease, even, mix, normals, shapeOf } from "./mesh.js";
 import { PARTS, chart } from "./points.js";
 
 const V3 = T.Vector3;
@@ -156,5 +156,5 @@ export function muscles(m, who, amounts) {
     if (height > 0 && big) for (let i = 0; i < at.length; i++) sum[at[i]] += (height * big * mix(soft[i], cut[i], sharp)) ** power;
   }
   for (let i = 0; i < sum.length; i++) sum[i] = (sum[i] ? sum[i] ** (1 / power) : 0) + less[i];
-  return sum;
+  return even(m, sum, 2);      // an edge that runs across the faces of the mesh would look like a saw
 }

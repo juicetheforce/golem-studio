@@ -4,7 +4,8 @@
 // A view is { view: "front" | "back" | "left" | "right", w, h, on: Uint8Array } where `on` is 1 inside the figure. Seen from the
 // front the body's own left is on the right; "left" is the body's own left side, facing the left edge of the picture.
 import { Vector3 } from "../three/three.module.js";
-import { SLIDERS, matrices, parts, raw, shapeOf, skin } from "./mesh.js";
+import { WIDE, matrices } from "./helpers.js";
+import { SLIDERS, parts, plainly, raw, shapeOf, skin } from "./mesh.js";
 import { posed } from "./pose.js";
 import * as P from "./points.js";
 
@@ -143,7 +144,7 @@ export function fit(m, who, views, { start = {}, keep = {}, rounds = 14 } = {}) 
     const all = names.length + seen.reduce((a, v) => a + keys(v.view).length + 3, 0), A = Array.from({ length: all }, () => new Float64Array(all)), g = new Float64Array(all);
     let first = names.length;
     for (const v of seen) {
-      const pose = keys(v.view), M = matrices(m, s, posed(m, s, v.pose), false), q = skin(p, rough.si, rough.sw, M, rough.body);
+      const pose = keys(v.view), M = plainly(m, s, posed(m, s, v.pose)), q = skin(p, rough.si, rough.sw, M, rough.body);
       if (v.low === undefined) { v.low = 1e9; for (let i = 1; i < q.length; i += 3) v.low = Math.min(v.low, q[i]); const [ax, az] = ACROSS[v.view]; v.mid = s.head[m.at.spine_03].x * ax + s.head[m.at.spine_03].z * az; }
       const at = draw(v, q, rough.body), { list: edge } = rim(at, q, rough.idx, rough.bodyTris, rough.body, v.view, v.w, v.h);
       const hits = [];      // [skin point, the way to move it, how far, how much it counts]
@@ -156,7 +157,7 @@ export function fit(m, who, views, { start = {}, keep = {}, rounds = 14 } = {}) 
       const only = Int32Array.from(hits, (e) => e[0]), cols = [], [ax, az] = ACROSS[v.view], unit = v.scale / v.tall;
       const column = (q2, step) => Float64Array.from(hits, ([i, nx, ny], k) => (unit * ((q2[k * 3] - q[i * 3]) * ax * nx + (q2[k * 3 + 2] - q[i * 3 + 2]) * az * nx - (q2[k * 3 + 1] - q[i * 3 + 1]) * ny)) / step);
       for (const [c, k] of names.entries()) cols.push([c, column(nudged(k, v, only), STEP)]);
-      pose.forEach((k, c) => cols.push([first + c, column(skin(p, rough.si, rough.sw, matrices(m, s, posed(m, s, { ...v.pose, [k]: v.pose[k] + 1 }), false), 0, new Float32Array(only.length * 3), only), 1)]));
+      pose.forEach((k, c) => cols.push([first + c, column(skin(p, rough.si, rough.sw, plainly(m, s, posed(m, s, { ...v.pose, [k]: v.pose[k] + 1 })), 0, new Float32Array(only.length * 3), only), 1)]));
       const c0 = first + pose.length;
       cols.push([c0, Float64Array.from(hits, ([, nx]) => nx)], [c0 + 1, Float64Array.from(hits, ([, , ny]) => ny)]);
       cols.push([c0 + 2, Float64Array.from(hits, ([i, nx, ny]) => ((at[i * 2] - v.cx - v.dx) * nx + (at[i * 2 + 1] - v.b[3] - v.dy) * ny) / v.tall)]);
@@ -185,7 +186,7 @@ export function fit(m, who, views, { start = {}, keep = {}, rounds = 14 } = {}) 
   ({ p, j } = raw(m, who, x));
   const s = bodyOf(p, j);
   for (const v of seen) {      // how well it fits: how far the outline is off, and which part of the drawing and the body together don't overlap
-    const q = skin(p, rough.si, rough.sw, matrices(m, s, posed(m, s, v.pose), false), rough.body), at = draw(v, q, rough.body), { list, on } = rim(at, q, rough.idx, rough.bodyTris, rough.body, v.view, v.w, v.h);
+    const q = skin(p, rough.si, rough.sw, plainly(m, s, posed(m, s, v.pose)), rough.body), at = draw(v, q, rough.body), { list, on } = rim(at, q, rough.idx, rough.bodyTris, rough.body, v.view, v.w, v.h);
     let sum = 0, n = 0;
     for (const [i, nx, ny] of list) { if (hand[rough.si[i * 4]] || beyond(v, at[i * 2])) continue; sum += Math.min(.06, Math.abs(gap(v, at[i * 2], at[i * 2 + 1], nx, ny, .06 * v.tall) ?? .06 * v.tall) / v.tall); n++; }
     const odd = oddity(v, on, at, rough.body, (i) => ends[rough.si[i * 4]]);
@@ -206,7 +207,7 @@ export function fit(m, who, views, { start = {}, keep = {}, rounds = 14 } = {}) 
       only.forEach((i, e) => { for (let z = 0; z < 3; z++) near[e * 3 + z] += o.d[z * n + i] * a * m.step; });
       for (let i = 0; i < j2.length; i++) j2[i] += o.j[i] * a;
     }
-    const s = bodyOf(p, j2), M = matrices(m, s, posed(m, s, v.pose), false).map((a) => a.elements), out = new Float32Array(only.length * 3);
+    const s = bodyOf(p, j2), M = plainly(m, s, posed(m, s, v.pose)).map((a) => a.elements), out = new Float32Array(only.length * 3);
     only.forEach((i, e) => {
       const X = near[e * 3], Y = near[e * 3 + 1], Z = near[e * 3 + 2];
       for (let f = 0; f < 4; f++) {
@@ -231,8 +232,8 @@ export function refine(m, who, found, { rounds = 4 } = {}) {
   const place = (v, q) => { const n = q.length / 3, at = new Float32Array(n * 2); for (let i = 0; i < n; i++) { at[i * 2] = v.cx + v.dx + v.scale * (q[i * 3] * v.ax + q[i * 3 + 2] * v.az - v.mid); at[i * 2 + 1] = v.b[3] + v.dy - v.scale * (q[i * 3 + 1] - v.low); } return at; };
   const carried = (v, near, only) => {      // these skin points, moved by the bones
     const out = new Float32Array(only.length * 3);
-    for (let e = 0; e < only.length; e++) for (let f = 0; f < 4; f++) {
-      const w = m.hw[only[e] * 4 + f] / 65535, q = v.M[m.hi[only[e] * 4 + f]].elements;
+    for (let e = 0; e < only.length; e++) for (let f = only[e] * WIDE; f < (only[e] + 1) * WIDE; f++) {
+      const w = m.hw[f] / 65535, q = v.M[m.hi[f]].elements;
       if (w) for (let z = 0; z < 3; z++) out[e * 3 + z] += w * (q[z] * near[e * 3] + q[4 + z] * near[e * 3 + 1] + q[8 + z] * near[e * 3 + 2] + q[12 + z]);
     }
     return out;
@@ -253,8 +254,8 @@ export function refine(m, who, found, { rounds = 4 } = {}) {
         for (let e = 0; e < some.length; e++) {
           if (!d[e * 3] && !d[e * 3 + 1] && !d[e * 3 + 2]) continue;
           any = true;
-          for (let f = 0; f < 4; f++) {
-            const w = m.hw[only[e] * 4 + f] / 65535, q = v.M[m.hi[only[e] * 4 + f]].elements, x = d[e * 3], y = d[e * 3 + 1], z = d[e * 3 + 2];
+          for (let f = only[e] * WIDE; f < (only[e] + 1) * WIDE; f++) {
+            const w = m.hw[f] / 65535, q = v.M[m.hi[f]].elements, x = d[e * 3], y = d[e * 3 + 1], z = d[e * 3 + 2];
             if (w) turned[e] += 2 * w * (((q[0] * x + q[4] * y + q[8] * z) * v.ax + (q[2] * x + q[6] * y + q[10] * z) * v.az) * some[e][1] - (q[1] * x + q[5] * y + q[9] * z) * some[e][2]);
           }
         }

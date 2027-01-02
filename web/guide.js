@@ -29,7 +29,8 @@ const PARTS = [
     "Choose a body: click the one closest to your character.",
     "Shape it: change anything you like. Pick a part, drag points, grab the skin, or use the sliders. Under Muscles, Definition goes from smooth to cut.",
     "Does the body stand another way than your drawing? Press Joints and drag an elbow or a knee, or press Match the reference in Pose.",
-    "Press Approve this body, then Download it as GLB. The skeleton (the rig) is in it.",
+    "Rig: press the test poses and see how the body bends. Muscle flex sets how much muscles bulge, and Joint changes one that looks too thin or too sharp.",
+    "Press Approve this body, then Download it as GLB. The rig and the seven test moves are in it.",
   ]],
   ["move", "5. Animation", [
     "Make it move: say what should happen, and press Make the clip. It's a five-second video that starts from your picture.",
