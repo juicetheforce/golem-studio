@@ -741,6 +741,7 @@ await page.getByLabel("What do you want to see?").fill("A tall adult archer.");
 await button("Make 4 pictures").click();
 await page.locator(".tries").waitFor();
 await page.locator("#which").selectOption({ label: "My first project" });
+await button("Concept art").click();          // it opens in Turnaround, where the row has only what was kept
 await isTotal(inFirst);
 say(!await page.getByRole("button", { name: /being drawn: see them/ }).count(), "what's being drawn for one project isn't offered in another");
 await page.goBack();
@@ -751,6 +752,7 @@ await isTotal(4);
 say(true, "a reload stays in the project");
 
 await page.locator("#which").selectOption({ label: "My first project" });
+await button("Concept art").click();
 await isTotal(inFirst);
 await page.locator("#strip .th").first().hover();
 await page.locator("#strip .th input").first().click();
@@ -777,8 +779,8 @@ await page.locator("#dialog .thumbs button").last().click();
 await page.locator("#ref img").waitFor();
 await wait(700);
 await page.reload();
-await isTotal(inFirst - 2);
 await makeOrAdd();
+await isTotal(inFirst - 2);
 say(await page.locator("#ref img").count() === 1, "a picture from another project can be the reference, also after a reload");
 const refName = Object.values(JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio")).projects).find((p) => p.ref).ref;
 const kept = async () => (await onBoard("Golem Studio: Style tests")).find((i) => i.image_name === refName)?.starred;
