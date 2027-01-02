@@ -228,8 +228,9 @@ function step(model, label, op) {
   }
 }
 const done = new WeakMap();       // model → { ops, label }, so that one more step doesn't start from the beginning
-/** Which part each triangle belongs to after these steps. Not to be written in. */
-export function labels(model, ops) {
+/** Which part each triangle belongs to after these steps. Not to be written in. trying: a last step that isn't kept yet, such as a cut while its slider moves. */
+export function labels(model, ops, trying = null) {
+  if (trying) { const label = labels(model, ops).slice(); step(model, label, trying); return label; }
   const was = done.get(model), on = was && was.ops.length <= ops.length && was.ops.every((o, i) => o === ops[i] || JSON.stringify(o) === JSON.stringify(ops[i]));
   if (on && was.ops.length === ops.length) return was.label;
   const label = on ? was.label.slice() : (model.first ??= firstParts(model)).label.slice();
@@ -326,8 +327,8 @@ export class Shaper {
     return this.tree;
   }
   /**
-   * { p: the points in metres, standing on the ground, size: [wide, high, thick] in metres, M, k, all: the sliders of the whole, move: [x, y, z] }.
-   * The last four are what turns a place of the model's own space into one on the ground, for what is pulled by hand.
+   * { p: the points in metres, standing on the ground, size: [wide, high, thick] in metres, M: how it's turned, z: how much bigger it is each way, move: [x, y, z] }.
+   * The last three are what turns a place of the model's own space into one on the ground, for what is pulled by hand.
    */
   build(b) {
     const { model } = this, { n, u } = model, { all, order } = this.parts(b), s = b.shape || {}, q = new Float32Array(u), still = !order.some((id) => s[id] && Object.values(s[id]).some(Boolean));

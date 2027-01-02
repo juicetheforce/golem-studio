@@ -84,7 +84,7 @@ export async function tasks(saved) {
   const first = await board(FIRST), others = (await allBoards(true)).filter((b) => b.board_name.startsWith(PREFIX) && !b.archived);
   const name = saved[first]?.name || START;
   return [{ id: first, first: true, name, project: saved[first]?.project || name }, ...others.map((b) => ({ id: b.board_id, first: false, ...namesIn(b.board_name.slice(PREFIX.length)) }))]
-    .map((t) => ({ ...t, cover: saved[t.id]?.cover || null, opened: saved[t.id]?.opened || 0 }))
+    .map((t) => ({ ...t, kind: saved[t.id]?.kind || "character", cover: saved[t.id]?.cover || null, opened: saved[t.id]?.opened || 0 }))
     .sort((a, b) => b.opened - a.opened);
 }
 

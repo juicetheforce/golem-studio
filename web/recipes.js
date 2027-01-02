@@ -49,6 +49,16 @@ export const STYLES = {
   },
 };
 
+/** The starting words of the same styles for a weapon or prop: nothing in them asks for a person. */
+export const OBJECT_STYLES = {
+  "semi-realistic": "Painterly concept art of a single object, strong readable silhouette, slightly exaggerated heroic proportions. Loose broad brushwork, materials with real weight and wear, soft directional light.",
+  realistic: "Photograph of a single real object, a practical film prop, 85mm lens, real materials with scratches, wear and reflections, soft overcast light.",
+  anime: "Anime prop design of a single object, clean confident line art, flat cel shading with two tones, simple elegant colours.",
+  "3d-animated": "3D animated film prop, a single object, sculpted stylised forms, clear readable silhouette, smooth surfaces, studio lighting with a gentle rim light.",
+  cartoon: "Hand-drawn 2D cartoon of a single object, bold uneven outlines, simple exaggerated shapes, flat bright colours, very little shading, strong silhouette.",
+  "comic-book": "Comic book drawing of a single object, heavy black ink with confident brush lines, spotted blacks and deep shadows, hatching, limited printed colour with halftone dots.",
+};
+
 // Up to 0.11.0 the page came with requests for one particular character. Someone who never changed them gets today's.
 const OLD_NEW = "A bored war goddess, a tall adult woman in her thirties with long flowing pale hair and half-closed eyes. "
   + "Her left side is covered in huge pale gold mechanical armour: a towering winged shoulder, a heavy mechanical arm and an armoured leg. "
@@ -137,6 +147,29 @@ export const VIEW_STEPS = [
       + "Dressed exactly as in picture 1, in the same painted style.",
     own: { words: (step) => `${step.words} Picture 2 shows the same body from another side: take its shapes from there.` } },
 ];
+/** How the side view of a weapon or prop lies in its picture. The blockout and the 3D model stand the same way. */
+export const STANDS = {
+  tall: { label: "Upright", w: 1024, h: 1536, words: "It stands upright with its long side vertical, and the end that does the work, such as a blade or a head, at the top." },
+  wide: { label: "Level", w: 1536, h: 1024, words: "It lies level, with its long side from left to right." },
+  square: { label: "As it's put down", w: 1024, h: 1024, words: "It stands the way it's used or put down." },
+};
+// The same for a weapon or prop: by itself, then straight on from its widest side, then from the front and the top, which say how thick it is.
+// Blockout measures the last two, so they have to be straight on. "character" is the picture to begin with, whatever is in it.
+export const PROP_STEPS = [
+  { id: "alone", stage: "views", name: "Isolate", about: "Only this, nothing else", one: "clean picture", from: ["character"], w: 1024, h: 1024, views: ["By itself"],
+    words: "Only the object from picture 1, by itself and complete from end to end. Nobody holds it and nothing else is in the picture. "
+      + "Exactly the same design, proportions, materials and colours, and the same painted style. Where something covers it in picture 1, continue it the simplest way." },
+  { id: "side", stage: "views", name: "Side view", about: "Straight on", one: "side view", from: ["alone"], w: 1024, h: 1536, views: ["Side"],
+    words: "The object from picture 1, seen straight on from the side where it is widest, so that its whole outline shows. Exactly the same design, proportions, materials and colours, and the same painted style.",
+    own: { first: true, words: () => "The object from picture 1, seen straight on from the side where it is widest, so that its whole outline shows. Picture 2 shows the same object once more: copy the design, the materials and the colours from both." } },
+  { id: "ends", stage: "views", name: "Front and top", about: "How thick it is", one: "front and top view", from: ["side", "alone"], w: 1536, h: 1024, views: ["Front", "Top"],
+    words: "The object from picture 1 drawn two times next to each other, with a wide empty space between the two. Picture 1 shows it from the side, and picture 2 shows it once more. "
+      + "In the left half of the picture: turned by exactly 90 degrees, so it is seen edge-on from directly in front and only its thickness shows, as high as in picture 1. "
+      + "In the right half of the picture: seen from directly above, looking straight down on it, its widest side from left to right. The same design, materials, colours and painted style.",
+    own: { words: (step) => `${step.words} Picture 3 shows the same object from another side: take its thickness from there.` } },
+];
+export const PROP_ALWAYS = "Seen straight on by a camera far away, no perspective, like a technical drawing. The whole object is in the picture with empty space all around it. "
+  + "Plain flat light grey background, soft even light, no floor, no shadow, no text, no person and no hands.";
 /** The words of a step, with `n` pictures of the person's own to go by as well. */
 export const viewWords = (step, n = 0) => (n && step.own ? step.own.words(step, n) : step.words);
 const VIEW_ALWAYS = "The character is an adult and stands upright and relaxed in an A-pose for a character reference sheet: legs straight and slightly apart, "
@@ -173,7 +206,7 @@ export function viewSides(views, left = "", right = "") {
   return [l && `Only on the character's own left: ${l}.`, r && `Only on the character's own right: ${r}.`, ...views.map((v) => where[v]())].filter(Boolean).join(" ");
 }
 /** Everything a step asks for: its words, what the person said about the character, and what always goes with it. */
-export const viewRequest = (words, more = "") => [words.trim(), more.trim(), VIEW_ALWAYS].filter(Boolean).join(" ");
+export const viewRequest = (words, more = "", always = VIEW_ALWAYS) => [words.trim(), more.trim(), always].filter(Boolean).join(" ");
 
 export const MAX_REFS = 10;     // what FLUX.3 takes
 export const MAX_TRIES = 16;

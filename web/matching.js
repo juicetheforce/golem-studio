@@ -9,7 +9,7 @@
 // mine: step → [picture with small fixes that was put aside for another], used: step → the picture that was approved,
 // refs: step → [the person's own pictures to go by], boxes: step → picture → box, ask: step → what should be different,
 // whose: "Woman" or "Man" for the plain body, due: step → the batch that opens by itself when it's drawn }. The front view keeps its reference in `from` and `box`.
-import { VIEW_STEPS, BODIES, PROFILE, viewRequest, viewSides, viewWords, ERASE_REQUEST } from "./recipes.js";
+import { VIEW_STEPS, PROP_STEPS, PROP_ALWAYS, STANDS, BODIES, PROFILE, viewRequest, viewSides, viewWords, ERASE_REQUEST } from "./recipes.js";
 import { $, el, upload, words as count } from "./base.js";
 import * as eye from "./view.js";
 import * as fix from "./fixes.js";
@@ -18,7 +18,7 @@ import * as fix from "./fixes.js";
 const SIDE = { Front: "front", Back: "back", "Left side": "left", "Right side": "right" };
 const WHO = "Such as: an old wizard with a long grey beard, a dark blue robe and bare feet.";
 /** The approved views a step is drawn from, in words. */
-const BASE = { back: "your front view", sides: "your front and back views", body: "your front view", bodies: "your plain body" };
+const BASE = { side: "your clean picture", ends: "your side view and your clean picture", back:"your front view", sides: "your front and back views", body: "your front view", bodies: "your plain body" };
 
 export function matching(app) {
   const { V, button, tip, helped, more, choices } = app;
@@ -33,9 +33,11 @@ export function matching(app) {
     r.used ??= { ...r.pick };                                // before 0.14.0 picking one was enough to approve it
     return r;
   };
-  const stepOf = (id = V.step) => VIEW_STEPS.find((s) => s.id === id) || null;
+  /** A weapon or prop has steps of its own, all in Turnaround. */
+  const prop = () => app.kind() === "weapon", sequence = () => (prop() ? PROP_STEPS : VIEW_STEPS), isFirst = (step) => step.from[0] === "character";
+  const stepOf = (id = V.step) => sequence().find((s) => s.id === id) || null;
   /** The steps of one of the two stages, or all of them; and the stage a step is in. The finished pictures are the end of the second. */
-  const inStage = (stage) => VIEW_STEPS.filter((s) => !stage || s.stage === stage);
+  const inStage = (stage) => sequence().filter((s) => !stage || s.stage === stage);
   const stageAt = (id = V.step) => (id === "done" ? "plain" : stepOf(id)?.stage || "views");
   /** The picture of a step that's open to look at and change. */
   const picked = (id) => app.byName(run().pick[id]);
@@ -47,11 +49,11 @@ export function matching(app) {
   // --- the pictures a view goes by -----------------------------------------------------------------------
 
   /** The person's own pictures that this step goes by. The front always has one. */
-  const refsOf = (step) => (step.id === "front" ? [run().from] : run().refs?.[step.id] || []).filter((n) => n && app.byName(n));
-  const boxOf = (step, name) => (step.id === "front" ? run().box : run().boxes?.[step.id]?.[name]) || null;
+  const refsOf = (step) => (isFirst(step) ? [run().from] : run().refs?.[step.id] || []).filter((n) => n && app.byName(n));
+  const boxOf = (step, name) => (isFirst(step) ? run().box : run().boxes?.[step.id]?.[name]) || null;
   function setBox(step, name, box) {
     const r = run();
-    if (step.id === "front") r.box = box;
+    if (isFirst(step)) r.box = box;
     (((r.boxes ??= {})[step.id] ??= {})[name]) = box;
   }
   /** What's on the stage at the references: the one chosen last, or else the view this one is drawn from. */
@@ -62,7 +64,7 @@ export function matching(app) {
   function useRef(name) {
     const step = stepOf(), r = run(), now = refsOf(step);
     let on = name;
-    if (step.id === "front") { if (r.from !== name) { r.from = name; r.box = r.boxes?.front?.[name] || null; } }
+    if (isFirst(step)) { if (r.from !== name) { r.from = name; r.box = r.boxes?.[step.id]?.[name] || null; } }
     else if (!now.includes(name)) (r.refs ??= {})[step.id] = [...now, name].slice(step.id === "sides" ? -2 : -1);
     else if (atRefs() && app.current()?.name === name) { r.refs[step.id] = now.filter((n) => n !== name); on = firstShown(step)?.name; }
     app.save();
@@ -81,8 +83,8 @@ export function matching(app) {
     return now && app.byName(now) && !all.some((i) => i.name === now) ? [{ name: now }, ...all] : all;
   };
   // The words name the pictures by number, and a reference changes the count, so each way has words of its own.
-  const wordsKey = (step) => (step.id !== "front" && refsOf(step).length ? `${step.id}+${refsOf(step).length}` : step.id);
-  const usualWords = (step) => viewWords(step, step.id === "front" ? 0 : refsOf(step).length);
+  const wordsKey = (step) => (!isFirst(step) && refsOf(step).length ? `${step.id}+${refsOf(step).length}` : step.id);
+  const usualWords = (step) => viewWords(step, isFirst(step) ? 0 : refsOf(step).length);
   const wordsOf = (step) => run().words[wordsKey(step)] ?? usualWords(step);
   const full = (p) => eye.picture(p.url, app.frames);
   const root = (name) => app.about(name)?.studio?.root || name;
@@ -132,15 +134,15 @@ export function matching(app) {
   /** Go to where the work is, or with `stage` to where it is in that one: the step left there, or the first that isn't done. */
   function enter(name, stage) {
     const r = run();
-    if (!r.from || !app.byName(r.from)) { r.from = name || null; r.box = null; r.step = "front"; }
+    if (!r.from || !app.byName(r.from)) { r.from = name || null; r.box = null; r.step = sequence()[0].id; }
     const at = stepOf(r.step), here = inStage(stage);
     if (stage && stageAt(r.step) !== stage) { show((here.find((s) => !approvedIn(r, s.id)) || here[0]).id); return; }
-    show(r.step === "done" && VIEW_STEPS.every((s) => approvedIn(r, s.id)) ? "done" : at && (ready(at) || r.sets[at.id]) ? at.id : "front");
+    show(r.step === "done" && sequence().every((s) => approvedIn(r, s.id)) ? "done" : at && (ready(at) || r.sets[at.id]) ? at.id : sequence()[0].id);
   }
   /** Begin with this picture. */
   function choose(name) {
     Object.assign(run(), { from: name, box: null });
-    show("front");
+    show(sequence()[0].id);
   }
   const refsButton = () => button("The words and pictures it uses", toRefs, { title: "What this is drawn from. You can change it and draw again." });
   const toRefs = () => { drop(); app.go({ open: false, ref: true, edit: null, batch: null, one: null, on: firstShown(stepOf())?.name }); };
@@ -162,18 +164,21 @@ export function matching(app) {
 
   const px = (box, p) => box && { x_min: Math.max(0, Math.round(box[0] * p.width)), y_min: Math.max(0, Math.round(box[1] * p.width)), x_max: Math.min(p.width, Math.round(box[2] * p.width)), y_max: Math.min(p.height, Math.round(box[3] * p.width)) };
   const bare = (step) => step.id === "body" || step.id === "bodies";
+  /** How the side view of a weapon or prop lies in its picture. */
+  const standing = () => (STANDS[run().stand] ? run().stand : "tall");
   /** What the person said that goes with the words of a step, for these of its views. */
   const ownWords = (step, views = step.views) => {
-    const r = run();
+    const r = run(), say = (text, before = "") => (text?.trim() ? `${before}${text.trim().replace(/[.\s]+$/, "")}.` : "");
+    if (prop()) return [say(r.who, "It is: "), step.id === "alone" ? say(r.hidden, "What picture 1 doesn't show: ") : say(r.made, "What it's made of: "), step.id === "side" ? STANDS[standing()].words : ""].filter(Boolean).join(" ");
     return bare(step) ? `${r.whose ? `The character is a ${r.whose.toLowerCase()}. ` : ""}${r.kind === "own" ? r.own || "" : BODIES[r.kind].words}` :`${r.who} ${viewSides(views, r.left, r.right)}`;
   };
   /** What a step asks for. `different`: what should change from the picture before. */
   function settings(id = V.step, different = "") {
-    const step = stepOf(id) || VIEW_STEPS[0];
+    const step = stepOf(id) || sequence()[0], { w, h } = prop() && step.id === "side" ? STANDS[standing()] : step;
     const as = (p, box) => p && { name: p.name, width: p.width, height: p.height, ...(box ? { box: px(box, p) } : {}) };
     const mine = refsOf(step).map((n) => as(app.byName(n), boxOf(step, n))), base = step.from.filter((f) => f !== "character").map((f) => as(approved(f)));
     const pictures = (step.own?.first ? [...mine, ...base] : [...base, ...mine]).filter(Boolean), change = different.trim().replace(/[.\s]+$/, "");
-    return { step: step.id, w: step.w, h: step.h, pictures, madeFrom: base[0], prompt: viewRequest(wordsOf(step), `${ownWords(step)}${change ? ` Most important: ${change}.` : ""}`) };
+    return { step: step.id, w, h, pictures, madeFrom: base[0], prompt: viewRequest(wordsOf(step), `${ownWords(step)}${change ? ` Most important: ${change}.` : ""}`, prop() ? PROP_ALWAYS : undefined) };
   }
   /** Which run the open project is in, for record(). */
   const running = () => S()?.projects?.[app.project]?.views?.id || null;
@@ -186,13 +191,14 @@ export function matching(app) {
   }
   /** Approve the open picture and go on to the next step, which waits to be told to draw. */
   function use() {
-    const i = VIEW_STEPS.findIndex((s) => s.id === V.step), next = VIEW_STEPS[i + 1], p = app.current(), r = run();
+    const all = sequence(), i = all.findIndex((s) => s.id === V.step), next = all[i + 1], p = app.current(), r = run();
     // Back can show the picture from before a small fix. What's on screen is what gets approved.
     if (r.pick[V.step] !== p.name) { keepMine(V.step); r.pick[V.step] = p.name; }
     r.used[V.step] = p.name;
     app.save();
     app.keepUsed([p]);
-    show(next ? next.id : "done");
+    // A weapon or prop goes straight on to its blockout, which is made from these.
+    if (!next && prop()) app.openModel(); else show(next ? next.id : "done");
   }
   /** The person's own picture, or what's in its box, becomes the view without drawing anything. */
   const asItIs = () => busyWith("Bringing it in…", async () => {
@@ -250,7 +256,7 @@ export function matching(app) {
     await saveNew(done, "Part from another try");
   });
   function redraw() {
-    const p = app.current(), step = stepOf(), all = viewsOf(p, step), w = 1 / all.length, front = step.id === "front" ? p : approved(step.id === "bodies" ? "body" : "front");
+    const p = app.current(), step = stepOf(), all = viewsOf(p, step), w = 1 / all.length, front = isFirst(step) ? p : approved(step.id === "bodies" ? "body" : "front");
     const where = { Front: "from directly in front", Back: "from directly behind, facing away from the camera", ...PROFILE }[all[nth()]];
     const back = step.id === "sides" ? approved("back") : null, whole = (q) => q && { name: q.name, width: q.width, height: q.height, box: { x_min: 0, y_min: 0, x_max: q.width, y_max: q.height } };
     const place = [nth() * w, 0, w, p.height / p.width];
@@ -324,7 +330,7 @@ export function matching(app) {
       g.restore();
     }
     if (loop) { g.strokeStyle = "#7a4dff"; g.lineWidth = 2.5 * dot; g.setLineDash([7 * dot, 5 * dot]); g.beginPath(); loop.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.stroke(); g.setLineDash([]); }
-    const b = lines && bounds(p);
+    const b = lines && !prop() && bounds(p);
     if (b) for (let i = 0; i <= 8; i++) {
       const y = b[0] + ((b[1] - b[0]) * i) / 8;
       g.strokeStyle = i % 4 ? "#4b3fa655" : "#4b3fa6cc"; g.lineWidth = dot;
@@ -357,7 +363,7 @@ export function matching(app) {
       if (V.edit === "redraw") app.render(); else app.lookAt([i / all.length, 0, 1 / all.length, p.height / p.width]);
     }, { "aria-pressed": String(V.edit === "redraw" && nth() === i), title: V.edit === "redraw" ? "Redraw this one" : "Look closer" }))) : null];
   };
-  const zoomButton = () => button("Lines", () => { lines = !lines; app.drawStage(); }, { "aria-pressed": String(lines), title: "Eight equal parts from head to feet, to compare the views" });
+  const zoomButton = () => prop() ? null : button("Lines", () => { lines = !lines; app.drawStage(); }, { "aria-pressed": String(lines), title: "Eight equal parts from head to feet, to compare the views" });
 
   /** A press on the picture. True when it was for something here. */
   function down(e, canvas) {
@@ -416,7 +422,7 @@ export function matching(app) {
 
   const steps = (stage) => {
     const done = progress(stage), now = V.tool === "angle" ? "front" : V.step;
-    return inStage(stage).map((s, i) => app.stepButton({ name: s.name, about: s.about, thumb: (approved(s.id) || picked(s.id))?.thumb, done: done[i], now: now === s.id, disabled: s.id !== "front" && !itemsOf(s.id).length && !ready(s) }, i, () => show(s.id)));
+    return inStage(stage).map((s, i) => app.stepButton({ name: s.name, about: s.about, thumb: (approved(s.id) || picked(s.id))?.thumb, done: done[i], now: now === s.id, disabled: !isFirst(s) && !itemsOf(s.id).length && !ready(s) }, i, () => show(s.id)));
   };
   /** The run of the open task, without starting one. */
   const sofar = () => S().projects[app.project]?.views;
@@ -425,7 +431,7 @@ export function matching(app) {
   const progress = (stage) => inStage(stage).map((s) => !!sofar() && !!approvedIn(sofar(), s.id));
   /** What comes before what's on screen: the other tries of an open picture, the view whose words and pictures these are, or else the step before. */
   function behind() {
-    const i = VIEW_STEPS.findIndex((s) => s.id === V.step), before = V.step === "done" ? VIEW_STEPS.at(-1) : VIEW_STEPS[i - 1];
+    const all = sequence(), i = all.findIndex((s) => s.id === V.step), before = V.step === "done" ? all.at(-1) : all[i - 1];
     if (V.open && itemsOf(V.step).length > 1) return { name: "the tries", act: () => { drop(); app.go({ open: false, ref: false, edit: null, batch: null }); } };
     if (atRefs() && itemsOf(V.step).length) return { name: `the ${stepOf().one}`, act: () => show(V.step) };
     return before ? { name: before.name, act: () => show(before.id) } : null;
@@ -434,18 +440,28 @@ export function matching(app) {
   const area = (id, label, value, oninput, placeholder = "", help = "") => el("div", { class: "stack" }, helped(el("label", { htmlFor: id }, label), help),
     el("textarea", { id, value, placeholder, oninput: (e) => { oninput(e.target.value); app.save(); } }));
 
+  /** What a weapon or prop is asked about: in the step where the answer is used. */
+  function propBox(step) {
+    const r = run(), first = isFirst(step);
+    return [
+      area("who", "What is it?", r.who, (v) => { r.who = v; }, "Such as: a short sword with a broad blade and a round pommel", "One or two sentences. Say what's easy to get wrong. You can leave it empty: the picture says the rest."),
+      first ? area("hidden", "What's hidden?", r.hidden || "", (v) => { r.hidden = v; }, "Such as: the grip, which is under a hand", "What the picture doesn't show, because something is in front of it. It gets filled in.")
+        : area("made", "What is it made of?", r.made || "", (v) => { r.made = v; }, "Such as: a steel blade, a grip of dark wood", "For when the picture doesn't show it well. You can leave it empty."),
+      step.id === "side" ? choices("stand", "How should it lie in the picture?", Object.entries(STANDS).map(([k, s]) => [k, s.label]), standing(), (v) => { r.stand = v; app.save(); app.drawSide(); }, "Upright suits a sword or a staff, level suits something like a saddle bag or a crossbow. The 3D model stands the same way.") : null,
+    ];
+  }
   function wordsBox(step) {
     const r = run(), now = wordsOf(step);
     return [
-      bare(step) ? [
+      prop() ? propBox(step) : bare(step) ? [
         choices("whose", "Whose body is it?", [["Woman", "A woman's"], ["Man", "A man's"]], r.whose, (v) => { r.whose = v; app.save(); app.drawSide(); }, "An outfit can hide the body, and then the AI guesses wrong. Base mesh & rig starts with the same answer."),
         choices("kind", "Body", Object.entries(BODIES).map(([k, b]) => [k, b.label]), r.kind, (v) => { r.kind = v; app.save(); app.drawSide(); }, "Blank mannequin is the easiest to shape and dress in 3D. Your own words takes any body you describe: what you write isn't checked or blocked. Every choice draws an adult."),
         r.kind === "own" ? area("own", "What should the body look like?", r.own || "", (v) => { r.own = v; }) : null] : area("who", "What does the character look like?", r.who, (v) => { r.who = v; }, WHO,
           "One or two sentences about how they look, not a name or a life story. Say what is easy to get wrong, such as the hair, the clothes or bare feet. You can leave it empty: the picture says the rest."),
-      bare(step) ? null : [helped(el("h3", {}, "Is anything only on one side?"), "Such as one metal hand, or a tattoo on one arm. The AI easily puts those on the wrong side once it draws the back and the sides, so say here where they belong. Leave both empty if the two sides are the same."),
+      bare(step) || prop() ? null : [helped(el("h3", {}, "Is anything only on one side?"), "Such as one metal hand, or a tattoo on one arm. The AI easily puts those on the wrong side once it draws the back and the sides, so say here where they belong. Leave both empty if the two sides are the same."),
         ...[["left", "On the left"], ["right", "On the right"]].map(([k, label], i) => area(k, label, r[k] || "", (v) => { r[k] = v; }, i ? "Such as: a tattoo on the upper arm" : "Such as: a metal hand",
           `The character's own ${k}, which is on your ${i ? "left" : "right"} when they face you.`))],
-      more("words", ["The words it uses", "The pose, the plain background and “adult” are always added."], el("textarea", { value: now, "aria-label": "The words it uses", oninput: (e) => { r.words[wordsKey(step)] = e.target.value; app.save(); } }),
+      more("words", ["The words it uses", prop() ? "The straight view and the plain background are always added." : "The pose, the plain background and “adult” are always added."], el("textarea", { value: now, "aria-label": "The words it uses", oninput: (e) => { r.words[wordsKey(step)] = e.target.value; app.save(); } }),
         now !== usualWords(step) ? button("Put the original words back", () => { delete r.words[wordsKey(step)]; app.save(); app.drawSide(); }) : null),
     ];
   }
@@ -454,19 +470,19 @@ export function matching(app) {
   const ROW = "A picture that shows this side makes the view follow it. Click one in the row below to use it, and click it again to go without.";
   /** Before a view is drawn: what it goes by, and the button that draws it. */
   function sideRefs(step) {
-    const r = run(), front = step.id === "front", mine = refsOf(step), p = app.current(), on = !!p && mine.includes(p.name);
-    const have = button("I already have a body reference", app.bringViews, { title: "For when you have pictures of the plain body, without the outfit. It opens Base mesh & rig, where you choose them." });
-    if (front && !mine.length) return [el("h3", {}, "Click a picture of your character in the row below"), have];
+    const r = run(), front = isFirst(step), mine = refsOf(step), p = app.current(), on = !!p && mine.includes(p.name);
+    const have = prop() ? button("I already have a 3D model", app.bringModel, { title: "Skips the drawings. It opens High poly, where you bring in the file." }) : button("I already have a body reference", app.bringViews, { title: "For when you have pictures of the plain body, without the outfit. It opens Base mesh & rig, where you choose them." });
+    if (front && !mine.length) return [el("h3", {}, prop() ? "Click a picture of it in the row below" : "Click a picture of your character in the row below"), have];
     return [
       front ? null : helped(el("h3", {}, `Drawn from ${BASE[step.id]}${mine.length ? ` and your picture${mine.length > 1 ? "s" : ""}` : ""}`), ROW),
-      on ? helped(el("h3", {}, "Draw a box around the character"), BOX) : null,
+      on ? helped(el("h3", {}, prop() ? "Draw a box around it" : "Draw a box around the character"), prop() ? "Drag on the picture. Everything outside the box is left out." : BOX) : null,
       on && boxOf(step, p.name) ? button("Use all of it", () => { setBox(step, p.name, null); app.save(); app.render(); }) : null,
       wordsBox(step),
       busy ? el("p", { role: "status" }, busy) : app.starter("views", () => `Make ${itemsOf(step.id).length ? "another" : "the"} ${step.one}`, bare(step) && !r.whose && r.kind !== "own" ? "First say whose body it is" : ""),
       on && !busy && step.views.length === 1 ? button("Use my picture as it is", asItIs, { title: `Makes what's in the box the ${step.one}, without drawing anything` }) : null,
-      front && begun() ? button("Start over", startOver, { title: "Empties the steps for another character. The pictures stay in the task." }) : null,
+      front && begun() ? button("Start over", startOver, { title: `Empties the steps for another ${prop() ? "picture" : "character"}. The pictures stay in the task.` }) : null,
       step.id === "body" ? el("div", { class: "stack end" }, have) : null,
-      front ? el("div", { class: "stack end" }, have, button("Another angle, as one loose picture", app.openAngle, { title: "One picture of the same character from another side. The steps here don't need it." })) : null,
+      front ? el("div", { class: "stack end" }, have, prop() ? null : button("Another angle, as one loose picture", app.openAngle, { title: "One picture of the same character from another side. The steps here don't need it." })) : null,
     ];
   }
   function sideTries(step) {
@@ -513,7 +529,8 @@ export function matching(app) {
     return null;
   }
   function sideOpen(step, p) {
-    const many = step.views.length > 1, open = panel(step, p), gap = many ? measure(p)?.gap : null, r = run();
+    // The front and the top of an object have no height or side in common.
+    const many = step.views.length > 1 && !prop(), open = panel(step, p), gap = many ? measure(p)?.gap : null, r = run();
     if (many && gap === undefined) eye.picture(p.url, app.drawSide);
     const swap = () => { const n = root(p.name), was = r.swapped, now = was.includes(n) ? was.filter((x) => x !== n) : [...was, n], put = (v) => async () => { run().swapped = v; app.save(); }; app.perform(put(now), put(was)); };
     const ask = (r.ask ??= {}), label = () => (ask[step.id]?.trim() ? "Redraw" : "Try again");
@@ -531,7 +548,7 @@ export function matching(app) {
         ...(approved(step.id) && approved(step.id).name !== p.name ? { title: `Until you click this, the ${step.one} you chose before stays in use.` } : {}) }), button("Download", () => app.download([p]))),
     ];
   }
-  const finals = () => VIEW_STEPS.map((s) => approved(s.id)).filter(Boolean);
+  const finals = () => sequence().map((s) => approved(s.id)).filter(Boolean);
   function sideDone() {
     return [el("h2", {}, "Your reference is ready"), el("p", {}, "The pictures are kept in this task."),
       button("Make the base mesh", () => app.openBody(), { class: "main" }),
@@ -547,7 +564,9 @@ export function matching(app) {
     tries: () => (stepOf() && !V.open && !atRefs() ? { id: null, recipe: "views", items: itemsOf(V.step) } : null),
     begun, progress, behind, left: (stage) => { const done = progress(stage); return inStage(stage).filter((_, i) => !done[i]).map((s) => s.name); },
     stage: () => stageAt(),
-    stepName: () => (V.step === "done" ? "the finished pictures" :(stepOf() || VIEW_STEPS[0]).name),
+    stepName: () => (V.step === "done" ? "the finished pictures" :(stepOf() || sequence()[0]).name),
+    /** The name of the approved picture of a step, or null. */
+    drawn: (id) => (sofar() && approvedIn(sofar(), id)?.name) || null,
     /** "Woman" or "Man", if that was said for the plain body. */
     whose: () => sofar()?.whose || null,
     /** The approved plain body, for the 3D body: { name, views: what it shows from left to right }. */
@@ -561,7 +580,7 @@ export function matching(app) {
       const step = stepOf(), p = app.current();
       if (V.step === "done") return sideDone();
       if (V.batch) return null;                 // tries of a change: studio.js shows those
-      if (atRefs() || !step) return sideRefs(step || VIEW_STEPS[0]);
+      if (atRefs() || !step) return sideRefs(step || sequence()[0]);
       return V.open && p ? sideOpen(step, p) : sideTries(step);
     },
   };
