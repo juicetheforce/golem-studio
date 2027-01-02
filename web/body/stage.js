@@ -120,7 +120,7 @@ export class Stage {
   }
   /** Standing at ease, or as the figure in the drawn view does when that is laid over the body. */
   stand() {
-    const on = this.overlay > 0 && this.view && this.places[this.view]?.pose, own = this.body.pose, same = on && (!own || JSON.stringify(own) === JSON.stringify(poseOf(this.places)));
+    const on = this.overlay > 0 && this.tool !== "joints" && this.view && this.places[this.view]?.pose, own = this.body.pose, same = on && (!own || JSON.stringify(own) === JSON.stringify(poseOf(this.places)));
     this.rig = same ? posed(this.m, this.S, on) : standing(this.m, this.S, own);
     this.carry(this.rig);
     this.now = skin(this.S.p, this.m.hi, this.m.hw, this.M, this.m.body, this.now);
@@ -392,6 +392,9 @@ export class Stage {
     if (!this.handles) this.makeJoints();
     const at = this.rig.places();
     for (const j of this.handles) { const [x, y] = this.screen(at[this.m.at[j.bone]]); j.el.style.left = `${x}px`; j.el.style.top = `${y}px`; j.el.className = j === this.held ? "on" : ""; }
+    // From the side one arm covers the other: the nearer joint is the one to grab.
+    const far = (j) => at[this.m.at[j.bone]].distanceTo(this.camera.position);
+    [...this.handles].sort((a, b) => far(b) - far(a)).forEach((j, i) => { j.el.style.zIndex = i + 1; });
   }
   jointAt(j, pose) { return this.screen(standing(this.m, this.S, pose).places()[this.m.at[j.bone]]); }
   /** The pose that brings a joint closest to a place on the screen: its bones turn, their length stays. */

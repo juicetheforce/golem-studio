@@ -258,6 +258,15 @@ const own1 = (await state()).now.details;
 say(own1.foreinner === 1.5 && own1.forethumb === ridge && await partList.inputValue() === "forearms", "its muscles are right under its versions, and it stays open while they change");
 await page.locator(".takes button", { hasText: "As it was" }).click();
 say((await state()).now.details.foreinner === 1.5, "and its versions start from there");
+// A new pose lets go of the open part, whose versions would bring the old one back.
+await page.locator("#side summary", { hasText: "Pose" }).click();
+await click("A-pose");
+const straight = JSON.stringify((await state()).now.pose), closed = await partList.inputValue();
+await partList.selectOption("forearms");
+await page.locator('[data-id="v-Fuller"]').click();
+say(closed === "" && JSON.stringify((await state()).now.pose) === straight, "a version of a part keeps the new pose");
+await click("Undo"); await click("Undo");
+await partList.selectOption("forearms");
 await shot("forearms");
 await click("Undo"); await click("Undo");
 // The pose: sliders, joints to drag, both sides or one, and the reference's own.
@@ -281,6 +290,19 @@ const matched = (await state()).now.pose;
 say(matched.arm_l === matched.arm_r && Math.abs(matched.arm_l - stood.pose.arm_l) < 4 && Math.abs(matched.elbowx_l - stood.pose.elbowx_l) < 8, `Match the reference brings back how the figures stand (${matched.arm_l}, ${matched.elbowx_l}; was ${stood.pose.arm_l}, ${stood.pose.elbowx_l})`);
 for (let i = 0; i < 3; i++) await click("Undo");
 say(JSON.stringify((await state()).now) === JSON.stringify(stood), "and Undo leads back from all of it");
+// With the drawing laid over it, the body stands as that one figure does, unless its joints are being dragged.
+await page.getByLabel("Character overlay").fill("0.5");
+for (const view of ["Left", "Front"]) {
+  await page.locator(".looks").getByRole("button", { name: view, exact: true }).click(); await page.waitForTimeout(700);
+  const [u, v] = await at(wrist);
+  if (view === "Left") say(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).dataset.id, [u, v]) === "hand_l", "from the side, the nearer hand is the one to grab");
+  await page.mouse.move(u, v); await page.mouse.down(); await page.mouse.move(u + 3, v);
+  const [p, q] = await at(wrist);
+  await page.mouse.up();
+  say(Math.hypot(p - u - 3, q - v) < 3, `a joint doesn't jump with the drawing over the body, ${view.toLowerCase()} (${(p - u).toFixed(1)}, ${(q - v).toFixed(1)})`);
+  await click("Undo");
+}
+await page.getByLabel("Character overlay").fill("0");
 await page.getByRole("button", { name: "Both sides", exact: true }).click();
 await click("Pick a part");
 await page.locator("#side summary", { hasText: "Build" }).click();

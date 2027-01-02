@@ -392,7 +392,7 @@ export function body(app) {
       el("div", { class: "row small" }, [["both", "Both sides"], ["l", "Left"], ["r", "Right"]].map(([id, name]) => pressed(name, "side-" + id, sides === id, () => { stage.sides = id; refresh(); }))),
       TURNS.map(([k, name, lo, hi]) => slide(name, "p-" + k, lo, hi, (b) => b.pose?.[`${k}_${h}`] || 0, (b, v) => { b.pose = { ...b.pose, ...Object.fromEntries((sides === "both" ? ["l", "r"] : [h]).map((s) => [`${k}_${s}`, Math.round(v * 10) / 10])) }; return b; })),
       el("div", { class: "row small" }, can ? button(matching ? "Matching…" : "Match the reference", matchPose, { disabled: !!matching, title: "Finds how the figures in your reference stand, and lets the body stand like that. Its shape stays." }) : null,
-        button("A-pose", () => edit((b) => ({ ...b, pose: { ...APOSE } })), { title: "Arms nearly straight and away from the body" }))];
+        button("A-pose", () => { letGo(); edit((b) => ({ ...b, pose: { ...APOSE } })); }, { title: "Arms nearly straight and away from the body" }))];
   }
   /** Finds the pose of the drawn figures again for the body as it is now. */
   let matching = null;
@@ -403,7 +403,7 @@ export function body(app) {
     mine.onmessage = ({ data: d }) => {
       over();
       const to = S().projects[id]?.body;
-      if (d.places && to?.now && app.project === id && V.tool === "body" && V.step === "shape") { const was = { now: to.now, places: to.places }, places = Object.fromEntries(all.filter(([v]) => d.places[v]).map(([v, , f]) => [v, { ...d.places[v], of: source(f) }])); set(id, { now: { ...to.now, pose: poseOf(places) }, places }, was); }
+      if (d.places && to?.now && app.project === id && V.tool === "body" && V.step === "shape") { letGo(); const was = { now: to.now, places: to.places }, places = Object.fromEntries(all.filter(([v]) => d.places[v]).map(([v, , f]) => [v, { ...d.places[v], of: source(f) }])); set(id, { now: { ...to.now, pose: poseOf(places) }, places }, was); }
       else if (d.error) app.fail(new Error(d.error));
       refresh();
     };
