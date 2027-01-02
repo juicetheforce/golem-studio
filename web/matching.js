@@ -439,7 +439,7 @@ export function matching(app) {
     return [
       bare(step) ? [
         choices("whose", "Whose body is it?", [["Woman", "A woman's"], ["Man", "A man's"]], r.whose, (v) => { r.whose = v; app.save(); app.drawSide(); }, "An outfit can hide the body. Without this the AI has to guess. Base mesh & rig starts with the same answer."),
-        choices("kind", "Body", Object.entries(BODIES).map(([k, b]) => [k, b.label]), r.kind, (v) => { r.kind = v; app.save(); app.drawSide(); }, "Blank mannequin is the easiest to shape and dress in 3D. Every choice draws an adult."),
+        choices("kind", "Body", Object.entries(BODIES).map(([k, b]) => [k, b.label]), r.kind, (v) => { r.kind = v; app.save(); app.drawSide(); }, "Blank mannequin is the easiest to shape and dress in 3D. Your own words takes any body you describe: what you write isn't checked or blocked. Every choice draws an adult."),
         r.kind === "own" ? area("own", "What should the body look like?", r.own || "", (v) => { r.own = v; }) : null] : area("who", "What does the character look like?", r.who, (v) => { r.who = v; }, WHO,
           "One or two sentences about how they look, not a name or a life story. Say what is easy to get wrong, such as the hair, the clothes or bare feet. You can leave it empty: the picture says the rest."),
       bare(step) ? null : [helped(el("h3", {}, "Is anything only on one side?"), "Such as one metal hand, or a tattoo on one arm. The AI easily puts those on the wrong side once it draws the back and the sides, so say here where they belong. Leave both empty if the two sides are the same."),

@@ -198,6 +198,8 @@ same height, also called a model sheet. It's what 3D artists model from. The bod
 
 1. **Plain body:** say whose body it is, a woman's or a man's: an outfit can hide that. Then choose a **Blank mannequin** (smooth and grey, the
    easiest to shape), a **Mannequin in skin color**, **Underwear**, or **Your own words**.
+   Your own words takes any body you describe. What you write isn't checked or blocked; only "adult" is always added. How close it
+   comes is up to the drawing model. Base mesh & rig uses the outline alone, so the blank mannequin works just as well for that.
 2. **Body turnaround:** the plain body from all four sides in one picture.
 
 **Your own references:** the row below has the pictures you kept. Click one to have the open view follow it, such as your picture of the
@@ -253,6 +255,7 @@ characters with two arms and two legs. It needs no extra models and no graphics 
    fixing it, and you can use pictures from somewhere else: one figure on a plain background for each side. **Generate 3D bodies** makes
    the bodies, in about a quarter of a minute.
 2. **Choose a body.** A few bodies made from your views, next to your own pictures, and the plain body. Click the one you like best.
+   They follow the outline of your pictures, which doesn't show the muscles inside it. Bring those out in the next step.
 3. **Shape it.** Change anything, in any order. **Undo** takes back every step.
 4. **Approve.** The body is kept in the task, and **Download it as GLB** saves it with its skeleton. **← Back to Shape it** goes on
    shaping.

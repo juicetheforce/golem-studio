@@ -6,7 +6,7 @@ newer than what's installed.
 ## 0.14.3
 - Base mesh & rig cuts your views out whole. On a background that gets darker toward the edges it lost heads, shoulders and parts of the arms, then said
   that a view doesn't match, and made bodies that were too slim. Bodies you haven't picked yet are made again by themselves.
-- A hand that runs past the edge of the picture no longer bends the arm, and a view where the character only stands a little differently
+- Hair behind the neck no longer makes the neck of the 3D body too thick, a hand that runs past the edge of the picture no longer bends the arm, and a view where the character only stands a little differently
   is no longer called wrong.
 - Back, in Turnaround and Body reference, goes to the step before, and that step lights up. The words and pictures it uses is a button of its own now.
 

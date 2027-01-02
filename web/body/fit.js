@@ -89,6 +89,8 @@ function rim(at, pos, idx, tris, n, view, w, h) {
 }
 /** Whether a place is where the picture's edge cuts the figure off. Nobody knows how it goes on there. */
 const beyond = ({ w, past }, x) => !!past && ((past[0] && x < 5) || (past[1] && x > w - 5));
+/** Whether what's drawn beside the neck can be hair, which would make the neck too thick: anywhere but at the throat. d: how far out it is. */
+const mayBeHair = (v, nx, d) => d > 0 && nx * ACROSS[v.view][1] < .3;
 /** How far the drawn outline is from a place, along (nx, ny): more than 0 when it lies further out. null: none within `far`. */
 function gap({ on, w, h }, x, y, nx, ny, far) {
   const is = (d) => { const X = Math.floor(x + nx * d), Y = Math.floor(y + ny * d); return X >= 0 && Y >= 0 && X < w && Y < h && on[Y * w + X] === 1; };
@@ -136,7 +138,7 @@ export function fit(m, who, views, { start = {}, keep = {}, rounds = 14 } = {}) 
   });
   for (const v of seen) { let sum = 0, n = 0; for (let y = v.b[1]; y < v.b[1] + v.tall * .5; y++) for (let q = v.b[0]; q < v.b[2]; q++) if (v.on[y * v.w + q]) { sum += q; n++; } v.cx = sum / n; }
 
-  const hand = m.bones.map((b) => /^(hand|thumb|index|middle|ring|pinky)/.test(b)), ends = m.bones.map((b) => ENDS.test(b));
+  const hand = m.bones.map((b) => /^(hand|thumb|index|middle|ring|pinky)/.test(b)), ends = m.bones.map((b) => ENDS.test(b)), neck = m.bones.map((b) => /^neck/.test(b));
   for (const v of seen) v.tips = /front|back/.test(v.view) ? [[-1, tipOf(v, v.b[0])], [1, tipOf(v, v.b[2] - 1)]].filter(([way, [, y]]) => !v.past?.[way < 0 ? 0 : 1] && y > v.b[1] + v.tall * .25 && y < v.b[1] + v.tall * .7) : [];
 
   const bodyOf = (p, j) => ({ p, head: m.bones.map((_, i) => joint(j, i)) });
@@ -156,7 +158,7 @@ export function fit(m, who, views, { start = {}, keep = {}, rounds = 14 } = {}) 
       if (v.low === undefined) { v.low = 1e9; for (let i = 1; i < q.length; i += 3) v.low = Math.min(v.low, q[i]); const [ax, az] = ACROSS[v.view]; v.mid = s.head[m.at.spine_03].x * ax + s.head[m.at.spine_03].z * az; }
       const at = draw(v, q, rough.body), { list: edge } = rim(at, q, rough.idx, rough.bodyTris, rough.body, v.view, v.w, v.h);
       const hits = [];      // [skin point, the way to move it, how far, how much it counts]
-      for (const [e, [i, nx, ny]] of edge.entries()) { if (e % 3 !== round % 3 || beyond(v, at[i * 2])) continue; const d = gap(v, at[i * 2], at[i * 2 + 1], nx, ny, far * v.tall); if (d !== null) hits.push([i, nx, ny, d / v.tall, hand[rough.si[i * 4]] ? (round < 9 ? 0 : .2) : 1]); }
+      for (const [e, [i, nx, ny]] of edge.entries()) { if (e % 3 !== round % 3 || beyond(v, at[i * 2])) continue; const d = gap(v, at[i * 2], at[i * 2 + 1], nx, ny, far * v.tall); if (d !== null) hits.push([i, nx, ny, d / v.tall, hand[rough.si[i * 4]] ? (round < 9 ? 0 : .2) : neck[rough.si[i * 4]] && mayBeHair(v, nx, d) ? .1 : 1]); }
       for (const [way, [X, Y]] of v.tips) {      // the finger tips say where an arm ends, which its outline alone doesn't
         let tip = 0;
         for (let i = 0; i < rough.body; i++) if (at[i * 2] * way > at[tip * 2] * way) tip = i;
@@ -246,13 +248,13 @@ export function refine(m, who, found, { rounds = 4 } = {}) {
     }
     return out;
   };
-  const off = [], odd = [], isEnd = (i) => ENDS.test(m.bones[m.si[i * 4]]);
+  const off = [], odd = [], isEnd = (i) => ENDS.test(m.bones[m.si[i * 4]]), isNeck = (i) => /^neck/.test(m.bones[m.si[i * 4]]);
   for (let round = 0; round <= rounds; round++) {
     const now = { ...S, p: P.pull(m, S, vals, C) }, n = slots.length, A = Array.from({ length: n }, () => new Float64Array(n)), g = new Float64Array(n);
     for (const [w, v] of views.entries()) {
       const q = skin(now.p, m.hi, m.hw, v.M, m.body), at = place(v, q), { list, on } = rim(at, q, m.idx, m.bodyTris, m.body, v.view, v.w, v.h), hits = [];
       let sum = 0;
-      for (const [i, nx, ny] of list) { if (skip[m.si[i * 4]] || beyond(v, at[i * 2])) continue; const d = gap(v, at[i * 2], at[i * 2 + 1], nx, ny, far * v.tall); sum += Math.abs(d ?? far * v.tall); hits.push([i, nx, ny, d]); }
+      for (const [i, nx, ny] of list) { if (skip[m.si[i * 4]] || beyond(v, at[i * 2])) continue; const d = gap(v, at[i * 2], at[i * 2 + 1], nx, ny, far * v.tall); sum += Math.abs(d ?? far * v.tall); hits.push([i, nx, ny, d, isNeck(i) && d !== null && mayBeHair(v, nx, d) ? .1 : 1]); }
       off[w] = sum / hits.length / v.tall;
       if (round === rounds) { odd[w] = oddity(v, on, at, m.body, isEnd); continue; }
       const some = hits.filter(([, , , d], k) => d !== null && k % 3 === round % 3), only = Int32Array.from(some, (e) => e[0]), base = P.pull(m, S, vals, C, only), give = 1 / Math.max(20, some.length);
@@ -270,8 +272,8 @@ export function refine(m, who, found, { rounds = 4 } = {}) {
         return any ? turned : null;
       });
       const unit = v.scale;      // everything in centimetres
-      some.forEach(([, , , d], e) => {
-        const t = (d / unit) * 100, w = (give * 400) / (1 + (t / 2.5) ** 2) ** 2;
+      some.forEach(([, , , d, much], e) => {
+        const t = (d / unit) * 100, w = (much * give * 400) /(1 + (t / 2.5) ** 2) ** 2;
         for (let a = 0; a < n; a++) { const x = rows[a]?.[e] * 100; if (!x) continue; g[a] += w * x * t; for (let b = 0; b <= a; b++) { const y = rows[b]?.[e] * 100; if (y) A[a][b] += w * x * y; } }
       });
     }
@@ -281,8 +283,10 @@ export function refine(m, who, found, { rounds = 4 } = {}) {
       A[a][a] += w; A[b][b] += w * k * k; A[hi][lo] -= w * k; g[a] -= w * r; g[b] += w * k * r;
     };
     slots.forEach(([k, i], a) => {
-      A[a][a] += 1 / 2.5 ** 2; g[a] -= vals[k][i] / 2.5 ** 2;
+      const usual = /^neck/.test(k) ? 1 : 2.5;
+      A[a][a] += 1 / usual ** 2; g[a] -= vals[k][i] / usual ** 2;
       if (i) pair(a, a - 1, 1, 1.2);
+      else if (k === "neckfront" || k === "neckback") pair(a, slots.findIndex(([x]) => x === k.slice(4)), 1, .3);      // no step where the neck begins
       if (k === "armfront" || k === "armback") { const on = (q) => slots.findIndex(([x, e]) => x === q && e === i); pair(a, on("armtop"), .7, .6); pair(a, on("armunder"), .7, .6); }
     });
     solve(A, g);

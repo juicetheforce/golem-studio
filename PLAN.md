@@ -631,6 +631,9 @@ keeps the pictures and the page's state.
   shoulders and lit skin went with it, and the bodies came out far too slim. Now it's a smooth slope of colour, with a narrow margin. On the host: 0.05% of the front
   missing where it was 40%. Grey bodies still lose about 1% where the light on them has the background's colour. Also since then: a hand past the edge of the
   picture is left out of the fit, and of the five starts the one that covers the drawings best wins, where it was the one with the closest outline.
+  What's drawn further out beside the neck counts for a tenth, except at the throat, because it can be hair.
+- **Known:** an outline doesn't show the muscles inside it, so a muscular character comes out the right width but smooth. Reading the chest, arms and thighs from
+  the light in the pictures is a piece of work of its own, to plan with the maintainer.
 - **Measured:** outlines within 1 to 3 mm at 1.75 m for five made-up sheets (a strong man, a comic hero, two heavy men, a
   woman), and 2 to 7 mm for a sheet drawn by the picture models. Seen from angles that weren't drawn, widths are 10 to 13 mm off on scanned bodies: four outlines can't tell everything, which is why the person shapes it.
 - **The moves** (Mesh2Motion, CC0, packed by `scripts/body-moves.mjs`) are played on the body by turning every bone as in the clip, from this

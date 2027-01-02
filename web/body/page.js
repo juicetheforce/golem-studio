@@ -341,7 +341,7 @@ export function body(app) {
       plainStart(), bringIn()];
   }
   function sideTries() {
-    return helped(el("h3", {}, "Click the one you like best"), "Each one is only a start. Everything about it can still be changed.");
+    return helped(el("h3", {}, "Click the one you like best"), "Each one is only a start. They follow the outline of your pictures, which doesn't show the muscles inside it. You bring those out in Shape it, and everything else can be changed there too.");
   }
   function sideShape() {
     const r = run(), who = r.now.who, parts = Object.entries(PARTS_OF);
