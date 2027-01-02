@@ -68,11 +68,15 @@ function lay(m, who) {
   if (out.x < 0) out.negate();
   const around = new Float32Array(n * PARTS), r = new Float32Array(n * PARTS), q = new V3(), turn = (a, b) => (Math.atan2(a, b) * 180) / Math.PI;
   const thigh = J("thigh_l"), knee = J("calf_l"), foot = J("foot_l"), long = [knee.distanceTo(thigh), foot.distanceTo(knee)];
-  const from = (i, o, a, b, at) => q.set(Math.abs(p[i * 3]), p[i * 3 + 1], p[i * 3 + 2]).distanceTo(at.copy(a).lerp(b, Math.min(1, Math.max(0, q.clone().sub(a).dot(at.copy(b).sub(a)) / b.distanceToSquared(a))))), at = new V3();
+  /** How far a skin point is from the bone that goes from a to b. */
+  const from = (i, a, b) => {
+    const x = new V3(Math.abs(p[i * 3]), p[i * 3 + 1], p[i * 3 + 2]), bone = b.clone().sub(a), t = Math.min(1, Math.max(0, x.clone().sub(a).dot(bone) / bone.lengthSq()));
+    return x.distanceTo(bone.multiplyScalar(t).add(a));
+  };
   for (let i = 0; i < n; i++) {
     const sg = p[i * 3] < 0 ? -1 : 1;
-    if (C.W[i * PARTS + LEG]) { const D = C.D[LEG], t = C.s[i * PARTS + LEG]; around[i * PARTS + LEG] = turn(D[i * 3] * sg, D[i * 3 + 2]); r[i * PARTS + LEG] = t > -1 ? from(i, LEG, thigh, knee, at) : from(i, LEG, knee, foot, at); }
-    if (C.W[i * PARTS + ARM]) { const D = C.D[ARM], t = C.s[i * PARTS + ARM]; q.set(D[i * 3] * sg, D[i * 3 + 1], D[i * 3 + 2]); around[i * PARTS + ARM] = turn(q.dot(out), q.dot(bend[t > 1 ? 1 : 0])); r[i * PARTS + ARM] = t > 1 ? from(i, ARM, B, E, at) : from(i, ARM, A, B, at); }
+    if (C.W[i * PARTS + LEG]) { const D = C.D[LEG], t = C.s[i * PARTS + LEG]; around[i * PARTS + LEG] = turn(D[i * 3] * sg, D[i * 3 + 2]); r[i * PARTS + LEG] = t > -1 ? from(i, thigh, knee) : from(i, knee, foot); }
+    if (C.W[i * PARTS + ARM]) { const D = C.D[ARM], t = C.s[i * PARTS + ARM]; q.set(D[i * 3] * sg, D[i * 3 + 1], D[i * 3 + 2]); around[i * PARTS + ARM] = turn(q.dot(out), q.dot(bend[t > 1 ? 1 : 0])); r[i * PARTS + ARM] = t > 1 ? from(i, B, E) : from(i, A, B); }
   }
   /** The skin at a place of a strand: the nearest points of it, and the way out there. */
   const skinAt = ([kind, a, b]) => {
@@ -133,7 +137,7 @@ function lay(m, who) {
     }
     const at = [];
     for (let i = 0; i < n; i++) if (soft[i] > .001 || cut[i] > .001) at.push(i);
-    found[key] = { at: Int32Array.from(at), soft: Float32Array.from(at, (i) => soft[i]), cut: Float32Array.from(at, (i) => cut[i]), height };
+    found[key] = { at: Int32Array.from(at), soft: Float32Array.from(at, (i) => soft[i]), cut: Float32Array.from(at, (i) => cut[i]), height, lines: lines.map((l) => l.map((x) => x.P)) };
   }
   return found;
 }

@@ -5,7 +5,8 @@
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { load, matrices, skin } from "../web/body/mesh.js";
+import { load, matrices, shapeOf, skin } from "../web/body/mesh.js";
+import { MUSCLES, muscles as layMuscles } from "../web/body/muscles.js";
 import { cover, posed } from "../web/body/fit.js";
 import { Builder, SIZE, plain } from "../web/body/shape.js";
 
@@ -83,6 +84,20 @@ const shot = async (name) => {
 };
 const button = (name) => page.getByRole("button", { name, exact: true }), click = (name) => button(name).click();
 const near = (a, b, d) => Math.abs((a || 0) - (b || 0)) <= d;
+
+// Muscles of the arms and legs begin and end as far along the bone as their table says. (The biceps ends in the crook of the elbow, where the skin is out of line.)
+for (const kind of ["Man", "Woman"]) {
+  layMuscles(m, kind, { definition: 1 });
+  const S = shapeOf(m, kind, {}), at = (b) => S.head[m.at[b]], off = [];
+  for (const k of ["triceps", "foreinner", "foreouter", "forethumb", "calfinner", "calfouter", "shinside"]) MUSCLES[k][3].forEach((strand, i) => {
+    const line = m.muscles[kind][k].lines[i];
+    for (const [[limb, along], P] of [[strand[0], line[0]], [strand.at(-1), line.at(-1)]]) {
+      const t = Math.abs(along), low = t > 1, [a, b] = (limb === "a" ? [["upperarm_l", "lowerarm_l"], ["lowerarm_l", "hand_l"]] : [["thigh_l", "calf_l"], ["calf_l", "foot_l"]])[+low].map(at), bone = b.clone().sub(a);
+      off.push(Math.abs(P.clone().sub(a).dot(bone) / bone.lengthSq() + low - t) * bone.length() * 1000);
+    }
+  });
+  say(Math.max(...off) < 6, `the muscles of a ${kind.toLowerCase()} sit where they should along the limbs (${Math.max(...off).toFixed(1)} mm off at most)`);
+}
 
 // The 3D body can't be loaded: it says so, once, and tries again only when asked.
 let asked = 0;
