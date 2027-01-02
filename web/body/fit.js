@@ -295,9 +295,9 @@ export function refine(m, who, found, { rounds = 4 } = {}) {
 
 // Builds to begin from. What a build changes isn't the same everywhere, so beginning near the right one finds the better fit.
 const STARTS = [{}, { muscle: 1, shoulders: .4 }, { weight: 1 }, { muscle: 1.1, weight: .8, shoulders: .4 }, { weight: -.6, muscle: -.3 }];
-/** The best fit, from every start. each: called after every one, with how many are done. */
+/** The best fit, from every start: the one that covers the drawings best. How far its outline is off says less, because an arm in front of the body has none. each: called after every one, with how many are done. */
 export function best(m, who, views, each = () => {}) {
-  return STARTS.map((start, i) => { const r = fit(m, who, views, { start }); each(i + 1); return r; }).reduce((a, b) => (b.off < a.off ? b : a));
+  return STARTS.map((start, i) => { const r = fit(m, who, views, { start }); each(i + 1); return r; }).map((r) => [r, r.views.reduce((a, v) => a + v.odd, 0)]).reduce((a, b) => (b[1] < a[1] ? b : a))[0];
 }
 export const STEPS = STARTS.length + 4;
 /**

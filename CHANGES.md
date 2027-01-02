@@ -3,6 +3,13 @@
 One section per version, newest first, in plain words. The app's Updates page shows the sections
 newer than what's installed.
 
+## 0.14.3
+- Base mesh & rig cuts your views out whole. On a background that gets darker toward the edges it lost heads, shoulders and parts of the arms, then said
+  that a view doesn't match, and made bodies that were too slim. Bodies you haven't picked yet are made again by themselves.
+- A hand that runs past the edge of the picture no longer bends the arm, and a view where the character only stands a little differently
+  is no longer called wrong.
+- Back, in Turnaround and Body reference, goes to the step before, and that step lights up. The words and pictures it uses is a button of its own now.
+
 ## 0.14.2
 - Blank mannequin draws the character's own body as a smooth grey figure. It used to ask for a grey body suit, which hid the build.
   Mannequin in skin color is new.

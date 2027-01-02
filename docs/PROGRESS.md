@@ -1,6 +1,6 @@
 # golem-studio progress (handoff)
 
-Last updated 2027-01-01 (0.9.0 passed on the host; 0.9.1 passed too; 0.10.0 is out; 0.11.0 is out; 0.12.0 is out; 0.13.0 is out; 0.14.0 is out; 0.14.1 is out; 0.14.2 is built and comes before the rest of the full test). The host is the computer that runs Golem Studio. Up to 0.5.0 the
+Last updated 2027-01-01 (0.9.0 passed on the host; 0.9.1 passed too; 0.10.0 is out; 0.11.0 is out; 0.12.0 is out; 0.13.0 is out; 0.14.0 is out; 0.14.1 is out; 0.14.2 is out; 0.14.3 is built and comes before the rest of the full test). The host is the computer that runs Golem Studio. Up to 0.5.0 the
 project had another name; older entries below use the new one throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
@@ -174,6 +174,9 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   is. New words and a choice (6 drawings on the host, all right; PLAN.md §18). To check on the host: the new **Blank mannequin**, its **Body turnaround**, and a
   woman with long hair, which hasn't been drawn with these words yet. Change it, Remove it and Erase the painted area also hide the old part from the model now,
   which drew it again every time (12 drawings on the host, the old part gone in all of them). To check on the host: **Remove it** on a part of a plain body.
+- **0.14.3**, built 2027-01-02: Base mesh & rig lost heads, shoulders and parts of the arms when it cut the views out, called a good front wrong, and made bodies that
+  were too slim. The cut-out, the choice of the best fit and the check are new, tried on 23 real sheets on the host (PLAN.md §19). Also, Back in Turnaround and Body
+  reference goes to the step before instead of staying in the same one. To check on the host: the whole of **Base mesh & rig**, up to the GLB.
 - Asked for by the maintainer, to plan first: installing and running it on a computer without a desktop, with everything the app does from the command
   line. Missing so far: leaving out the app when installing, staying on after logging out and starting at boot (only for who chooses it; the default stays
   as it is), downloading the page's models and signing in to Hugging Face, changing settings, and printing the address.

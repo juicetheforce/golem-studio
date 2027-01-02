@@ -9,7 +9,7 @@ Status: **v0.2.0 (InvokeAI) released and proven on the host and from another com
 Admin app (§16) released as 0.3.0 and passed on the host (2026-09-28). Model import
 (docs/IMPORT-PLAN.md), the docs restructure and the app icon released as 0.4.0 and passed on the
 host (2026-09-28). 0.6.0 moved to InvokeAI 7 and the new name and passed on the host (2026-12-29).
-0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the host; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8); 0.9.1 makes the docs and labels general; 0.10.0 adds Matching views (§18); 0.11.0 adds the Body step (§19); 0.12.0 puts tasks inside projects, 0.13.0 puts the work in stages, and 0.14.0 gives those the names studios use and lets the turnaround follow the person's own pictures, 0.14.1 makes the side views face the right way, and 0.14.2 draws the plain body without a suit (§18).
+0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the host; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8); 0.9.1 makes the docs and labels general; 0.10.0 adds Matching views (§18); 0.11.0 adds the Body step (§19); 0.12.0 puts tasks inside projects, 0.13.0 puts the work in stages, and 0.14.0 gives those the names studios use and lets the turnaround follow the person's own pictures, 0.14.1 makes the side views face the right way, 0.14.2 draws the plain body without a suit (§18), and 0.14.3 cuts the views for the base mesh out whole (§19).
 Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; the versions in §3 were checked again on 2026-12-29.
 
@@ -624,8 +624,13 @@ keeps the pictures and the page's state.
 - **The fit** (`fit.js`, in a worker): finds the sliders and the pose of each view for which the body's outlines cover the drawn ones
   (Gauss-Newton from five starting builds), then pulls the points for what's left. It gives four tries that really differ: with the points,
   without them, and with more and with less muscle held fixed. About 12 to 17 seconds.
-- **The check** (`views.js`): how much of each view doesn't fit the one body that fits them all best. Good views come to 2 to 6 in 100,
-  a view of another body to 8 or more. It also compares the left with the right side, and the front with the back.
+- **The check** (`views.js`): how much of each view doesn't fit the one body that fits them all best. On drawn sheets,
+  good views come to 7.1 in 100 at most and a view of another body to 7.5 or more, so the limit is 7.3; hands and feet don't count. Until 0.14.2 it also
+  compared the left with the right side and the front with the back, which called good sheets wrong: the same body only held its arms another way.
+- **The cut-out** (`views.js`, since 0.14.3): models draw a background that gets darker toward the edges. One colour for all of it left so wide a margin that heads,
+  shoulders and lit skin went with it, and the bodies came out far too slim. Now it's a smooth slope of colour, with a narrow margin. On the host: 0.05% of the front
+  missing where it was 40%. Grey bodies still lose about 1% where the light on them has the background's colour. Also since then: a hand past the edge of the
+  picture is left out of the fit, and of the five starts the one that covers the drawings best wins, where it was the one with the closest outline.
 - **Measured:** outlines within 1 to 3 mm at 1.75 m for five made-up sheets (a strong man, a comic hero, two heavy men, a
   woman), and 2 to 7 mm for a sheet drawn by the picture models. Seen from angles that weren't drawn, widths are 10 to 13 mm off on scanned bodies: four outlines can't tell everything, which is why the person shapes it.
 - **The moves** (Mesh2Motion, CC0, packed by `scripts/body-moves.mjs`) are played on the body by turning every bone as in the clip, from this
