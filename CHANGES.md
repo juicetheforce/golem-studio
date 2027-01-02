@@ -3,6 +3,9 @@
 One section per version, newest first, in plain words. The app's Updates page shows the sections
 newer than what's installed.
 
+## 0.15.1
+- Choose a body shows the bodies across the whole width again when you come back from Shape it. They were squeezed into the left third.
+
 ## 0.15.0
 - Shape it has real muscles: chest, shoulders, upper arms, forearms, belly, back, glutes, thighs and calves, with a slider for each. They begin and end where real ones do.
   **Definition** goes from smooth to cut for all of them at once.
