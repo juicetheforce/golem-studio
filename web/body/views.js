@@ -82,11 +82,11 @@ export function figures({ data, width: w, height: h }, views) {
 }
 
 export const NAMES = { front: "front", back: "back", left: "left side", right: "right side" };
-// How much of a view may not fit the one body that fits them all best. Good drawn views come to 7.1 in 100 at most, a view of another
-// body to 7.5 or more (17 good and 7 mixed sheets). Comparing one outline with another says less: the two sides of a good sheet differ
+// How much of a view may not fit the one body that fits them all best. Good drawn views come to 7.2 in 100 at most, a view of another
+// body to 8 or more (17 good and 7 mixed sheets). Comparing one outline with another says less: the two sides of a good sheet differ
 // by 6 to 22 in 100, only because an arm hangs another way. (Bloodlathe, which builds characters from views, gave the idea:
 // github.com/Sstobo/bloodlathe, MIT.)
-const FINE = .073;
+const FINE = .076;
 /**
  * What's wrong with the views, in plain words; nothing when all is well. views: the outlines; odd: for each of them, the part that
  * doesn't fit the body found for them. Gives [{ view, text }], the worst first.

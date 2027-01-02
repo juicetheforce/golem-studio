@@ -625,7 +625,7 @@ keeps the pictures and the page's state.
   (Gauss-Newton from five starting builds), then pulls the points for what's left. It gives four tries that really differ: with the points,
   without them, and with more and with less muscle held fixed. About 12 to 17 seconds.
 - **The check** (`views.js`): how much of each view doesn't fit the one body that fits them all best. On drawn sheets,
-  good views come to 7.1 in 100 at most and a view of another body to 7.5 or more, so the limit is 7.3; hands and feet don't count. Until 0.14.2 it also
+  good views come to 7.2 in 100 at most and a view of another body to 8 or more, so the limit is 7.6 (17 good sheets, 7 with a view of somebody else); hands and feet don't count. Until 0.14.2 it also
   compared the left with the right side and the front with the back, which called good sheets wrong: the same body only held its arms another way.
 - **The cut-out** (`views.js`, since 0.14.3): models draw a background that gets darker toward the edges. One colour for all of it left so wide a margin that heads,
   shoulders and lit skin went with it, and the bodies came out far too slim. Now it's a smooth slope of colour, with a narrow margin. On the host: 0.05% of the front
