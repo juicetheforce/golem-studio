@@ -38,10 +38,34 @@ const PARTS = [
   ]],
 ];
 
-/** `stage` is the one that is open, or nothing on Home. */
-export const guide = (stage) => [
-  PARTS.map(([id, name, steps]) => el("details", { class: "part", open: id === (stage || "pictures") },
+/** The same for a weapon or prop. */
+const PROP_PARTS = [
+  ["pictures", "1. Concept art", [
+    "Make or add: describe the weapon or prop and press Make, or add a picture from your computer. Press Keep on the ones you like, then Done.",
+    "It works best when all of it is in the picture and you can see its widest side.",
+    "Edit: paint over anything you want different, say what should be there, and press Make tries. Open the best one and press Use this one.",
+    "When it looks right, press Done editing. If it was right from the start, press No changes needed.",
+    "Do you have a 3D model already? Press I already have a 3D model, and bring it in.",
+  ]],
+  ["views", "2. Turnaround", [
+    "Isolate: in the row below, click the picture to work from, and drag a box around the object. What's hidden, such as a grip under a hand, you describe. Press Make the clean picture.",
+    "Side view: say what it's made of, and whether it stands upright or lies level. The 3D model stands the same way. Press Make the side view.",
+    "Front and top: shows how thick it is. Press Make the front and top view.",
+    "Not right yet? Press Try again, or write what should be different and press Redraw. Fix what's small, then press the button that says Use this.",
+  ]],
+  ["high", "3. High poly", [
+    "Blockout: a rough model made from your drawings. Set its length next to a person or one of your characters, and press Size is right.",
+    "First model: bring in a GLB that a service or another program made from your pictures, or press Use the blockout. Stand it up, and press Go on with this one.",
+    "Parts: click a part to name it, or cut it in two. Paint gives it what you paint over. Press Parts are right.",
+    "Shape it: pick a part and use the sliders, or press Grab and pull the model. Press Approve the shape.",
+    "Approve: Download it as GLB. It has its real size, and every part has its name.",
+  ]],
+];
+
+/** `stage` is the one that is open, or nothing on Home. `kind`: what the task makes. */
+export const guide = (stage, kind) => [
+  (kind === "weapon" ? PROP_PARTS : PARTS).map(([id, name, steps]) => el("details", { class: "part", open: id === (stage || "pictures") },
     el("summary", {}, name), el("ol", {}, steps.map((s) => el("li", {}, s))))),
   el("p", { class: "dim" }, "The stages have the names game studios use. A stage opens once the one it builds on is done. You can always go back: nothing that comes later is lost."),
-  el("div", {}, el("a", { class: "button", href: PAGE, target: "_blank", rel: "noopener" }, "The full guide, with pictures")),
+  el("div", {}, el("a", { class: "button", href: kind === "weapon" ? `${PAGE}#a-weapon-or-prop` : PAGE, target: "_blank", rel: "noopener" }, "The full guide, with pictures")),
 ];

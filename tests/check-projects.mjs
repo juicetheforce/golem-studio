@@ -67,6 +67,9 @@ const tiles = (n) => until(async () => await page.locator("#strip .tile, .galler
 const has = (names) => until(async () => JSON.stringify((await cards()).sort()) === JSON.stringify([...names].sort()), names.join(", "));
 const name = async (value, go) => { await page.locator("#name").fill(value); await dialog(go).click(); };
 
+/** On the page that asks what to create: a character, with this name or the one that's there. */
+const create = async (value = "", on = page) => { const press = (label) => on.locator("#home").getByRole("button", { name: label, exact: true }).click(); await press("Character"); if (value) await on.locator("#task-name").fill(value); await press("Create it"); };
+
 await page.goto(base + "/studio/");
 say(await has(["Hero", "Start", "Scythe", "Walks", "Other game"]), "everything from 0.11.0 is still there, each as a project");
 say(await page.locator("#undo").isHidden() && await page.locator("#inside").isHidden(), "Home is as it was");
@@ -139,9 +142,9 @@ await page.locator("#inside").click();
 say(await has(["Hero", "Start", "Scythe", "Walks"]), "and so does the project's name");
 
 // Tasks: new, renamed, moved, away while something happens.
-await page.locator("#home").getByRole("button", { name: "New task" }).click(); await name("New guy", "Create it");
+await page.locator("#home").getByRole("button", { name: "New task" }).click(); await create("New guy");
 say(await until(async () => await page.locator("#which option:checked").innerText().catch(() => "") === "New guy", "New guy") && await page.locator("#inside").innerText() === "Big game", "a new task opens, in the same project");
-await page.locator("#task-new").click(); await name("Another", "Create it");
+await page.locator("#task-new").click(); await create("Another");
 await until(async () => await page.locator("#which option:checked").innerText().catch(() => "") === "Another", "Another");
 say((await named()).includes("Golem Studio: Big game ▸ Another"), "also from inside a task");
 await page.locator("#home-open").click(); await has(["Big game", "Other game"]); await open("Big game");
@@ -257,14 +260,14 @@ await page.unroute("**/api/v1/boards/*");
 // A new project can take the old name. Undoing the rename would then put the two together.
 await options("Walks"); await dialog("Rename").click(); await name("Runs", "Save"); await has(["Big game 2 / 100% & #1", "Other game", "Runs"]);
 say(await page.locator("#undo").isEnabled(), "a rename can be undone");
-await page.locator("#home").getByRole("button", { name: "New project" }).click(); await name("Walks", "Create it");
+await page.locator("#home").getByRole("button", { name: "New project" }).click(); await name("Walks", "Go on"); await create();
 await page.getByText("Start with a picture").waitFor();
 await page.locator("#home-open").click(); await has(["Big game 2 / 100% & #1", "Other game", "Runs", "Walks"]);
 say(await page.locator("#undo").isDisabled(), "but not once there's a new project, which can have the old name");
 await options("Runs"); await dialog("Rename").click(); await name("Jogs", "Save"); await has(["Big game 2 / 100% & #1", "Other game", "Jogs", "Walks"]);
 const third = await browser.newPage({ viewport: { width: 1200, height: 900 } });
 await third.goto(base + "/studio/");
-await third.locator("#home").getByRole("button", { name: "New project" }).click(); await third.locator("#name").fill("Runs"); await third.locator("#dialog").getByRole("button", { name: "Create it" }).click();
+await third.locator("#home").getByRole("button", { name: "New project" }).click(); await third.locator("#name").fill("Runs"); await third.locator("#dialog").getByRole("button", { name: "Go on" }).click(); await create("", third);
 await third.getByText("Start with a picture").waitFor();
 await has(["Big game 2 / 100% & #1", "Other game", "Jogs", "Runs", "Walks"]);
 say(await page.locator("#undo").isDisabled(), "also when it was made on another computer");

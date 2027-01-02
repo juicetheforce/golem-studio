@@ -88,8 +88,32 @@ const FORM = [
   "light and close-fitting",
 ];
 
+// For a weapon or prop, which has no pose and no face.
+const BUILT = [
+  "long and slender",
+  "short, thick and heavy",
+  "sharp, angular edges",
+  "smooth, flowing curves",
+  "a few large, simple shapes",
+  "many smaller pieces fitted together",
+  "one side clearly larger than the other",
+];
+const LYING = [
+  "seen straight on from the side",
+  "seen three-quarters from the front",
+  "leaning at an angle across the picture",
+  "seen a little from above",
+];
+const LIT = [
+  "soft light from the left",
+  "low, warm evening light",
+  "cold, even daylight",
+];
+
 /** For each kind of work: what each step of the slider adds to the one before. Step 0 is the seed alone. */
 export const VARIETY = {
+  object: [["Shape", BUILT], ["ornament", DETAIL], ["angle", LYING], ["light", LIT]],
+  objectClose: [["Light", LIT], ["ornament", DETAIL], ["shape", BUILT]],
   new: [["Pose", POSE], ["camera", CAMERA], ["expression", MOOD], ["light", LIGHT]],
   close: [["Light", LIGHT], ["expression", MOOD], ["pose", POSE]],
   face: [["Where the head and eyes point", HEAD], ["expression", MOOD], ["the face itself", FEATURES]],

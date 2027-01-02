@@ -680,3 +680,24 @@ desktop. Pictures and bodies are still made on the page, in another computer's b
 - **System libraries:** the OpenCV in InvokeAI's lock needs `libGL.so.1` and `libgthread-2.0.so.0`. Servers often lack them, so the installer checks
   before it downloads anything.
 - **Left out:** making pictures by command, a sign-in for the page, containers, other graphics cards.
+
+## 21. What to create, and weapons and props (0.18.0)
+
+Agreed with the maintainer on 2027-01-02, after a clickable mockup. Every task has a kind, and the kind decides its stages.
+
+- **The question** (`web/create.js`): only kinds that work have a card. It asks for a name and nothing else; every other question is in the step that uses the answer. The kind is
+  kept with the task (`kind`; none: a character). `stages()` in `studio.js` gives the stages of the open task.
+- **Turnaround** for an object uses the same code as a character's (`matching.js`) with other steps (`PROP_STEPS` in `recipes.js`): alone, side, ends. Its words say that there's
+  no person in the picture. Nothing about a character is sent along.
+- **High poly** (`web/prop/`) is the browser's work alone:
+  - `read.js` reads a GLB (positions, colors, textures) into one triangle list, and `write.js` makes one again, with a named mesh for each part.
+  - `blockout.js` makes the rough model: the side view's outline, with the thickness and the cross-section read from the front and top.
+  - `shape.js` holds the parts and the changes. The file is never changed. What's kept in the task is small: how it stands, its size, the steps that made the parts (`ops`), the sliders of
+    each part and the pulls by hand. The model on screen and in the download is built from those, so everything can be undone.
+  - `stage.js` is the 3D view, and `page.js` the five steps.
+- **The files** go through `POST /studio/3d` (`lib/studio_server.py`) into `3d` in the pictures folder, because a browser's own storage isn't shared between computers. The name has part of
+  the checksum, so the same file is kept once and none is written over. Nothing deletes them.
+- **Limits:** 200 MB, 3 million triangles and 24 parts. No Draco or Meshopt, no moving models: animations and skeletons in the file are left out.
+- **Known:** without a side view to compare with, a model can come in upside down, because the wider end is put on top. Cuts follow whole triangles, so on a coarse model the edge of a cut is jagged.
+- **Left out for now:** making the 3D model here, typed requests, low poly and baking, textures, where it's held.
+- **Tests:** `tests/check-prop.mjs` goes through everything in a real browser, with a stand-in for the drawing, and can take a real GLB.

@@ -439,6 +439,8 @@ await button("Rig this body").waitFor();
 await page.locator("#home-open").click();
 await click("New project");
 await page.getByLabel("Name").fill("Second");
+await click("Go on");
+await click("Character");
 await click("Create it");
 await page.getByText("Start with a picture").waitFor();
 await page.evaluate((id) => { location.hash = "project-" + id; }, project);

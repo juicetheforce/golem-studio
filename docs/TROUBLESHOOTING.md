@@ -44,6 +44,9 @@ When something doesn't work. Back to the [README](../README.md).
   Downloads. Try again; if it keeps happening, check the drive (`df -h`, the system journal).
 - **Grey or brown mush from a NoobAI model:** see
   [V-prediction](MODELS.md#v-prediction-noobai-v-pred-checkpoints).
+- **A 3D model won't come in on the page:** it has to be one GLB file, at most 200 MB and three million triangles. If the page says it's
+  compressed, export it again without Draco or Meshopt compression. The ones you brought in are in `~/Pictures/golem-studio/3d/`; if a file is gone from there,
+  bring it in again.
 - **InvokeAI's own settings** live in `~/golem-studio-user/invokeai/invokeai.yaml`; after editing,
   stop and start InvokeAI. The host, port, image folder, Invoke's models folder and accounts
   (`multiuser`, off) are set by golem-studio, so changing those there has no effect. `golem-studio config` shows and

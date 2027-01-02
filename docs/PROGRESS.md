@@ -185,9 +185,11 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   is 2 mm off the page at most. To check on the host: a finished character in every test pose, then its GLB in Godot.
 - **0.17.0**, built 2027-01-02, from a plan the maintainer agreed to: a computer without a desktop, with everything by command (PLAN.md §20). To check on the host:
   the update, that the app works as before, and `golem-studio models sets`. Not tried anywhere: drawing on a server with an NVIDIA card.
-- After the full test, agreed with the maintainer: **New task** asks "What are you making?" (character, creature, weapon or
-  prop, building or scenery, vehicle or machine, icon or 2D art), and the answer decides which numbered steps there are. A mockup first,
-  then the steps for a weapon or prop.
+- **0.18.0**, built 2027-01-02, from a mockup the maintainer approved: a new task asks what to create, and a weapon or prop has its own Turnaround and the High poly stage
+  (PLAN.md §21). To check on the host: whether the models draw a good **Isolate**, **Side view** and **Front and top** (nothing was really drawn yet), and a real GLB from
+  **First model** to the download, opened in Godot.
+- Next for a weapon or prop: low poly and baking, textures (how they should look isn't decided), and where it's held. Other kinds (creature, armor, building or
+  scenery, vehicle or machine, icon or 2D art) get a card once their steps work.
 - Later, whenever it's convenient: custom style presets that can use any installed model.
 - Open idea for the maintainer: on import, name a LoRA's `<name>.preview.png`
   `<name>.png` when that name is free, so Invoke picks it up as the thumbnail. Next phase in the

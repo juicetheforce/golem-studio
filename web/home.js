@@ -1,6 +1,7 @@
 // The home page (a large picture, the projects, a few totals and a tip) and the page of a project with its tasks. It only draws; studio.js says what the buttons do.
 import { $, el, fill, words } from "./base.js";
 import { mark } from "./logo.js";
+import { kindOf } from "./create.js";
 
 const TIPS = [
   "Scroll the wheel over a picture to zoom in on that spot.",
@@ -50,7 +51,7 @@ function coverOf(t, look) {
 function card({ name, tasks, look, open, options, hint, ticked }) {
   // Up to three covers, of the tasks that have a picture.
   const seen = tasks.filter((t) => t.pictures), shown = (seen.length ? seen : tasks).slice(0, seen.length > 2 ? 3 : 1), opened = Math.max(...tasks.map((t) => t.opened));
-  const line = [tasks.length > 1 ? words(tasks.length, "task") : "", inside(sum(tasks, "pictures"), sum(tasks, "clips")), opened ? `opened ${day(opened)}` : ""].filter(Boolean).join(" · ");
+  const line = [tasks.length > 1 ? words(tasks.length, "task") : kindOf(tasks[0].kind).name, inside(sum(tasks, "pictures"), sum(tasks, "clips")), opened ? `opened ${day(opened)}` : ""].filter(Boolean).join(" · ");
   const picking = ticked !== undefined;
   return el("div", { class: "project" },
     button([el("span", { class: shown.length > 2 ? "cover three" : "cover", "aria-hidden": "true" }, shown.map((t) => coverOf(t, look))), el("span", { class: "about" }, el("strong", {}, name), el("span", { class: "dim sm" }, line))],

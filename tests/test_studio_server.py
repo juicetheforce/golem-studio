@@ -79,6 +79,53 @@ class StudioServer(unittest.TestCase):
             self.assertEqual(studio_server.folder_size(tmp), 42)
         self.assertEqual(ask("/studio/size")[0], 404)
 
+    def test_bringing_in_a_3d_model(self):
+        def post(tmp, body, kind=b"model/gltf-binary", method="POST", ends="http.request", query=b"name=Moon%20Lantern%20%2F..%2F.GLB"):
+            cut, sent = len(body) // 2, []
+            parts = [{"type": "http.request", "body": body[:cut], "more_body": True}, {"type": ends, "body": body[cut:]}]
+
+            async def receive():
+                return parts.pop(0)
+
+            async def send(message):
+                sent.append(message)
+
+            scope = {"type": "http", "path": "/studio/3d", "method": method, "query_string": query, "headers": [(b"content-type", kind)]}
+            asyncio.run(studio_server.Studio(invoke, folders=lambda: {"pictures": [tmp]})(scope, receive, send))
+            return sent[0]["status"], json.loads(sent[1]["body"])
+
+        def glb(rest, size=None):
+            return b"glTF" + (2).to_bytes(4, "little") + (size or 12 + len(rest)).to_bytes(4, "little") + rest
+
+        with tempfile.TemporaryDirectory() as tmp:
+            where, kept = {"folders": lambda: {"pictures": [tmp]}}, os.path.join(tmp, "3d")
+            status, said = post(tmp, glb(b"a model"))
+            self.assertEqual(status, 200)
+            self.assertRegex(said["file"], r"^moon-lantern-[0-9a-f]{16}\.glb$")
+            self.assertEqual(post(tmp, glb(b"a model"))[1], said)
+            self.assertNotEqual(post(tmp, glb(b"another"))[1], said)
+            self.assertRegex(post(tmp, glb(b"no name"), query=b"")[1]["file"], r"^model-[0-9a-f]{16}\.glb$")
+            status, headers, body = ask("/studio/3d/" + said["file"], **where)
+            self.assertEqual((status, body), (200, glb(b"a model")))
+            self.assertEqual(headers[b"content-length"], str(len(body)).encode())
+            self.assertEqual(ask("/studio/3d/" + said["file"], "HEAD", **where)[::2], (200, b""))
+            before = sorted(os.listdir(kept))
+            for why, answer in ((post(tmp, b"PK" + b"x" * 40), 415), (post(tmp, b"glTF"), 415), (post(tmp, glb(b"x", 99)), 400), (post(tmp, glb(b"x"), kind=b"text/plain"), 415),
+                                (post(tmp, glb(b"x"), ends="http.disconnect"), 400), (post(tmp, glb(b"x"), method="OPTIONS"), 405), (post(tmp, glb(b"x"), method="DELETE"), 405)):
+                self.assertEqual(why[0], answer)
+                self.assertIn("detail", why[1])
+            most, studio_server.MOST = studio_server.MOST, 20
+            try:
+                self.assertEqual(post(tmp, glb(b"x" * 30))[0], 413)
+            finally:
+                studio_server.MOST = most
+            self.assertEqual(sorted(os.listdir(kept)), before)
+            with open(os.path.join(tmp, "secret.glb"), "w") as f:
+                f.write("secret")
+            for name in ("../secret.glb", "", ".", "missing.glb", "..%2Fsecret.glb"):
+                self.assertEqual(ask("/studio/3d/" + name, **where)[0], 404, name)
+            self.assertEqual(ask("/studio/3d/" + said["file"], "DELETE", **where)[0], 405)
+
     def test_only_reading(self):
         self.assertEqual(ask("/studio/", "POST")[0], 405)
         self.assertEqual(ask("/studio/", "HEAD")[::2], (200, b""))
