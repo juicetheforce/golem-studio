@@ -41,7 +41,7 @@ newest=${inv[0]#v} older=${inv[1]#v}
 mkdir -p "$work/new"
 cp -R "$repo"/{install.sh,uninstall.sh,bin,lib,web,systemd,desktop,config,scripts,versions.env,README.md,SETUP.md,CHANGES.md,LICENSE,PLAN.md} "$work/new/"
 mkdir -p "$work/new/app" "$work/new/lock" "$work/new/docs"
-cp "$repo"/docs/{STUDIO,FIRST-IMAGE,MODELS,TROUBLESHOOTING,COMMANDS}.md "$work/new/docs/"
+cp "$repo"/docs/{STUDIO,FIRST-IMAGE,MODELS,TROUBLESHOOTING,COMMANDS,NO-DESKTOP}.md "$work/new/docs/"
 cp -R "$repo/app/golem_studio_admin" "$repo/app/qml" "$work/new/app/"
 cp "$repo/lock/admin.txt" "$work/new/lock/"
 find "$work/new" -name __pycache__ -prune -exec rm -rf {} +

@@ -31,7 +31,8 @@ accept their licence:
 
 Downloads go on in the background, and you can close the window or the browser. Stopping Golem Studio
 stops them; after the next start they carry on, or press **Download** again. The files go into
-`~/golem-studio-models/invoke/`.
+`~/golem-studio-models/invoke/`. From a terminal, `golem-studio models` does the same
+([NO-DESKTOP.md](NO-DESKTOP.md)).
 
 ## Home and projects
 

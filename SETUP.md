@@ -4,12 +4,13 @@ Installing, upgrading and removing golem-studio, setting it up again after a ref
 it. Keep this in step with README.md and the guides in docs/. Using it is in the
 [README](README.md); models in [docs/MODELS.md](docs/MODELS.md).
 
-> **Status: v0.14.0 (InvokeAI 7), in active development.**
+> **Status: v0.17.0 (InvokeAI 7), in active development.**
 
 ## Installing
 
 Prerequisites: Linux with systemd, a 24 GB NVIDIA graphics card, and its driver, 580 or newer
-(`nvidia-smi` shows the version). Nothing else is needed; don't install dev tools, and don't use Invoke's own launcher
+(`nvidia-smi` shows the version). A computer without a desktop works
+too: [docs/NO-DESKTOP.md](docs/NO-DESKTOP.md). Nothing else is needed; don't install dev tools, and don't use Invoke's own launcher
 app. The **Golem Studio** app is the launcher and runs everything else too. It brings its own Qt; for
 its text it uses Google Sans Flex and Google Sans Code if they're installed,
 and Noto Sans otherwise.
@@ -18,7 +19,7 @@ and Noto Sans otherwise.
    from the repo's Releases page.
 2. **Run it.** The release notes show the exact command next to the download:
    ```bash
-   bash ~/Downloads/golem-studio-install-0.14.0.sh
+   bash ~/Downloads/golem-studio-install-0.17.0.sh
    ```
    That's all there is to it: nothing to extract.
    - It verifies its own contents by checksum first, and refuses if the file is damaged.
@@ -74,12 +75,13 @@ the release notes, next to the download.
 
 | To… | Do |
 |---|---|
-| **Install**, or **upgrade** by hand | In a terminal: `bash ~/Downloads/golem-studio-install-0.14.0.sh` |
+| **Install**, or **upgrade** by hand | In a terminal: `bash ~/Downloads/golem-studio-install-0.17.0.sh` |
+| Install **without the desktop app**, or add the app later | The same command with `--no-app`, or with `--app`. Without either, it stays the way it was |
 | **Update** Golem Studio and everything under it | **Maintenance → Updates** |
 | Go back to the version before the last update | **Maintenance → Rollback** |
-| **Uninstall** (keeps models, images, and Invoke's settings and database) | **Maintenance → Uninstall**, or `bash ~/Downloads/golem-studio-install-0.14.0.sh --uninstall` |
+| **Uninstall** (keeps models, images, and Invoke's settings and database) | **Maintenance → Uninstall**, or `bash ~/Downloads/golem-studio-install-0.17.0.sh --uninstall` |
 | Also delete models / images / settings | In the Uninstall dialog, untick what to delete and type the phrase it asks for |
-| Check a downloaded installer isn't damaged | `bash ~/Downloads/golem-studio-install-0.14.0.sh --check` |
+| Check a downloaded installer isn't damaged | `bash ~/Downloads/golem-studio-install-0.17.0.sh --check` |
 
 **Installing** sets up the InvokeAI version this release was tested with (7.0.2), and the Golem
 Studio app. It downloads:
@@ -98,7 +100,7 @@ Studio app. It downloads:
 
 It's safe to re-run, and it removes its temporary files afterwards. It checks its own contents
 against a SHA-256 checksum first, and refuses if the download is damaged. It needs NVIDIA driver
-580 or newer.
+580 or newer, and two system libraries that every desktop has (libGL and GLib); it says so if they're missing.
 
 ## Upgrading
 
@@ -140,12 +142,14 @@ InvokeAI it had, or InvokeAI alone if that was the last thing you updated.
 - If it did, its database from the day of the update is put back, because an older InvokeAI may not read
   the newer one. Pictures made since then keep their files, but Golem Studio won't list them. The page
   says which of the two it is before you press.
+- `stay-on` and `start-at-boot` came with 0.17.0. Going back to an older version turns them off, because it
+  couldn't turn them off itself, and it puts the app back on a computer without a desktop.
 - Only one step back is kept. Rolling back twice brings the newer version back.
 
 ## Uninstalling
 
 In the app: **Maintenance → Uninstall**. It closes the app and removes `~/golem-studio`, the service
-and the launcher. If the install is broken, run `bash ~/Downloads/golem-studio-install-<version>.sh
+and the launcher. If Golem Studio turned on `stay-on` or `start-at-boot`, it turns them off. If the install is broken, run `bash ~/Downloads/golem-studio-install-<version>.sh
 --uninstall` instead (or `golem-studio uninstall`, the same as `~/golem-studio/uninstall.sh`).
 
 It keeps models, images, and InvokeAI's settings and database, unless you choose otherwise:

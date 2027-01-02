@@ -38,6 +38,9 @@ function whyFailed(job) {
     return "Hugging Face refused the download. Accept the licence and check your sign-in, then try again.";
   }
   if (/no space/i.test(last)) return "The disk is full.";
+  if (/Max retries|resolve|timed out|connection/i.test(last)) {
+    return `Couldn't reach ${/host='([^']+)'/.exec(last)?.[1] || "the site it comes from"}. Check that this computer is online, then try again.`;
+  }
   return last.replace(/^[\w.]+(Error|Exception):\s*/, "") || "The download failed.";
 }
 

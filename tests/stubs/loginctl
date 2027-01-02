@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Stub: lingering is on while $STUB_DIR/linger exists. Turning it on fails if $STUB_DIR/linger_refused exists.
+echo "loginctl $*" >> "$STUB_DIR/calls.log"
+case $1 in
+  show-user) if [[ -f $STUB_DIR/linger ]]; then echo yes; else echo no; fi ;;
+  enable-linger) [[ ! -f $STUB_DIR/linger_refused ]] || exit 1; touch "$STUB_DIR/linger" ;;
+  disable-linger) rm -f "$STUB_DIR/linger" ;;
+esac

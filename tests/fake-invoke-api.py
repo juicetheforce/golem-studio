@@ -8,6 +8,10 @@ State dir:
 - queue.json: {"left": <images not finished>, "polls_per_item": <status reads per image>}. The
   first image is in progress, the rest pending; one finishes every polls_per_item status reads
   (0: never). Cancels are logged to cancels.jsonl.
+- downloads.json, for `models sets|download|remove`: {"polls": <looks at the list of downloads until one is
+  done>, "fail": {<part of a source>: <last line of its traceback>}}. A finished one joins models.json.
+  hf_login holds what the Hugging Face check answers, tokens.jsonl what was sent to sign in, and removed.jsonl
+  the keys of removed models.
 Prints the port it listens on, then serves until killed.
 """
 import json
@@ -19,6 +23,44 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 state = sys.argv[1]
 jobs = {}
 polls = [0]
+downloads = {}
+
+
+def read(name, otherwise):
+    try:
+        with open(os.path.join(state, name)) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return otherwise
+
+
+def write(name, value):
+    with open(os.path.join(state, name), "w") as f:
+        json.dump(value, f)
+
+
+def note(name, value):
+    with open(os.path.join(state, name), "a") as f:
+        f.write(json.dumps(value) + "\n")
+
+
+def look_at_downloads():
+    """One look at the list: each download moves on by one."""
+    plan = read("downloads.json", {})
+    for job in downloads.values():
+        if job["status"] != "downloading":
+            continue
+        job["looks"] += 1
+        job["bytes"] = job["total_bytes"] * job["looks"] // max(plan.get("polls", 1), 1)
+        why = next((w for part, w in plan.get("fail", {}).items() if part in job["source"]["url"]), None)
+        if why:
+            job.update(status="error", error_reason="Exception", error_traceback="Traceback\n" + why)
+        elif job["looks"] >= plan.get("polls", 1):
+            job["status"] = "completed"
+            models = read("models.json", [])
+            models.append({"key": f"k{job['id']}", "name": job["name"], "source": job["source"]["url"], "type": "main", "base": "x"})
+            write("models.json", models)
+    return list(downloads.values())
 
 
 def queue_state():
@@ -58,6 +100,10 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/v2/models/":
             with open(os.path.join(state, "models.json")) as f:
                 return self.send({"models": json.load(f)})
+        if url.path == "/api/v2/models/install":
+            return self.send(look_at_downloads())
+        if url.path == "/api/v2/models/hf_login":
+            return self.send(read("hf_login", "valid"))
         if url.path.startswith("/api/v2/models/install/"):
             return self.send(jobs[int(url.path.rsplit("/", 1)[1])])
         if url.path == "/api/v1/queue/default/status":
@@ -101,11 +147,23 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         url = urllib.parse.urlparse(self.path)
-        if url.path != "/api/v2/models/install":
-            return self.send({"detail": "not found"}, 404)
         q = urllib.parse.parse_qs(url.query)
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        if url.path == "/api/v2/models/hf_login":
+            note("tokens.jsonl", body)
+            return self.send("valid" if body["token"] == "hf_good" else "invalid")
+        if url.path.startswith("/api/v2/models/install/") and url.path.endswith("/resume"):
+            downloads[int(url.path.split("/")[-2])]["status"] = "downloading"
+            return self.send({})
+        if url.path != "/api/v2/models/install":
+            return self.send({"detail": "not found"}, 404)
         source = q["source"][0]
+        if os.path.exists(os.path.join(state, "downloads.json")):
+            jid = len(downloads) + 1
+            downloads[jid] = {"id": jid, "status": "downloading", "source": {"type": "url", "url": source}, "looks": 0,
+                              "bytes": 0, "total_bytes": 1000, "name": body.get("name")}
+            note("installs.jsonl", {"source": source, "body": body})
+            return self.send(downloads[jid])
         with open(os.path.join(state, "installs.jsonl"), "a") as f:
             f.write(json.dumps({"source": source, "inplace": q.get("inplace", [""])[0], "body": body}) + "\n")
         jid = len(jobs) + 1
@@ -124,6 +182,13 @@ class Handler(BaseHTTPRequestHandler):
                 job["config_out"].update(type="unknown", base="unknown")
         jobs[jid] = job
         self.send({"id": jid, "status": "waiting"})
+
+    def do_DELETE(self):
+        key = urllib.parse.urlparse(self.path).path.rsplit("/", 1)[1]
+        write("models.json", [m for m in read("models.json", []) if m["key"] != key])
+        note("removed.jsonl", key)
+        self.send_response(204)
+        self.end_headers()
 
 
 server = HTTPServer(("127.0.0.1", 0), Handler)

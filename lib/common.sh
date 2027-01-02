@@ -8,6 +8,7 @@ GS_MODELS=${GOLEM_STUDIO_MODELS:-$HOME/golem-studio-models}
 GS_USER=${GOLEM_STUDIO_USER:-$HOME/golem-studio-user}
 GS_OUTPUT=${GOLEM_STUDIO_OUTPUT:-$HOME/Pictures/golem-studio}
 GS_UNIT=golem-studio.service
+GS_BOOT_UNIT=golem-studio-boot.service   # only there while the user has start-at-boot on (lib/settings.sh)
 GS_UNIT_DIR=${GOLEM_STUDIO_UNIT_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user}
 GS_APPS_DIR=${GOLEM_STUDIO_APPS_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/applications}
 GS_BIN_LINK=${GOLEM_STUDIO_BIN_LINK:-$HOME/.local/bin/golem-studio}
@@ -16,6 +17,9 @@ GS_MARKER=.golem-studio-install   # present in $GS_HOME; uninstall refuses to de
 GS_INVOKE_ROOT=$GS_USER/invokeai     # InvokeAI's root: invokeai.yaml, databases/, presets, …
 GS_INVOKE_MODELS=$GS_MODELS/invoke   # Invoke-managed models dir (downloads through Invoke's UI)
 GS_INVOKE_DB=$GS_INVOKE_ROOT/databases/invokeai.db
+
+GS_NO_APP=$GS_HOME/state/no-app             # there when installed with --no-app; updates follow it
+GS_LINGER_OURS=$GS_HOME/state/stay-on      # there when `config stay-on yes` turned lingering on, so we turn it off
 
 # Folders for your own model files under $GS_MODELS, sorted by Civitai's Type field. They are
 # registered with InvokeAI in place by `golem-studio models sync`; Invoke never deletes files here.
@@ -118,6 +122,32 @@ http_ok() { curl -fsS -o /dev/null -m 2 "http://127.0.0.1:$1/api/v1/app/version"
 page_ok() { curl -fsS -m 5 "http://127.0.0.1:$1/studio/" 2>/dev/null | grep "<title>Golem Studio</title>" >/dev/null; }
 
 unit_active() { systemctl --user is-active --quiet "$GS_UNIT"; }
+
+# The addresses to open in a browser, one per line.
+addresses() {
+  local ip; ip=$(lan_ip || true)
+  log "  On this computer:       http://127.0.0.1:$PORT/${1-studio/}"
+  log "  From another computer:  http://${ip:-<address>}:$PORT/${1-studio/}"
+}
+
+# --- staying on and starting at boot: only for who turns them on (lib/settings.sh) -------
+
+# Whether this account's services keep running after logging out.
+lingering() { [[ $(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null || true) == yes ]]; }
+
+# Turn that off again, if it was Golem Studio that turned it on.
+stop_lingering() {
+  [[ -f $GS_LINGER_OURS ]] || return 0
+  loginctl disable-linger "$(id -un)" || return 1
+  rm -f "$GS_LINGER_OURS"
+}
+
+remove_boot_unit() {
+  [[ -f $GS_UNIT_DIR/$GS_BOOT_UNIT ]] || return 0
+  systemctl --user disable "$GS_BOOT_UNIT" >/dev/null 2>&1 || true
+  rm -f "$GS_UNIT_DIR/$GS_BOOT_UNIT"
+  systemctl --user daemon-reload 2>/dev/null || true
+}
 
 # --- the Golem Studio app -----------------------------------------------------------
 

@@ -1,12 +1,13 @@
 name = "Golem Studio"
 summary = "From concept art to finished game asset on your own computer: InvokeAI as an on/off systemd user service, run from a desktop app."
 stage = "live"
-next = "Release 0.16.0, then test the new Rig step with a finished character and open its GLB in Godot. Somebody who has never used it still goes through it, up to an approved base mesh and rig."
+next = "Release 0.16.0, then test the new Rig step with a finished character and open its GLB in Godot. Then release 0.17.0 and check that the app works as before. Somebody who has never used it still goes through it, up to an approved base mesh and rig."
 category = "Homelab"
 paused = false
 focus = false
 notes = """
 0.15.0 is installed, and the whole workflow up to an approved base mesh and rig passed with it.
+0.17.0 is built: installing and running it on a computer without a desktop, with everything by command. It releases after 0.16.0.
 0.16.0 is built: helper bones that move by themselves (shoulders, elbows, forearm twist, hips, knees, bulging muscles), a Rig step with test poses, a GLB with the test moves in it, and nipples for men.
 0.15.1: Choose a body keeps its full width when you come back from Shape it.
 0.15.0 added muscles with a slider each and one for how defined they are, an A-pose that can be changed by dragging joints, a finer mesh, and a side panel that scrolls by itself.
@@ -18,10 +19,9 @@ notes = """
 0.14.1 made the two side views face the right way, and one that doesn't can be turned around.
 0.14.3: the views for the base mesh are cut out whole, also on a background that gets darker toward the edges.
 0.14.2: the plain body is the character's own, without a suit, and you say whether it's a woman's or a man's. Removing or changing a painted part really takes the old one away.
-To plan: installing and running it on a computer without a desktop, with everything from the command line.
 After the full test: a new task asks what you're making (character, creature, weapon or prop, scenery, vehicle, 2D art), with its own steps for each kind.
 Then one part of a character at a time: typed requests for the body, head and face, hair, clothes and armour, surface, movement, animations, game ready (GLB, tested in Godot). Other kinds of assets reuse those parts afterwards.
 Later: a wiki stored with the tool, custom style presets with your own models, and running workflows made in InvokeAI from the page.
-Nothing starts at boot or login; everything lives under $HOME and nothing runs with sudo. It installs only from a release installer.
+Nothing starts at boot or login unless the user turns it on; everything lives under $HOME and nothing runs with sudo. It installs only from a release installer.
 Open idea: on import, rename a LoRA's <name>.preview.png to <name>.png so Invoke uses it as the thumbnail.
 """

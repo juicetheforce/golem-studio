@@ -33,6 +33,9 @@ case $cmd in
     echo "InactiveEnterTimestamp=@$(cat "$STUB_DIR/since" 2>/dev/null || echo 1790000000)"
     exit 0 ;;
   is-enabled) echo static ;;
-  enable) echo "systemctl enable must never be called" >&2; exit 99 ;;
+  enable)
+    # Only the unit that start-at-boot adds, and only when the user asks.
+    if [[ $unit == golem-studio-boot.service && ! -f $STUB_DIR/enable_fails ]]; then exit 0; fi
+    echo "systemctl enable must never be called" >&2; exit 99 ;;
   *) exit 0 ;;
 esac

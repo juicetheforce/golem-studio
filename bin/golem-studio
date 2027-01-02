@@ -11,6 +11,8 @@ source "$here/../lib/release.sh"
 load_config
 # shellcheck source=lib/models.sh
 source "$here/../lib/models.sh"
+# shellcheck source=lib/settings.sh
+source "$here/../lib/settings.sh"
 
 # Python for the helpers that parse JSON (the current release's; the tests point it elsewhere).
 HELPER_PY=${GOLEM_STUDIO_HELPER_PYTHON:-$GS_HOME/current/.venv/bin/python}
@@ -44,6 +46,15 @@ usage: golem-studio <command>     (the Golem Studio app runs these; add --events
                              move model files into ~/golem-studio-models/<folder> (a copy is checked
                              before the original goes), with their preview images; then sync
   models dismiss <file>…     don't offer these Downloads files again
+  models sets                the sets of models the studio page uses: what's installed, what's to download
+  models download <set>… | all
+                             download them, showing how far it is (all: everything but the optional ones)
+  models remove <set> [--yes]
+                             remove a set's models, except those other sets use
+  models sign-in             sign in to Hugging Face, which FLUX.3 needs; asks for the token, hidden
+  config [<setting> [<value>]]
+                             every setting, or one, or change one: the port, when a start holds back,
+                             and stay-on and start-at-boot, which are off unless you turn them on
   update [--invoke] [--check [--json] [--quick]] [--yes] [--when-idle | --cancel-queue]
                              move to the newest Golem Studio release, with the InvokeAI it was tested
                              with: shows what would change, asks, then builds what's new next to the
@@ -57,7 +68,7 @@ usage: golem-studio <command>     (the Golem Studio app runs these; add --events
   logs [-n N] [--follow] [--json]
                              InvokeAI's log (the service journal)
   open [studio|invoke|images|models]
-                             open the studio page or InvokeAI in the browser, or a folder
+                             open the studio page or InvokeAI in the browser, or a folder, and say where it is
   job run <command…>         run a command detached, with --events to a file (for the app)
   job list --json            those jobs, running and finished
   uninstall [--purge-…]      remove golem-studio; keeps models, images, workflows and settings
@@ -124,10 +135,10 @@ open_studio() { open_detached "http://127.0.0.1:$PORT/studio/"; }
 cmd_open() {
   (( $# <= 1 )) || { usage >&2; exit 64; }
   case ${1:-studio} in
-    studio) open_studio ;;
-    invoke) open_detached "http://127.0.0.1:$PORT" ;;
-    images) open_detached "$GS_OUTPUT" ;;
-    models) open_detached "$GS_MODELS" ;;
+    studio) open_studio; addresses ;;
+    invoke) open_detached "http://127.0.0.1:$PORT"; addresses "" ;;
+    images) open_detached "$GS_OUTPUT"; log "$GS_OUTPUT" ;;
+    models) open_detached "$GS_MODELS"; log "$GS_MODELS" ;;
     *) usage >&2; exit 64 ;;
   esac
 }
@@ -144,6 +155,7 @@ cmd_start() {
 
   if unit_active; then
     log "on (already running)"
+    addresses
     notify normal "InvokeAI is already on" "http://127.0.0.1:$PORT"
     (( open )) && open_studio
     return 0
@@ -178,6 +190,7 @@ cmd_start() {
   done
 
   log "on"
+  addresses
   notify normal "InvokeAI is on" "Ready at http://127.0.0.1:$PORT (took ${waited}s)"
   (( open )) && open_studio
   # Register model files added since last time, in the background; notifies only if anything changed.
@@ -438,6 +451,21 @@ run_installer() {  # <file> <stop options> [<releases/id to go back to>]
   return "$rc"
 }
 
+# After a rollback to a version from before stay-on and start-at-boot (0.17.0): turn off what it can't show,
+# change or uninstall. Goes by the uninstaller that's there now, so a rollback that stopped before it
+# changed anything leaves the settings alone. This script still has its own functions in memory.
+drop_settings_it_lacks() {
+  local off=()
+  if grep -q remove_boot_unit "$GS_HOME/uninstall.sh" 2>/dev/null; then return 0; fi
+  if [[ -f $GS_UNIT_DIR/$GS_BOOT_UNIT ]]; then remove_boot_unit; off+=(start-at-boot); fi
+  if [[ -f $GS_LINGER_OURS ]]; then
+    if stop_lingering; then off+=(stay-on)
+    else warn "could not turn off staying on after logout; turn it off with: loginctl disable-linger $(id -un)"; fi
+  fi
+  (( ${#off[@]} )) || return 0
+  log "Turned off, because this version doesn't have it: ${off[*]}. InvokeAI stops when you log out."
+}
+
 # Back to the version before the last update: Golem Studio, with the InvokeAI it ran, if that's what
 # changed last; else InvokeAI alone.
 cmd_rollback() {
@@ -450,6 +478,7 @@ cmd_rollback() {
     local version; version=$(before VERSION)
     log "Going back to Golem Studio $version…"
     run_installer "$file" "${stop_opts[*]}" "$(before RELEASE)" || rc=$?
+    drop_settings_it_lacks               # also after a failure: it may have come after the files changed
     (( rc == 0 )) || exit "$rc"          # the installer has said why
     notify normal "Golem Studio rolled back" "Now on $version"
     return 0
@@ -628,6 +657,7 @@ cmd_update() {
     [[ $answer == [yY]* ]] || { log "Not applied."; return 0; }
   fi
 
+  outlive_ssh update --yes "${stop_opts[@]}"
   take_lock update
   local rc=0
   run_installer "$file" "${stop_opts[*]}" || rc=$?
@@ -751,6 +781,7 @@ EOF
     [[ $answer == [yY]* ]] || { log "Not applied."; return 0; }
   fi
 
+  outlive_ssh update --invoke --yes "${stop_opts[@]}"
   take_lock update
   log "Building InvokeAI $latest…"
   if ! build_and_test "$id" "$work/requirements.lock" update "$latest" "$python"; then
@@ -776,6 +807,7 @@ cmd_models() {
     scan) cmd_models_scan "$@"; return ;;
     import) cmd_models_import "$@"; return ;;
     dismiss) cmd_models_dismiss "$@"; return ;;
+    sets|download|remove|sign-in) cmd_model_sets "$sub" "$@"; return ;;
     last)
       [[ ${1:-} == --json && $# -eq 1 ]] || { usage >&2; exit 64; }
       if [[ -f $MODELS_LAST ]]; then cat "$MODELS_LAST"; echo; else echo null; fi
@@ -793,6 +825,16 @@ cmd_models() {
     die "InvokeAI isn't running; start it first (golem-studio start). Starting it also runs this sync."
   fi
   run_models_sync "${args[@]}"
+}
+
+# The page's Models window as commands (lib/model_sets.py). Only the list of sets can do without InvokeAI.
+cmd_model_sets() {  # sets|download|remove|sign-in [<argument>…]
+  local opts=(--port "$PORT" --list "$here/../web/model-list.js")
+  if ! unit_active || ! http_ok "$PORT"; then
+    [[ $1 == sets ]] || die "InvokeAI is off or still starting; start it first (golem-studio start), or try again in a moment"
+    opts+=(--off)
+  fi
+  "$HELPER_PY" "$here/../lib/model_sets.py" "${opts[@]}" "$@"
 }
 
 # lib/models_sync.py with the current release's Python; the summary is saved for `models last`.
@@ -866,9 +908,14 @@ cmd_verify() {
   else
     echo "python:    MISSING ($py)"
   fi
-  echo "app:       $(app_self_check || true)"
-  echo "app pid:   $(app_pid)$( [[ -z $(app_pid) ]] && echo 'not running')"
-  echo "tray host: $(tray_host && echo present || echo 'not found (not a Plasma session?)')"
+  echo "stay on:   $(setting_value stay-on) (at boot: $(setting_value start-at-boot))"
+  if [[ -f $GS_NO_APP ]]; then
+    echo "app:       left out (--no-app)"
+  else
+    echo "app:       $(app_self_check || true)"
+    echo "app pid:   $(app_pid)$( [[ -z $(app_pid) ]] && echo 'not running')"
+    echo "tray host: $(tray_host && echo present || echo 'not found (not a Plasma session?)')"
+  fi
   if unit_active; then
     local ip
     ip=$(lan_ip)
@@ -891,6 +938,7 @@ verify_json() {
   active=$(systemctl --user is-active "$GS_UNIT" 2>/dev/null || true)
   if [[ ! -f $GS_UNIT_DIR/$GS_UNIT ]]; then check service fail "Service not installed" "$GS_UNIT_DIR/$GS_UNIT is missing; run the installer again"
   elif [[ $enabled == enabled ]]; then check service fail "Service is enabled, so it would start at login" "run: systemctl --user disable $GS_UNIT"
+  elif [[ $(setting_value start-at-boot) == yes ]]; then check service ok "Service installed, starts with the computer" "start-at-boot is on · ${active:-inactive}"
   else check service ok "Service installed, never starts on its own" "${enabled:-static} · ${active:-inactive}"; fi
 
   local cur ver; cur=$(release_target current); ver=$(release_version "$cur")
@@ -934,14 +982,16 @@ verify_json() {
   if (( free_gb >= MIN_FREE_GB )); then check disk ok "Disk space" "$free_gb GB free in ${GS_HOME/#$HOME/\~}"
   else check disk warn "Disk space: $free_gb GB free in ${GS_HOME/#$HOME/\~}" "updates need $MIN_FREE_GB GB"; fi
 
-  local sc
-  sc=$(app_self_check)
-  if [[ -z $sc ]]; then check app fail "The Golem Studio app isn't installed" "$GS_HOME/admin"
+  local sc=""
+  [[ -f $GS_NO_APP ]] || sc=$(app_self_check)
+  if [[ -f $GS_NO_APP ]]; then check app info "Installed without the desktop app" "the installer's --app adds it"
+  elif [[ -z $sc ]]; then check app fail "The Golem Studio app isn't installed" "$GS_HOME/admin"
   elif [[ $sc != *'"qml": true'* ]]; then check app fail "The Golem Studio app can't load its screens" "$(grep -oE '"errors": \[[^]]*' <<<"$sc" | cut -c12- | cut -c1-120)"
   elif [[ $sc != *'"phosphor": true'* ]]; then check app warn "The app's icon font is missing" "$GS_HOME/admin/fonts"
   elif [[ $sc != *'"preferred_fonts": true'* ]]; then check app warn "Google Sans Flex or Code not found; using Noto" "$(grep -oE '"ui_font": "[^"]*"' <<<"$sc" | cut -d'"' -f4)"
   else check app ok "The Golem Studio app loads" "Google Sans Flex · Google Sans Code · Phosphor"; fi
-  if tray_host; then check tray ok "Plasma's tray is available" "StatusNotifierWatcher"
+  if [[ -f $GS_NO_APP ]]; then :
+  elif tray_host; then check tray ok "Plasma's tray is available" "StatusNotifierWatcher"
   else check tray warn "No tray found" "closing the window minimises it instead"; fi
 
   # The update button needs GitHub: is it reachable from here, and what's the newest there?
@@ -987,6 +1037,18 @@ job_run() {
   printf '{"id":%s,"events":%s}\n' "$(json_str "$id")" "$(json_str "$GS_JOBS/$id.jsonl")"
 }
 
+# A lost SSH connection ends the commands running in it, and an update must not stop halfway. So over SSH
+# it runs as a job, like the app's, and this only shows how far it is. That needs stay-on: without it
+# logging out ends this account's jobs too. Returns if that doesn't apply; otherwise exits with the job.
+outlive_ssh() {  # <command…>
+  (( ! EVENTS )) && [[ -n ${SSH_CONNECTION:-} ]] && lingering || return 0
+  local job rc=0
+  job=$(job_run "$@")
+  log "This goes on if the connection is lost."
+  "$HELPER_PY" "$here/../lib/follow_job.py" "$(sed -n 's/.*"events":"\([^"]*\)".*/\1/p' <<<"$job")" || rc=$?
+  exit "$rc"
+}
+
 job_list() {
   local f id state code items=()
   for f in "$GS_JOBS"/*.cmd; do
@@ -1019,6 +1081,7 @@ ADMIN_PY=$GS_HOME/admin/.venv/bin/python
 cmd_app() {
   local arg
   for arg in "$@"; do [[ $arg == --hidden ]] || { usage >&2; exit 64; }; done
+  [[ ! -f $GS_NO_APP ]] || die "this was installed without the app; run the installer with --app to add it"
   [[ -x $ADMIN_PY ]] || die "the Golem Studio app isn't installed; run the installer again"
   PYTHONPATH=$GS_HOME/admin/app exec "$ADMIN_PY" -m golem_studio_admin "$@"
 }
@@ -1094,7 +1157,8 @@ main() {
     update)   cmd_update "$@" ;;   # takes the lock itself, only to apply
     releases) cmd_releases "$@" ;;
     models)   cmd_models "$@" ;;
-    rollback) take_lock rollback; cmd_rollback "$@" ;;
+    config)   cmd_config "$@" ;;
+    rollback) outlive_ssh rollback "$@"; take_lock rollback; cmd_rollback "$@" ;;
     logs)     cmd_logs "$@" ;;
     open)     cmd_open "$@" ;;
     job)      cmd_job "$@" ;;

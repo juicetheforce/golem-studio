@@ -5,6 +5,8 @@
 # Safe to re-run: finished steps are skipped, and config, models, images, workflows and settings
 # are never deleted. Downloads uv from its public release (checksum verified), Python via uv, and
 # InvokeAI with its Python packages from the lock file (hashes verified).
+# GOLEM_STUDIO_APP=no leaves out the desktop app and its launcher, and yes adds them (the installer's --no-app
+# and --app). Empty keeps what was chosen before; the app is there unless someone left it out.
 set -euo pipefail
 
 src=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
@@ -23,6 +25,21 @@ preflight() {
   for c in curl tar sha256sum systemctl systemd-run flock nvidia-smi; do
     command -v "$c" >/dev/null 2>&1 || die "required command not found: $c"
   done
+  # A service needs this account's own systemd, which su and sudo don't start.
+  systemctl --user show-environment >/dev/null 2>&1 \
+    || die "can't reach your account's systemd. Sign in as this user directly or over SSH, not with su or sudo"
+  # InvokeAI's OpenCV needs these two from the system. Every desktop has them, a server often doesn't, and
+  # without them InvokeAI only fails after several GB of downloads.
+  local libs lib
+  libs=$(PATH=$PATH:/usr/sbin:/sbin ldconfig -p 2>/dev/null || true)
+  if [[ -n $libs ]]; then
+    for lib in libGL.so.1 libgthread-2.0.so.0; do
+      [[ $libs == *"$lib "* ]] || die "InvokeAI needs the system library $lib, which isn't installed here. To add it:
+  Fedora:          sudo dnf install mesa-libGL glib2
+  Ubuntu, Debian:  sudo apt install libgl1 libglib2.0-0
+Then run this again."
+    done
+  fi
   local driver
   driver=$(driver_version)
   [[ -n $driver ]] || die "nvidia-smi failed; is the NVIDIA driver loaded?"
@@ -51,6 +68,7 @@ install_files() {
   install -m 755 "$src/bin/golem-studio" "$GS_HOME/bin/golem-studio"
   install -m 755 "$src/uninstall.sh" "$GS_HOME/uninstall.sh"
   install -m 644 "$src/lib/common.sh" "$src/lib/release.sh" "$src/lib/models.sh" "$src/lib/models_sync.py" \
+    "$src/lib/settings.sh" "$src/lib/model_sets.py" "$src/lib/follow_job.py" \
     "$src/lib/update_preview.py" "$src/lib/studio_update.py" "$src/lib/studio_server.py" "$src/lib/studio_pick.py" "$GS_HOME/lib/"
   rm -rf "${GS_HOME:?}/web"                 # our own page; only this repo's files
   cp -R "$src/web" "$GS_HOME/web"
@@ -66,7 +84,7 @@ install_files() {
   install -m 644 "$src/versions.env" "$src/README.md" "$src/SETUP.md" "$src/CHANGES.md" "$src/LICENSE" "$GS_HOME/"
   # The guides, linked from the README, readable on the host without the repo.
   mkdir -p "$GS_HOME/docs"
-  install -m 644 "$src"/docs/{STUDIO,FIRST-IMAGE,MODELS,TROUBLESHOOTING,COMMANDS}.md "$GS_HOME/docs/"
+  install -m 644 "$src"/docs/{STUDIO,FIRST-IMAGE,MODELS,TROUBLESHOOTING,COMMANDS,NO-DESKTOP}.md "$GS_HOME/docs/"
   echo "$GOLEM_STUDIO_VERSION" > "$GS_HOME/VERSION"
 
   # Config: written only if absent, so edits survive re-installs and upgrades.
@@ -124,10 +142,18 @@ install_app() {
     mv "$admin/.venv.new" "$admin/.venv"
     mv "$admin/.venv/.lock-sha" "$admin/.lock-sha"
   fi
-  rm -rf "$admin/app"
+  rm -rf "$admin/app" "$GS_NO_APP"
   mkdir -p "$admin/app"
   cp -R "$src/app/golem_studio_admin" "$src/app/qml" "$admin/app/"
   find "$admin/app" -name __pycache__ -prune -exec rm -rf {} +
+}
+
+# Without the app: none of it stays behind from an earlier install that had it.
+leave_out_app() {
+  mkdir -p "$GS_HOME/state"
+  touch "$GS_NO_APP"
+  rm -rf "${GS_HOME:?}/admin"
+  rm -f "$GS_APPS_DIR/golem-studio.desktop"
 }
 
 fill() {  # <template> — replace @GS_*@ placeholders with this install's paths
@@ -136,12 +162,18 @@ fill() {  # <template> — replace @GS_*@ placeholders with this install's paths
 }
 
 install_integration() {
-  mkdir -p "$GS_UNIT_DIR" "$GS_APPS_DIR" "$(dirname "$GS_BIN_LINK")"
+  mkdir -p "$GS_UNIT_DIR" "$(dirname "$GS_BIN_LINK")"
   fill "$src/systemd/golem-studio.service" > "$GS_UNIT_DIR/$GS_UNIT"
-  # Written beside it and moved into place: KDE rereads its launcher only when the folder's own date
-  # changes (KSycoca), which writing over the old file doesn't do, and the launcher kept the old icon.
-  fill "$src/desktop/golem-studio.desktop.in" > "$GS_APPS_DIR/.golem-studio.desktop.new"
-  mv -f "$GS_APPS_DIR/.golem-studio.desktop.new" "$GS_APPS_DIR/golem-studio.desktop"
+  # Only kept ready here. `golem-studio config start-at-boot yes` is what puts it in place.
+  fill "$src/systemd/$GS_BOOT_UNIT" > "$GS_HOME/share/$GS_BOOT_UNIT"
+  if [[ -f $GS_UNIT_DIR/$GS_BOOT_UNIT ]]; then cp "$GS_HOME/share/$GS_BOOT_UNIT" "$GS_UNIT_DIR/$GS_BOOT_UNIT"; fi
+  if (( with_app )); then
+    # Written beside it and moved into place: KDE rereads its launcher only when the folder's own date
+    # changes (KSycoca), which writing over the old file doesn't do, and the launcher kept the old icon.
+    mkdir -p "$GS_APPS_DIR"
+    fill "$src/desktop/golem-studio.desktop.in" > "$GS_APPS_DIR/.golem-studio.desktop.new"
+    mv -f "$GS_APPS_DIR/.golem-studio.desktop.new" "$GS_APPS_DIR/golem-studio.desktop"
+  fi
   if [[ -e $GS_BIN_LINK && ! -L $GS_BIN_LINK ]]; then
     warn "$GS_BIN_LINK exists and is not a symlink; left alone. Use $GS_HOME/bin/golem-studio"
   else
@@ -184,6 +216,13 @@ keep_installers() {  # <version replaced, or empty> <InvokeAI release that versi
 }
 
 main() {
+  with_app=1                                  # global: install_integration reads it
+  case ${GOLEM_STUDIO_APP:-} in
+    no) with_app=0 ;;
+    yes) ;;
+    *) [[ ! -f $GS_NO_APP ]] || with_app=0 ;;
+  esac
+
   step "Checking the system"
   preflight
 
@@ -226,8 +265,10 @@ main() {
     engine=new
   fi
 
-  step "Getting the Golem Studio app ready"
-  prepare_app
+  if (( with_app )); then
+    step "Getting the Golem Studio app ready"
+    prepare_app
+  fi
 
   # Then the switch. Stopping can wait for Invoke's queue, so the app stays open until that's done.
   if (( upgrading )); then
@@ -247,9 +288,10 @@ main() {
   fi
   ev_step switch 5 5 "Switching to Golem Studio $GOLEM_STUDIO_VERSION"
 
-  step "Installing the files, the app, the service, launcher and command"
+  if (( with_app )); then step "Installing the files, the app, the service, launcher and command"
+  else step "Installing the files, the service and the command, without the desktop app"; fi
   install_files
-  install_app
+  if (( with_app )); then install_app; else leave_out_app; fi
   case $engine in
     new) switch_release "$id"; log "current release: $id" ;;
     back) rollback_release ;;
@@ -258,7 +300,7 @@ main() {
   keep_installers "$was" "$cur"
 
   # The app first, so it can show the rest; then InvokeAI, which takes a moment to answer.
-  if [[ -n $app_was ]]; then
+  if [[ -n $app_was ]] && (( with_app )); then
     local hidden=(); [[ $app_was == hidden ]] && hidden=(--hidden)
     # Without this update's lock (fd 9) and settings: the app outlives it.
     env -u GOLEM_STUDIO_LOCK_HELD -u GOLEM_STUDIO_JOB_EXIT -u GOLEM_STUDIO_INSTALLER -u GOLEM_STUDIO_STOP_OPTS \
@@ -269,6 +311,28 @@ main() {
   if (( was_on )); then
     step "Starting InvokeAI again"
     studio start --force || true
+  fi
+
+  # The settings as they are now: the ones above were read before the files were installed.
+  load_config
+  if (( ! with_app )); then
+    local gs=golem-studio
+    [[ $(command -v golem-studio 2>/dev/null || true) -ef $GS_HOME/bin/golem-studio ]] || gs=$GS_BIN_LINK
+    cat <<EOF
+
+Done. golem-studio $GOLEM_STUDIO_VERSION$( (( upgrading )) && echo " (upgraded)"), InvokeAI $(release_version "$(release_target current)"), without the desktop app.
+
+  Start it:           $gs start
+  Get the models:     $gs models sign-in, then $gs models download all
+  After logging out:  $gs config stay-on yes keeps it running
+  Everything else:    $gs --help, or $GS_HOME/docs/NO-DESKTOP.md
+
+Once it's on, open the studio page in a browser:
+$(addresses)
+
+It has no sign-in, so anyone who can reach that address can use it. Keep it on a home network.
+EOF
+    return 0
   fi
 
   local ip; ip=$(lan_ip || true); ip=${ip:-<address>}

@@ -16,8 +16,10 @@ anything.
   `192.0.2.10` in test data.
 - **No sudo without asking first.** That covers anything needing root: dnf, writes outside
   `$HOME`. Scripts never call sudo.
-- **Nothing starts at boot or login.** The unit file has no `[Install]` section. Never run
-  `systemctl --user enable`, never enable lingering, never add autostart entries.
+- **Nothing starts at boot or login, unless the user turns it on.** `golem-studio config start-at-boot yes` and `stay-on yes` are
+  the only ways: off by default, undone by `no` and by uninstalling. The service's unit file has no `[Install]` section; only
+  `golem-studio-boot.service` is ever enabled, and only by that setting. Never enable lingering or a unit anywhere else, and never add
+  autostart entries.
 - **Nothing system-wide at all.** Everything lives under `$HOME`: `~/golem-studio`,
   `~/golem-studio-models`, `~/golem-studio-user`, `~/Pictures/golem-studio`, `~/.config/systemd/user`,
   `~/.local/share/applications`, `~/.local/bin`.
@@ -28,10 +30,11 @@ anything.
   uninstall, reformat recovery, development) and the guides in docs/: STUDIO.md (the studio page:
   its stages and every setting), FIRST-IMAGE.md
   (using Invoke), MODELS.md (Civitai types, base models, v-pred, adding models),
-  TROUBLESHOOTING.md and COMMANDS.md (the command reference, an internal appendix). Update every
+  TROUBLESHOOTING.md, NO-DESKTOP.md (a computer without a desktop, everything by command) and COMMANDS.md (the command
+  reference, an internal appendix). Update every
   one that's affected, together and in the same commit, whenever behaviour, paths, versions or
   steps change. Detail goes into the guides, not the README. The installer ships README, SETUP, LICENSE and
-  the five guides to `~/golem-studio`. docs/GUIDE.md (from a picture to a 3D character, step by step, with pictures) stays on
+  the six guides to `~/golem-studio`. docs/GUIDE.md (from a picture to a 3D character, step by step, with pictures) stays on
   GitHub, and the page's **Guide** button (web/guide.js) has the same steps in short: change both together.
 - **Nothing on the page is about one particular character** (the maintainer's rule): labels, examples and the requests that come
   with it say "the character", and go with anyone. What's typed for one task never shows up in another.
@@ -100,7 +103,8 @@ this tool is used. Don't pick versions from memory. Check upstream first:
 
 - Bash with `set -euo pipefail`. Everything must pass shellcheck. Shared code goes in `lib/common.sh`.
 - Install and update are idempotent. Config files are written only if absent.
-- **The app is the one interface** (docs/ADMIN-PLAN.md): starting, stopping, updating, verifying,
+- **The app is the one interface on a desktop** (docs/ADMIN-PLAN.md), and everything it does also works by command, for computers
+  without one (docs/NO-DESKTOP.md): starting, stopping, updating, verifying,
   syncing and adding models, uninstalling. The `golem-studio` commands are the engine it drives,
   documented as an internal and troubleshooting reference in docs/COMMANDS.md. There is no toggle command or toggle
   launcher.

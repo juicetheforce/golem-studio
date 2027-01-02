@@ -253,7 +253,8 @@ lib/invoke-lock.sh        Invoke's uv.lock → hashed requirements + invokeai wh
 lib/models.sh             inspect, models scan / import / dismiss (docs/IMPORT-PLAN.md)
 lib/models_sync.py        in-place model registration through Invoke's API (stdlib only)
 lib/update_preview.py     update --check --json: GitHub's release JSON and notes → the preview (stdlib only)
-systemd/golem-studio.service
+systemd/golem-studio.service  systemd/golem-studio-boot.service (only for start-at-boot, §20)
+lib/settings.sh  lib/model_sets.py  lib/follow_job.py   config, the page's models by command, a job shown over SSH (§20)
 desktop/golem-studio.desktop.in  desktop/golem-studio.svg   the app's launcher and icon
 app/golem_studio_admin/       the Golem Studio app (PySide6): runs only golem-studio; jobs, tray, single instance
 app/qml/                  its screens (Main.qml, ImportDialog.qml, pages/) and Nocturne components (GolemStudio/)
@@ -269,10 +270,10 @@ scripts/release.sh        lint + test + build installer + gh release create with
 scripts/e2e-cpu.sh        end-to-end test (§11)
 scripts/test-app.sh       the app's tests (development)
 scripts/phosphor-map.py   icon names → Phosphor codepoints (app/qml/GolemStudio/Ph.js)
-web/                      the studio page: recipes.js (models and InvokeAI graphs), studio.js, studio.css (§17)
+web/                      the studio page: model-list.js (models and sets), recipes.js (InvokeAI graphs), studio.js, studio.css (§17)
 lib/studio_server.py      InvokeAI plus that page at /studio/
 design/admin/             the Claude Design export's artboards, tokens and the derived states s1–s19
-docs/                     the maintainer's guides (STUDIO, FIRST-IMAGE, MODELS, TROUBLESHOOTING, COMMANDS; shipped to
+docs/                     the maintainer's guides (STUDIO, FIRST-IMAGE, MODELS, TROUBLESHOOTING, COMMANDS, NO-DESKTOP; shipped to
                           ~/golem-studio/docs) and the plans (ADMIN-PLAN, IMPORT-PLAN, PROGRESS)
 tests/                    bats tests; stubs for nvidia-smi/systemctl/notify-send/curl/uv; a fake Invoke API
 ```
@@ -659,3 +660,23 @@ keeps the pictures and the page's state.
   Also: typed requests that move these same controls, and bringing in a finished model.
 - **Tests:** `tests/check-body.mjs` draws the views of a body with known sliders and goes through the whole step in a real browser; `tests/check-rig-page.mjs` does the same for Rig.
   `tests/check-rig.mjs` needs no browser: it bends six bodies, slim to heavy, in every test pose and move, measures how thick the joints stay and how much skin is harmed, and reads the GLB back.
+
+## 20. Without a desktop (0.17.0)
+
+Agreed with the maintainer on 2027-01-02. Installing, running and managing Golem Studio by command, on a computer with no
+desktop. Pictures and bodies are still made on the page, in another computer's browser. The app stays the normal way.
+
+- **`--no-app`** sets `GOLEM_STUDIO_APP=no` for install.sh, which leaves out `admin/` and the launcher and writes
+  `state/no-app`. Later installers read that file, so updates and rollbacks need no option. `--app` removes it.
+- **`golem-studio config`** (`lib/settings.sh`) edits `golem-studio.conf` in place. The port can't change while InvokeAI is on, because every
+  command would look for it on the new one.
+- **`stay-on`** is `loginctl enable-linger` for the user's own account, which systemd's default policy allows without root.
+  `state/stay-on` records that Golem Studio turned it on; lingering that was there before is never turned off.
+- **`start-at-boot`** copies `golem-studio-boot.service` into place and enables it. It runs `golem-studio start`, so the check for a busy
+  graphics card applies. `golem-studio.service` still has no `[Install]` section. Both settings are off until the user asks.
+- **Models:** `web/model-list.js` is the one list, read by the page and by `lib/model_sets.py`. InvokeAI downloads for both. The Hugging Face token is
+  typed hidden or read from standard input, never an argument.
+- **Over SSH** with `stay-on`, `update` and `rollback` run as a job (`outlive_ssh`), and `lib/follow_job.py` shows its events as text.
+- **System libraries:** the OpenCV in InvokeAI's lock needs `libGL.so.1` and `libgthread-2.0.so.0`. Servers often lack them, so the installer checks
+  before it downloads anything.
+- **Left out:** making pictures by command, a sign-in for the page, containers, other graphics cards.
