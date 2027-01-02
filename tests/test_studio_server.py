@@ -80,7 +80,7 @@ class StudioServer(unittest.TestCase):
         self.assertEqual(ask("/studio/size")[0], 404)
 
     def test_bringing_in_a_3d_model(self):
-        def post(tmp, body, kind=b"model/gltf-binary", method="POST", ends="http.request", query=b"name=Moon%20Scythe%20%2F..%2F.GLB"):
+        def post(tmp, body, kind=b"model/gltf-binary", method="POST", ends="http.request", query=b"name=Moon%20Lantern%20%2F..%2F.GLB"):
             cut, sent = len(body) // 2, []
             parts = [{"type": "http.request", "body": body[:cut], "more_body": True}, {"type": ends, "body": body[cut:]}]
 
@@ -101,7 +101,7 @@ class StudioServer(unittest.TestCase):
             where, kept = {"folders": lambda: {"pictures": [tmp]}}, os.path.join(tmp, "3d")
             status, said = post(tmp, glb(b"a model"))
             self.assertEqual(status, 200)
-            self.assertRegex(said["file"], r"^moon-scythe-[0-9a-f]{16}\.glb$")
+            self.assertRegex(said["file"], r"^moon-lantern-[0-9a-f]{16}\.glb$")
             self.assertEqual(post(tmp, glb(b"a model"))[1], said)
             self.assertNotEqual(post(tmp, glb(b"another"))[1], said)
             self.assertRegex(post(tmp, glb(b"no name"), query=b"")[1]["file"], r"^model-[0-9a-f]{16}\.glb$")
