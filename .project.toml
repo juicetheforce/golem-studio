@@ -1,15 +1,15 @@
 name = "Golem Studio"
 summary = "From concept art to finished game asset on your own computer: InvokeAI as an on/off systemd user service, run from a desktop app."
 stage = "live"
-next = "Release 0.15.1. Then somebody who has never used it goes through it, up to an approved base mesh and rig."
+next = "Release 0.16.0, then test the new Rig step with a finished character and open its GLB in Godot. Somebody who has never used it still goes through it, up to an approved base mesh and rig."
 category = "Homelab"
 paused = false
 focus = false
 notes = """
 0.15.0 is installed, and the whole workflow up to an approved base mesh and rig passed with it.
-0.15.1 is built: Choose a body keeps its full width when you come back from Shape it.
+0.16.0 is built: helper bones that move by themselves (shoulders, elbows, forearm twist, hips, knees, bulging muscles), a Rig step with test poses, a GLB with the test moves in it, and nipples for men.
+0.15.1: Choose a body keeps its full width when you come back from Shape it.
 0.15.0 added muscles with a slider each and one for how defined they are, an A-pose that can be changed by dragging joints, a finer mesh, and a side panel that scrolls by itself.
-After that: helper bones that move by themselves (forearm twist, shoulders, hips, elbows, knees, bulging muscles).
 0.10.0 added Matching views (one character from the front, the back and both sides, dressed and as a plain body, approved step by step).
 0.11.0 added the Body step (checks the views, makes first tries, and lets you shape a 3D body by parts, points, skin and sliders, with test moves and a GLB with its skeleton) and the new icon.
 0.12.0 added tasks inside projects, so Home shows one card for each game; numbers on the steps and a guide; and requests, labels and examples that go with any character.

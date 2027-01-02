@@ -6,7 +6,7 @@
 import { shapeOf } from "./mesh.js";
 import { muscles } from "./muscles.js";
 import { APOSE } from "./pose.js";
-import { ARM_PART, PARTS, chart, detail, noPoints, pull } from "./points.js";
+import { ARM_PART, PARTS, chart, detail, nipples, noPoints, pull, withoutOwn } from "./points.js";
 
 export const SIZE = 1.75;
 export const plain = (who) => ({ who, tall: who === "Man" ? 1.8 : 1.68, sliders: {}, points: noPoints(), lock: {}, details: {}, grabs: [], pose: { ...APOSE } });
@@ -39,7 +39,9 @@ export class Builder {
       this.key = key;
     } else if (this.stale && !quick) { this.chart = chart(this.m, this.rest); this.stale = false; }
     const S = { ...this.rest, p: pull(this.m, this.rest, b.points, this.chart) };
+    if (b.who === "Man") withoutOwn(this.m, this.rest, S.p);
     if (Object.values(b.details).some(Boolean)) S.p = detail(this.m, S, S.p, b.details, muscles(this.m, b.who, b.details));
+    if (b.who === "Man") S.p = nipples(this.m, this.rest, S.p, b.details);
     grabbed(this.m, this.rest.p, this.chart, b.grabs, S.p);
     return S;
   }

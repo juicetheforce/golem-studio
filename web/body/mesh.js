@@ -37,7 +37,7 @@ export function load(meta, buf) {
   }]));
   m.step = meta.step;
   m.rough = { n, body: m.body, idx: m.idx, bodyTris: m.bodyTris, si: m.si, sw: m.sw };      // before the skin is made finer: enough to fit with
-  return twists(denser(finer(m)));
+  return softer(denser(finer(m)));
 }
 
 /** Splits every face of the skin in four and rounds it, so a shape has enough points to hold a curve. The eyes stay as they are. */
@@ -122,11 +122,22 @@ function denser(m) {
     split(m, long);
     if (m.body === count) break;
   }
+  // Small forms need more: [centimetres from the middle, height from the hip joint (0) to the neck (1), how far around it in centimetres, millimetres between points].
+  const { base, j0 } = m.who.Man, J = (b, z) => j0[m.at[b] * 3 + z], y0 = J("thigh_l", 1), tall = J("neck_01", 1) - y0, wide = J("upperarm_l", 0) / .158;
+  const spots = [[NIPPLE[0], NIPPLE[1], 3.6, 2], [0, .229, 2.4, 2.4]].map(([x, y, around, close]) => [(x / 100) * wide, y0 + y * tall, around / 10, close / 100]);
+  for (let round = 0; round < 3; round++) {
+    const p = m.fine(base), front = J("spine_03", 2), count = m.body, limit = new Float32Array(count);
+    for (let i = 0; i < count; i++) for (const [x, y, around, close] of spots) if (p[i * 3 + 2] > front && Math.hypot(Math.abs(p[i * 3]) - x, p[i * 3 + 1] - y) < around) limit[i] = close;
+    split(m, (a, b) => { const most = limit[a] || limit[b]; return most > 0 && Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]) > most; });
+    if (m.body === count) break;
+  }
   return m;
 }
+/** Where a man's nipples are: centimetres from the middle, and how high from the hip joint (0) to the bottom of the neck (1). */
+export const NIPPLE = [10.4, .69];
 /** Puts a point on every edge that asks for one. It lies on the curve the skin has there, so a split face gets round and not flat. */
 function split(m, long) {
-  const n = m.body, I = m.idx, old = { idx: I, tris: m.bodyTris };
+  const n = m.body, I = m.idx;
   const ends = [], ids = new Map(), key = (a, b) => (a < b ? a * n + b : b * n + a), idx = [];
   for (let i = 0; i < m.bodyTris * 3; i += 3) for (let k = 0; k < 3; k++) {
     const a = I[i + k], b = I[i + ((k + 1) % 3)];
@@ -145,6 +156,11 @@ function split(m, long) {
     }
   }
   const body = n + ends.length, N = body + m.n - n, bodyTris = idx.length / 3, first = m.fine;
+  // Only the faces around the halved edges say how the skin curves there.
+  const touched = new Uint8Array(n), by = [];
+  for (const [a, b] of ends) touched[a] = touched[b] = 1;
+  for (let i = 0; i < m.bodyTris * 3; i += 3) if (touched[I[i]] || touched[I[i + 1]] || touched[I[i + 2]]) by.push(I[i], I[i + 1], I[i + 2]);
+  const old = { idx: Uint32Array.from(by), tris: by.length / 3 };
   for (let i = m.bodyTris * 3; i < m.tris * 3; i++) idx.push(I[i] - n + body);
   const { si, sw } = weigh(N, (v, add4) => { if (v < n) add4(v, 1); else if (v < body) ends[v - n].forEach((a) => add4(a, .5)); else add4(v - body + n, 1); }, m);
   const fine = (p) => {
@@ -162,51 +178,36 @@ function split(m, long) {
   return Object.assign(m, { n: N, body, idx: new Uint32Array(idx), tris: idx.length / 3, bodyTris, si, sw, fine });
 }
 
-const NEXT = { upperarm_: "lowerarm_", lowerarm_: "hand_", thigh_: "calf_", calf_: "foot_" };
-/**
- * Extra bones that only the skin uses (m.extra, with their own weights in m.hi and m.hw). Half-way ones keep a bent joint round;
- * twist ones spread a turn along the arm, so it never wrings at the shoulder or the wrist.
- */
-function twists(m) {
-  const N = m.bones.length, x = (m.extra = []);
-  const isUnder = (i, z) => { for (let k = i; k >= 0; k = m.parents[k]) if (k === z) return true; return false; };
-  for (const side of ["l", "r"]) for (const b of Object.keys(NEXT)) {
-    const i = m.at[b + side], about = { i, p: m.parents[i], end: m.at[NEXT[b] + side] };
-    x.push({ kind: "half", ...about });
-    if (/arm/.test(b)) for (const part of [.25, .5, .75, 1]) x.push({ kind: b === "upperarm_" ? "whole" : "hand", part, ...about });
+/** The neighbours of every skin point, one list after the other: those of point i are to[from[i]] up to to[from[i + 1]]. */
+export function around(m) {
+  if (m.around) return m.around;
+  const n = m.body, I = m.idx, end = m.bodyTris * 3, from = new Uint32Array(n + 1), to = new Uint32Array(end), at = new Uint32Array(n);
+  for (let i = 0; i < end; i++) from[I[i] + 1] += 1;
+  for (let i = 0; i < n; i++) from[i + 1] += from[i];
+  // The skin is closed, so the next corner in each face around a point is each of its neighbours, once.
+  for (let i = 0; i < end; i += 3) for (let k = 0; k < 3; k++) { const a = I[i + k]; to[from[a] + at[a]++] = I[i + ((k + 1) % 3)]; }
+  return (m.around = { from, to });
+}
+/** Evens out a number that each of these skin points has, by `much` of the way to its neighbours' mean, `times` over. */
+export function even(m, v, times, much = .5, list = null) {
+  const { from, to } = around(m), n = list ? list.length : m.body, next = new Float32Array(n);
+  for (let t = 0; t < times; t++) {
+    for (let k = 0; k < n; k++) { const i = list ? list[k] : k, a = from[i], b = from[i + 1]; let sum = 0; for (let q = a; q < b; q++) sum += v[to[q]]; next[k] = b > a ? v[i] + (sum / (b - a) - v[i]) * much : v[i]; }
+    for (let k = 0; k < n; k++) v[list ? list[k] : k] = next[k];
   }
-  const { base, j0 } = m.who.Woman, rest = m.fine(base), J = (i) => new V3(...j0.slice(i * 3, i * 3 + 3));
-  const under = x.map((e) => m.bones.map((_, i) => isUnder(i, e.i))), sum = new Float32Array(N + x.length);
-  const axes = x.map((e) => { const a = J(e.i), d = J(e.end).sub(a), long = d.length(); return { a, d: d.divideScalar(long), long }; }), v = new V3();
-  m.hi = m.si.slice();
-  m.hw = m.sw.slice();
-  for (let i = 0; i < m.body; i++) {
-    const on = [];
-    for (let k = 0; k < 4; k++) { const w = m.sw[i * 4 + k] / 65535; if (w) { on.push(m.si[i * 4 + k]); sum[m.si[i * 4 + k]] = w; } }
-    const own = on.slice(), give = (z, w) => { sum[N + z] = w; on.push(N + z); };
-    let whole = 0;
-    x.forEach((e, z) => {
-      if (e.kind === "half") {
-        let low = 0, up = 0;
-        for (const b of own) if (under[z][b]) low += sum[b]; else up += sum[b];
-        const t = Math.min(low, up);
-        if (t < .004) return;
-        for (const b of own) sum[b] *= 1 - t / (under[z][b] ? low : up);
-        give(z, 2 * t);
-        return;
-      }
-      if (e.part === .25) whole = own.includes(e.i) ? sum[e.i] : 0;
-      if (!(whole > .001)) return;
-      const u = v.set(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]).sub(axes[z].a).dot(axes[z].d) / axes[z].long;
-      const place = Math.min(1, Math.max(0, e.kind === "whole" ? 1 - (u - .1) / .75 : (u - .12) / .83)) * 4, share = Math.max(0, 1 - Math.abs(place - e.part * 4));
-      if (e.part === .25) sum[e.i] = whole * Math.max(0, 1 - place);
-      if (share > .001) give(z, whole * share);
-    });
-    if (on.length > own.length) {
-      const best = [...on].sort((a, b) => sum[b] - sum[a]).slice(0, 4), all = best.reduce((a, b) => a + sum[b], 0);
-      for (let k = 0; k < 4; k++) { m.hi[i * 4 + k] = best[k] ?? 0; m.hw[i * 4 + k] = best[k] === undefined ? 0 : Math.round((sum[best[k]] / all) * 65535); }
+  return v;
+}
+/** The base body's elbows go from one bone to the next within two centimetres, which creases the skin. This makes it a gentle change. */
+function softer(m) {
+  for (const h of ["l", "r"]) {
+    const a = m.at["upperarm_" + h], b = m.at["lowerarm_" + h], low = new Float32Array(m.body), list = [], past = m.bones.map((_, i) => { for (let k = i; k >= 0; k = m.parents[k]) if (k === b) return true; return false; });
+    for (let i = 0; i < m.body; i++) {
+      let both = 0;
+      for (let k = i * 4; k < i * 4 + 4; k++) { if (past[m.si[k]]) low[i] += m.sw[k] / 65535; if (m.si[k] === a || m.si[k] === b) both += m.sw[k]; }
+      if (both > 65000) list.push(i);
     }
-    for (const b of on) sum[b] = 0;
+    even(m, low, 30, .6, list);
+    for (const i of list) { const w = Math.round(Math.min(1, Math.max(0, low[i])) * 65535); m.si.set([a, b, 0, 0], i * 4); m.sw.set([65535 - w, w, 0, 0], i * 4); }
   }
   return m;
 }
@@ -292,39 +293,25 @@ export class Rig {
   }
 }
 
-/** How much of a turn is around one direction. */
-function around(q, d) {
-  const k = q.x * d.x + q.y * d.y + q.z * d.z, n = Math.hypot(k, q.w);
-  return n < 1e-6 ? new Q() : new Q((d.x * k) / n, (d.y * k) / n, (d.z * k) / n, q.w / n);
-}
-/** The turns of the extra bones. */
-export function extras(m, s, r) {
-  return m.extra.map((e) => {
-    const P = r.w[e.p], d = s.head[e.end].clone().sub(s.head[e.i]).normalize(), self = r.w[e.i];
-    if (e.kind === "hand") return self.clone().multiply(new Q().slerp(around(self.clone().invert().multiply(r.w[e.end]), d), e.part));
-    const rel = P.clone().invert().multiply(self), twist = around(rel, d), swing = rel.multiply(twist.clone().invert());
-    return P.clone().multiply(e.kind === "half" ? new Q().slerp(swing, .5) : swing.multiply(new Q().slerp(twist, 1 - e.part)));
-  });
-}
-
-/** What every bone, and after them every extra bone, does to a point at rest. */
-export function matrices(m, s, r, all = true) {
+/** What every bone does to a point at rest. The helper bones come from helpers.js. */
+export function plainly(m, s, r) {
   r.world();
-  const at = r.places(), one = (w, i) => new T.Matrix4().makeRotationFromQuaternion(w).setPosition(at[i].clone().sub(s.head[i].clone().applyQuaternion(w)));
-  const list = m.bones.map((_, i) => one(r.w[i], i));
-  return all ? [...list, ...extras(m, s, r).map((w, k) => one(w, m.extra[k].i))] : list;
+  const at = r.places();
+  return m.bones.map((_, i) => carry(r.w[i], s.head[i], at[i]));
 }
+/** Turns by q (and grows by k) around a place at rest, which ends up at `to`. */
+export const carry = (q, from, to, k = 1) => new T.Matrix4().compose(to.clone().sub(from.clone().multiplyScalar(k).applyQuaternion(q)), q, new V3(k, k, k));
 
-/** The skin as the bones carry it. `only`: just these points. */
+/** The skin as the bones carry it. si, sw: the bones of each point and how much each counts, as many as there are. `only`: just these points. */
 export function skin(p, si, sw, M, n, out = new Float32Array(n * 3), only = null) {
-  const e = M.map((x) => x.elements), count = only ? only.length : n;
+  const e = M.map((x) => x.elements), count = only ? only.length : n, wide = (si.length / p.length) * 3;
   for (let k = 0; k < count; k++) {
     const i = only ? only[k] : k, x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
     let a = 0, b = 0, c = 0;
-    for (let f = 0; f < 4; f++) {
-      const w = sw[i * 4 + f] / 65535;
+    for (let f = i * wide; f < (i + 1) * wide; f++) {
+      const w = sw[f] / 65535;
       if (!w) continue;
-      const q = e[si[i * 4 + f]];
+      const q = e[si[f]];
       a += w * (q[0] * x + q[4] * y + q[8] * z + q[12]);
       b += w * (q[1] * x + q[5] * y + q[9] * z + q[13]);
       c += w * (q[2] * x + q[6] * y + q[10] * z + q[14]);

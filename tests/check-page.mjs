@@ -138,7 +138,7 @@ await page.getByRole("button", { name: /^My first project/ }).click();
 await text("Start with a picture").waitFor();
 await text("This needs models").waitFor();
 const stages = async () => (await page.locator("#stages button").evaluateAll((all) => all.map((b) => `${b.innerText.replace(/\s+/g, " ")}${b.getAttribute("aria-disabled") ? " (grey)" : ""}`))).join("|");
-const fullNames = "1 Concept art 0 of 2 done|2 Turnaround 0 of 3 done (grey)|3 Body reference 0 of 2 done (grey)|4 Base mesh & rig 0 of 4 done (grey)|5 Animation Video clips (grey)";
+const fullNames = "1 Concept art 0 of 2 done|2 Turnaround 0 of 3 done (grey)|3 Body reference 0 of 2 done (grey)|4 Base mesh & rig 0 of 5 done (grey)|5 Animation Video clips (grey)";
 say(await stages() === fullNames && await button("Edit").isDisabled() && await page.locator("#behind").isHidden(), "with no pictures only the first stage is open, and its controls are there already");
 await button("Turnaround").hover();
 say(await page.locator("#tip").innerText() === "Keep a picture first.", "a grey stage says what it waits for");
@@ -229,7 +229,7 @@ say(await openName() && await button("No changes needed").isVisible() && await p
 await shot("07b-change");
 await button("No changes needed").click();
 await page.getByText("Draw a box around the character").waitFor();
-say(/^✓ Concept art Done\|2 Turnaround 0 of 3 done\|3 Body reference 0 of 2 done \(grey\)\|4 Base mesh & rig 0 of 4 done \(grey\)\|5 Animation Video clips$/.test(await stages()), "No changes needed finishes the stage, and opens Turnaround and the animations");
+say(/^✓ Concept art Done\|2 Turnaround 0 of 3 done\|3 Body reference 0 of 2 done \(grey\)\|4 Base mesh & rig 0 of 5 done \(grey\)\|5 Animation Video clips$/.test(await stages()), "No changes needed finishes the stage, and opens Turnaround and the animations");
 await shot("07b2-views");
 await button("Body reference").hover();
 say(/^Finish the turnaround first\. Still to do: Front view, Back view, Side views\.$/.test(await page.locator("#tip").innerText()), "the body reference says which views are still to do");

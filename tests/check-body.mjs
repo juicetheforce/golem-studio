@@ -5,7 +5,8 @@
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { load, matrices, shapeOf, skin } from "../web/body/mesh.js";
+import { helped, matrices } from "../web/body/helpers.js";
+import { load, shapeOf, skin } from "../web/body/mesh.js";
 import { MUSCLES, muscles as layMuscles } from "../web/body/muscles.js";
 import { cover, posed } from "../web/body/fit.js";
 import { Builder, SIZE, plain } from "../web/body/shape.js";
@@ -28,7 +29,7 @@ await api("POST", KEY.replace("%s", "delete"));
 
 // The drawn views: a strong man in an A pose, as four flat figures on a plain background.
 const folder = new URL("../web/body/", import.meta.url), packed = gunzipSync(readFileSync(new URL("body.bin.gz", folder)));
-const m = load(JSON.parse(readFileSync(new URL("body.json", folder))), packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength)), builder = new Builder(m);
+const m = helped(load(JSON.parse(readFileSync(new URL("body.json", folder))), packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength))), builder = new Builder(m);
 const truth = { ...plain("Man"), sliders: { muscle: .9, shoulders: .8, legs: .5, waist: -.3 } };
 const WIDE = 2048, HIGH = 1024, MARGIN = 60;
 function figures(bodies) {
@@ -149,22 +150,27 @@ await page.locator("#behind").click();
 await button("Generate 3D bodies").waitFor();
 await click("Choose a body");
 await page.locator(".bodies button.one").first().waitFor();
-say(/^4\s*Base mesh & rig\s*1 of 4 done$/.test(await page.locator("#stages button").nth(3).innerText()), "Back leads to the views, and the step row back to the bodies");
+say(/^4\s*Base mesh & rig\s*1 of 5 done$/.test(await page.locator("#stages button").nth(3).innerText()), "Back leads to the views, and the step row back to the bodies");
 await page.locator(".bodies button.one").first().click();
-await button("Approve this body").waitFor();
+await button("Rig this body").waitFor();
 await page.waitForTimeout(800);
 await shot("shape");
 await click("Choose a body");
 await page.locator(".bodies button.one").first().waitFor();
 say(await page.evaluate(() => document.querySelector(".bodies").offsetWidth > document.querySelector("#stage").clientWidth - 2), "back from Shape it, the bodies still have the whole width");
 await click("Shape it");
-await button("Approve this body").waitFor();
+await button("Rig this body").waitFor();
 const first = await state();
 if (!sheet) {
   const b = first.now, right = builder.build(truth).p, got = builder.build(b).p;
-  let sum = 0;
-  for (let i = 0; i < m.body; i++) sum += Math.hypot(right[i * 3] - got[i * 3], right[i * 3 + 1] - got[i * 3 + 1], right[i * 3 + 2] - got[i * 3 + 2]);
-  say((sum / m.body) * 1000 < 6, `the first try is ${((sum / m.body) * 1000).toFixed(1)} mm from the body that was drawn`);
+  // Every patch of skin counts by its size: there are more points where the mesh is finer.
+  const off = (i) => Math.hypot(right[i * 3] - got[i * 3], right[i * 3 + 1] - got[i * 3 + 1], right[i * 3 + 2] - got[i * 3 + 2]), side = (a, b) => [0, 1, 2].map((z) => right[b * 3 + z] - right[a * 3 + z]);
+  let sum = 0, all = 0;
+  for (let t = 0; t < m.idx.length; t += 3) {
+    const [x, y, z] = m.idx.subarray(t, t + 3), u = side(x, y), v = side(x, z), size = z < m.body ? Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) : 0;
+    sum += (size * (off(x) + off(y) + off(z))) / 3; all += size;
+  }
+  say((sum / all) * 1000 < 6, `the first try is ${((sum / all) * 1000).toFixed(1)} mm from the body that was drawn`);
 }
 
 // The same place over the picture and over the body.
@@ -227,7 +233,7 @@ const end = await fits();
 say(end.scrolled > 0 && end.left < 2 && end.bottom >= 0 && end.page === 0 && (await page.locator("#stage").boundingBox()).y === top0, `the panel scrolls by itself to its end, the body stays in view (${JSON.stringify(end)})`);
 await shot("panel-end");
 await page.locator("#side").evaluate((s) => { s.scrollTop = 200; });
-const onward = await button("Approve this body").boundingBox(), sideBox = await page.locator("#side").boundingBox();
+const onward = await button("Rig this body").boundingBox(), sideBox = await page.locator("#side").boundingBox();
 say(onward.y > sideBox.y && onward.y + onward.height <= sideBox.y + sideBox.height, "and the button that goes on is in view from anywhere in it");
 await page.locator("#side").evaluate((s) => { s.scrollTop = s.scrollHeight; });
 say(!/\[object|undefined|NaN/.test(await page.locator("body").innerText()), "everything in it is shown as what it is");
@@ -336,7 +342,7 @@ await page.waitForTimeout(400);
 say(errors.length === 0, "leaving in the middle of a pull breaks nothing");
 await page.getByRole("button", { name: "Base mesh & rig", exact: true }).first().click().catch(() => {});
 await page.getByRole("button", { name: /^Shape it/ }).click();
-await button("Approve this body").waitFor();
+await button("Rig this body").waitFor();
 const kept = await state();
 say(JSON.stringify(kept.now) !== before && kept.now.points.side.every(Number.isFinite), "what was pulled until then is kept");
 await click("Undo");
@@ -372,7 +378,7 @@ await page.keyboard.press("Escape");
 await page.waitForTimeout(400);
 await page.getByRole("button", { name: "Base mesh & rig", exact: true }).first().click().catch(() => {});
 await page.getByRole("button", { name: /^Shape it/ }).click();
-await button("Approve this body").waitFor();
+await button("Rig this body").waitFor();
 say(near((await state()).now.sliders.weight, .33, .001), "a slider that was held while leaving keeps its value");
 await page.getByLabel("Weight", { exact: true }).fill("0.5");
 say((await state()).now.sliders.weight === .5, "and works afterwards");
@@ -406,7 +412,7 @@ const own = who === "man" ? "pecs" : "bsize", other = who === "man" ? "bsize" : 
 await page.getByRole("button", { name: "Reference", exact: true }).click();
 await page.getByText(who === "man" ? "A woman's" : "A man's").click();
 await click("Start from a plain body");
-await button("Approve this body").waitFor();
+await button("Rig this body").waitFor();
 say(await shownSlider(other) === 1 && await shownSlider(own) === 0, "the other kind of body has its own sliders");
 const plainly = (await state()).now.pose;
 await click("Joints");
@@ -427,7 +433,7 @@ say((await state()).now.who === mine.who && await shownSlider(own) === 1 && awai
 for (let i = 0; i < 3; i++) await click("Undo");
 say(JSON.stringify((await state()).now) === JSON.stringify(mine), "and Undo leads back from there");
 await page.getByRole("button", { name: /^Shape it/ }).click();
-await button("Approve this body").waitFor();
+await button("Rig this body").waitFor();
 
 // Another project and back: nothing of this one shows there.
 await page.locator("#home-open").click();
@@ -437,6 +443,10 @@ await click("Create it");
 await page.getByText("Start with a picture").waitFor();
 await page.evaluate((id) => { location.hash = "project-" + id; }, project);
 await page.getByRole("button", { name: "Base mesh & rig", exact: true }).click();
+await button("Rig this body").waitFor();
+
+// The rig has a test of its own, check-rig-page.mjs.
+await click("Rig this body");
 await button("Approve this body").waitFor();
 
 // Approving and downloading.
@@ -446,7 +456,7 @@ await shot("approved");
 const [file] = await Promise.all([page.waitForEvent("download"), click("Download it as GLB")]), glb = `${out}/body.glb`;
 await file.saveAs(glb);
 const bytes = readFileSync(glb), json = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
-say(bytes.readUInt32LE(8) === bytes.length && json.skins[0].joints.length === m.bones.length && near(json.accessors[0].max[1], first.now.tall, .01) && near(json.accessors[0].min[1], 0, .01), `the GLB is ${Math.round(bytes.length / 1e5) / 10} MB, ${first.now.tall} m tall, with ${json.skins[0].joints.length} bones`);
+say(bytes.readUInt32LE(8) === bytes.length && json.skins[0].joints.length === m.bones.length + m.extra.length && json.animations.length === 7 && near(json.accessors[0].max[1], first.now.tall, .01) && near(json.accessors[0].min[1], 0, .01), `the GLB is ${Math.round(bytes.length / 1e5) / 10} MB, ${first.now.tall} m tall, with ${json.skins[0].joints.length} bones and ${json.animations.length} moves`);
 writeFileSync(`${out}/state.json`, JSON.stringify(await state()));
 say(JSON.stringify((await state()).done) === JSON.stringify((await state()).now), "what's approved is what was on screen");
 await page.reload();
@@ -456,10 +466,11 @@ say(/^✓\s*Base mesh & rig\s*Done$/.test(await page.locator("#stages button").n
 await page.locator("#behind").click();
 await button("Approve this body").waitFor();
 
-// A body from before poses were kept stands like its reference, on screen and in the file, and keeps its shape.
+// A body from before poses and rigs were kept stands like its reference, on screen and in the file, gets the new bones and keeps its shape.
 await page.goto("about:blank");
 const saved = JSON.parse(await api("GET", KEY.replace("%s", "get"))), old = saved.projects[project].body, shape = JSON.stringify(old.done.sliders);
-for (const b of [old.now, old.start, old.done]) delete b.pose;
+for (const b of [old.now, old.start, old.done]) { delete b.pose; delete b.rig; }
+delete old.rigged;
 await api("POST", KEY.replace("%s", "set"), JSON.stringify(saved));
 await page.goto(`${base}/studio/#project-${project}`);
 await page.getByRole("button", { name: "Base mesh & rig", exact: true }).click();
@@ -471,8 +482,11 @@ await again.saveAs(`${out}/body-old.glb`);
 const older = readFileSync(`${out}/body-old.glb`), oldJson = JSON.parse(older.subarray(20, 20 + older.readUInt32LE(12)));
 const arms = (j) => j.accessors[0].max[0] - j.accessors[0].min[0];
 say(near(oldJson.accessors[0].min[1], 0, .01) && near(arms(oldJson), arms(json), .12), `a body from before poses stands like its reference (arms ${arms(oldJson).toFixed(2)} m apart, ${arms(json).toFixed(2)} before)`);
+say(oldJson.skins[0].joints.length === json.skins[0].joints.length && oldJson.animations.length === 7 && /^✓\s*Base mesh & rig\s*Done$/.test(await page.locator("#stages button").nth(3).innerText()), "gets the helper bones and the moves, and is still approved");
 await page.locator("#behind").click();
 await button("Approve this body").waitFor();
+await page.locator("#behind").click();
+await button("Rig this body").waitFor();
 await page.locator("#side summary", { hasText: "Pose" }).click();
 await page.locator("[data-id=p-arm]").fill("5");
 say((await state()).now.pose.arm_l === 5 && JSON.stringify((await state()).now.sliders) === shape, "and can be posed without losing its shape");
