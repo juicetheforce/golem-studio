@@ -62,7 +62,8 @@ export function body(app) {
     return Object.fromEntries(VIEWS.map((v) => [v, r.from?.[v] || (sheet?.views.includes(v) ? { name: sheet.name, i: sheet.views.indexOf(v), n: sheet.views.length } : null)]).filter(([, f]) => f));
   }
   const figure = (f) => { const c = f && cut(f.name, f.n); return c && (c.error ? c : c.figures[f.i]); };
-  const keyOf = (r = run()) => JSON.stringify([r.who, views()]);
+  const FIT = 2;      // one more whenever the fit gets better, so tries made with the one before are made again
+  const keyOf = (r = run()) => JSON.stringify([r.who, views(), FIT]);
 
   let worker = null, fitting = null;      // fitting: { project, key, step, error }
   /** Checks the views and makes the first tries, as soon as there's enough to go by. */
@@ -85,7 +86,7 @@ export function body(app) {
       refresh();
     };
     worker.onerror = (e) => { if (fitting !== mine) return; e.preventDefault(); mine.error = "The check stopped. Try again."; refresh(); };
-    worker.postMessage({ who: r.who, views: all.map(([view, { w, h, on: inside }]) => ({ view, w, h, on: inside })) });
+    worker.postMessage({ who: r.who, views: all.map(([view, { w, h, on: inside, past }]) => ({ view, w, h, on: inside, past })) });
   }
   const fresh = (r = run()) => !!r.tries && r.checked === keyOf(r);
 

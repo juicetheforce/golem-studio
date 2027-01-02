@@ -322,7 +322,9 @@ say(await page.locator("#stages [aria-current=step]").getAttribute("aria-label")
 await made("Make the body", "body");
 say(/mannequin/.test(queued.at(-1).graph.nodes.words.prompt) && !/gold armour/.test(queued.at(-1).graph.nodes.words.prompt), "the plain body is a blank mannequin, without the outfit's words");
 say(/not a suit/.test(queued.at(-1).graph.nodes.words.prompt) && !/body suit|small bun/.test(queued.at(-1).graph.nodes.words.prompt) && !/The character is a (wo)?man\./.test(queued.at(-1).graph.nodes.words.prompt), "not in a suit, and nobody guesses whose body it is");
-await click("← Back to the reference");
+await click("The words and pictures it uses");
+say(await page.locator("#behind").innerText() === "← Back to the body", "Back goes from there to the picture again");
+await page.locator("#behind").click(); await button("Use this body").waitFor(); await click("The words and pictures it uses");
 await page.getByText("A man's", { exact: true }).click();
 await shot("whose-body");
 await page.getByText("Your own words").click();
@@ -385,8 +387,14 @@ await click("Body reference"); await click("Body turnaround");
 await button("Use this body turnaround").waitFor();
 // Back through every step of the stage, up to the first stage.
 const names = [];
-for (let i = 0; i < 20 && !await page.getByText("What should change?").isVisible(); i++) { names.push((await page.locator("#behind").innerText()).replace("← Back to ", "")); await page.locator("#behind").click(); await page.waitForTimeout(300); }
-say(names.filter((n) => !/^the /.test(n)).join() === "Plain body,Side views,Back view,Front view,Edit" && names.filter((n) => n === "the reference").length === 5, `Back goes through the steps one by one (${names.join(", ")})`);
+let lit = true;
+for (let i = 0; i < 20 && !await page.getByText("What should change?").isVisible(); i++) {
+  const to = (await page.locator("#behind").innerText()).replace("← Back to ", "");
+  names.push(to); await page.locator("#behind").click(); await page.waitForTimeout(300);
+  if (!/^the /.test(to)) lit &&= await page.locator("#tools [aria-pressed=true]").getAttribute("aria-label") === to;
+}
+say(names.filter((n) => !/^the /.test(n)).join() === "Plain body,Side views,Back view,Front view,Edit" && names.every((n) => !/^the /.test(n) || n === "the tries"), `Back goes through the steps one by one (${names.join(", ")})`);
+say(lit, "and the step on screen is the one that's lit");
 say(await stageLine() === allDone, "and nothing closes on the way");
 say(await page.locator("#family").isVisible() && await button("Edit").getAttribute("aria-pressed") === "true" && await button("Go on to Turnaround").isVisible(), "Edit has the picture it all began with");
 await click("Base mesh & rig");
@@ -402,7 +410,7 @@ await shot("file-name");
 // Begun again with another character: the tries from before still open, and picking one changes nothing in the new run.
 await page.getByRole("button", { name: /^Turnaround/ }).click();
 await click("Front view");
-while (!await button("Start over").isVisible()) { await page.locator("#behind").click(); await page.waitForTimeout(200); }
+await click("The words and pictures it uses");
 await click("Start over"); await page.waitForTimeout(400);
 say(/^✓ Concept art Done\|2 Turnaround 0 of 3 done\|3 Body reference 0 of 2 done \(grey\)/.test(await stageLine()), "Start over empties both stages, and the concept art stays done");
 await click("Concept art");

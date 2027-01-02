@@ -214,7 +214,8 @@ Side views can have two. Your pictures are used together with the views you appr
 - **Use my picture as it is** makes your picture, or what's in its box, the view. Nothing is drawn.
 
 Nothing is drawn until you press **Make the …**. You get one picture, which opens when it's done. Press **Try again** for another, or write what should be
-different and press **Redraw**. The ones before it stay: **← Back to the tries** has them all. Fix what's small, and press
+different and press **Redraw**. The ones before it stay: **← Back to the tries** has them all. **The words and pictures it uses** shows
+what a view was drawn from, to change it and draw again; in Front view, **Start over** is there too. Fix what's small, and press
 **Use this …**. You can go back to any step; what you made later stays. If you try a view again there, the one you chose before stays
 in use until you press **Use this …** on the new one. At the end, **Make the base mesh** goes on to the next stage,
 and **Download** saves the five pictures.

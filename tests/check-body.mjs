@@ -34,7 +34,8 @@ function figures(bodies) {
   const on = new Uint8Array(WIDE * HIGH), k = (HIGH - 2 * MARGIN) / SIZE;
   [["front", 1, 0], ["left", 0, -1], ["back", -1, 0], ["right", 0, 1]].forEach(([view, ax, az], n) => {
     const S = builder.build(bodies[view] || bodies.all), flat = ax !== 0, q = skin(S.p, m.hi, m.hw, matrices(m, S, posed(m, S, flat ? { arm_l: -4, arm_r: -2, leg_l: 2 } : {})), m.n), at = new Float32Array(m.n * 2);
-    for (let i = 0; i < m.n; i++) { at[i * 2] = WIDE * (n + .5) / 4 + (q[i * 3] * ax + q[i * 3 + 2] * az) * k; at[i * 2 + 1] = HIGH - MARGIN - q[i * 3 + 1] * k; }
+    const aside = n || !bodies.cut ? 0 : bodies.cut;        // the first figure, with a hand past the edge of the picture
+    for (let i = 0; i < m.n; i++) { at[i * 2] = WIDE * (n + .5) / 4 - aside + (q[i * 3] * ax + q[i * 3 + 2] * az) * k; at[i * 2 + 1] = HIGH - MARGIN - q[i * 3 + 1] * k; }
     cover(at, m.idx, m.tris, WIDE, HIGH, on);
   });
   return on;
@@ -51,18 +52,22 @@ const upload = async (file, board) => {
   form.append("file", new Blob([file], { type: "image/png" }), "sheet.png");
   return (await (await fetch(`${base}/api/v1/images/upload?image_category=user&is_intermediate=false&board_id=${board}`, { method: "POST", body: form })).json()).image_name;
 };
-const pngOf = async (on) => Buffer.from(await page.evaluate(([w, h, text]) => {
+// drawn: as a model draws it, on a background that gets darker toward the edges, with light on the body that comes close to its colour.
+const pngOf = async (on, drawn) => Buffer.from(await page.evaluate(([w, h, text, drawn]) => {
   const c = Object.assign(document.createElement("canvas"), { width: w, height: h }), g = c.getContext("2d"), d = g.createImageData(w, h), on = atob(text);
-  for (let i = 0; i < w * h; i++) d.data.set(on.charCodeAt(i) ? [125, 111, 120, 255] : [200, 202, 207, 255], i * 4);
+  for (let i = 0; i < w * h; i++) {
+    const u = (2 * (i % w)) / w - 1, v = (2 * Math.floor(i / w)) / h - 1, dark = drawn ? 14 * u * u + 8 * v * v - 7 * v : 0, lit = drawn ? Math.exp(-(((((i % w) % (w / 4)) - w / 8) / 60) ** 2)) * (1 - .3 * (v + 1)) : 0;
+    d.data.set(on.charCodeAt(i) ? [125 + 85 * lit, 111 + 62 * lit, 120 + 30 * lit, 255] : [200 - dark, 202 - dark, 207 - dark, 255], i * 4);
+  }
   g.putImageData(d, 0, 0);
   return c.toDataURL("image/png").split(",")[1];
-}, [WIDE, HIGH, Buffer.from(on).toString("base64")]), "base64");
+}, [WIDE, HIGH, Buffer.from(on).toString("base64"), !!drawn]), "base64");
 
 await page.goto(base + "/studio/");
 await page.getByRole("button", { name: /^My first project/ }).click();
 await page.getByText("Start with a picture").waitFor();
 const project = new URL(page.url()).hash.replace("#project-", "");
-const good = await upload(sheet ? readFileSync(sheet) : await pngOf(figures({ all: truth })), project);
+const good = await upload(sheet ? readFileSync(sheet) : await pngOf(figures({ all: truth, cut: 30 }), true), project);
 const odd = sheet ? null : await upload(await pngOf(figures({ all: truth, back: { ...truth, sliders: { ...truth.sliders, hipw: 1.2, weight: .8 } } })), project);
 const state = async () => { await page.waitForTimeout(600); return JSON.parse(await api("GET", KEY.replace("%s", "get"))).projects[project].body; };
 const views = (name) => ({ step: "done", from: name, box: null, who: "", words: {}, kind: "blank", sets: {}, pick: { front: name, back: name, sides: name, body: name, bodies: name }, swapped: [] });
@@ -117,7 +122,7 @@ await page.locator("#behind").click();
 await page.getByText("Your reference is ready").waitFor();
 await page.waitForTimeout(1500);
 await page.getByRole("button", { name: "Base mesh & rig", exact: true }).click();
-if (!sheet) await page.getByText("The views match each other.").waitFor({ timeout: 90000 });
+if (!sheet) { await page.getByText("The views match each other.").waitFor({ timeout: 90000 }); say(true, "views match on a background that gets darker toward the edges, with light on the body and a hand past the edge"); }
 await button("Generate 3D bodies").waitFor({ timeout: 90000 });
 await page.waitForFunction(() => ![...document.querySelectorAll("button")].find((b) => b.textContent === "Generate 3D bodies")?.disabled, null, { timeout: 90000 });
 await shot("views");

@@ -142,6 +142,7 @@ export function matching(app) {
     Object.assign(run(), { from: name, box: null });
     show("front");
   }
+  const refsButton = () => button("The words and pictures it uses", toRefs, { title: "What this is drawn from. You can change it and draw again." });
   const toRefs = () => { drop(); app.go({ open: false, ref: true, edit: null, batch: null, one: null, on: firstShown(stepOf())?.name }); };
   /** Begin again with another character. The pictures made so far stay in the project. */
   function startOver() {
@@ -422,11 +423,11 @@ export function matching(app) {
   /** Whether anything was drawn or picked yet, in all or in one of the stages. */
   const begun = (stage) => { const r = sofar(); return !!r && [...Object.keys(r.sets), ...Object.keys(r.pick)].some((id) => !stage || stageAt(id) === stage); };
   const progress = (stage) => inStage(stage).map((s) => !!sofar() && !!approvedIn(sofar(), s.id));
-  /** What comes before what's on screen: the other tries of an open picture, what it was drawn from, or else the step before. */
+  /** What comes before what's on screen: the other tries of an open picture, the view whose words and pictures these are, or else the step before. */
   function behind() {
     const i = VIEW_STEPS.findIndex((s) => s.id === V.step), before = V.step === "done" ? VIEW_STEPS.at(-1) : VIEW_STEPS[i - 1];
     if (V.open && itemsOf(V.step).length > 1) return { name: "the tries", act: () => { drop(); app.go({ open: false, ref: false, edit: null, batch: null }); } };
-    if (stepOf() && !atRefs()) return { name: "the reference", act: toRefs };
+    if (atRefs() && itemsOf(V.step).length) return { name: `the ${stepOf().one}`, act: () => show(V.step) };
     return before ? { name: before.name, act: () => show(before.id) } : null;
   }
 
@@ -473,7 +474,7 @@ export function matching(app) {
     return [
       left ? [el("p", {}, `Drawing ${count(left, step.one, step.many)}. You can leave; it carries on.`), button("Cancel", () => (run().sets[step.id] || []).forEach((b) => { const s = app.theSet(b); if (s?.invoke && s.items.some((i) => !i.name && !i.over && !i.error)) app.cancel(s); }))]
         : some ? helped(el("h3", {}, "Click the one you like best"), "It doesn't have to be perfect. You can fix small things next.") : null,
-      left ? null : app.starter("views", () => `Make another ${step.one}`),
+      left ? null : [app.starter("views", () => `Make another ${step.one}`), refsButton()],
     ];
   }
 
@@ -519,7 +520,7 @@ export function matching(app) {
     const redo = button(label(), () => app.start("views", settings(step.id, ask[step.id])), { disabled: !!busy || app.sending(), title: "Draws the whole picture again. This one stays among the tries." });
     return [
       area("different", "What should be different?", ask[step.id] || "", (v) => { ask[step.id] = v; redo.textContent = label(); }, "Leave it empty for a fresh try"),
-      redo,
+      redo, refsButton(),
       !V.edit && app.message() ? el("p", { class: "note bad", role: "alert" }, app.message()) : null,
       el("h3", {}, "Fix anything small"),
       el("div", { class: "fixes" }, fixer("change", "Change or remove"), fixer("move", "Move"), fixer("from", "Take from another try"), many ? [fixer("redraw", "Redraw one view"), fixer("turn", "Turn one around")] : null),
