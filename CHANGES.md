@@ -3,6 +3,14 @@
 One section per version, newest first, in plain words. The app's Updates page shows the sections
 newer than what's installed.
 
+## 0.17.0
+- Golem Studio runs on a computer without a desktop. `--no-app` after the installer's name leaves out the app, and updates remember that. The new guide, Without a
+  desktop, goes from installing to the first picture. Nothing changes if you use the app.
+- Everything the app and the Models window do has a command: `golem-studio models sets`, `download`, `remove` and `sign-in`, and `golem-studio config` for every setting.
+- `golem-studio config stay-on yes` keeps it running after you log out, and `start-at-boot yes` starts it with the computer. Both are off unless you turn them on.
+- `golem-studio start` and `open` print the address of the studio page.
+- The installer says at the start when a system library is missing that InvokeAI needs.
+
 ## 0.15.1
 - Choose a body shows the bodies across the whole width again when you come back from Shape it. They were squeezed into the left third.
 

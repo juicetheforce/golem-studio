@@ -46,14 +46,18 @@ When something doesn't work. Back to the [README](../README.md).
   [V-prediction](MODELS.md#v-prediction-noobai-v-pred-checkpoints).
 - **InvokeAI's own settings** live in `~/golem-studio-user/invokeai/invokeai.yaml`; after editing,
   stop and start InvokeAI. The host, port, image folder, Invoke's models folder and accounts
-  (`multiuser`, off) are set by golem-studio, so changing those there has no effect. The port is `PORT` in
-  `~/golem-studio/config/golem-studio.conf`.
+  (`multiuser`, off) are set by golem-studio, so changing those there has no effect. `golem-studio config` shows and
+  changes the port (`PORT` in `~/golem-studio/config/golem-studio.conf`).
 - **The app launcher shows an old icon:** run `kbuildsycoca6 --noincremental` in a terminal, which makes
   KDE read its launcher entries again. Installers after 0.8.4 make it notice by themselves.
 - **The app won't open:** run `golem-studio app` in a terminal to see why, and `golem-studio verify`.
 - **Another computer can't reach it:** InvokeAI must be on (the app's Overview says Running), and the
   address is the one at the bottom left of the app, `http://<address>:8188/studio/`. **Verify** checks that it answers on the LAN
   address.
+
+- **It stops when the SSH connection closes:** `golem-studio config stay-on yes`
+  ([NO-DESKTOP.md](NO-DESKTOP.md#settings)).
+- **"can't reach your account's systemd":** sign in as that user directly or over SSH, not with `su` or `sudo`.
 
 ## From a terminal
 

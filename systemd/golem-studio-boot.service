@@ -1,0 +1,17 @@
+# golem-studio at boot — only for who turns it on: `golem-studio config start-at-boot yes` copies this into place
+# and enables it, and `no` removes it again. Nothing else does. golem-studio.service itself is never enabled.
+[Unit]
+Description=Start golem-studio with the computer
+
+[Service]
+Type=oneshot
+# The graphics driver can be a moment behind this account's services.
+ExecStartPre=-/usr/bin/env timeout 60 sh -c 'until nvidia-smi >/dev/null 2>&1; do sleep 2; done'
+# The same command as by hand, so a busy graphics card still holds it back.
+ExecStart=@GS_HOME@/bin/golem-studio start
+TimeoutStartSec=infinity
+# The model sync that a start leaves running outlives this.
+KillMode=process
+
+[Install]
+WantedBy=default.target

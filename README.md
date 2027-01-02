@@ -8,7 +8,7 @@ browser, on that computer or on any other one on the same network.
 **The Golem Studio app is the one place to run it:** start and stop, adding models, updates, verify,
 rollback and uninstall. The `golem-studio` commands underneath are the engine the app drives.
 
-> **Status: v0.15.1, in active development.** The design is in [PLAN.md](PLAN.md); progress
+> **Status: v0.17.0, in active development.** The design is in [PLAN.md](PLAN.md); progress
 > is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 **What it needs:** Linux with systemd, and an NVIDIA graphics card with 24 GB of memory and driver 580
@@ -20,8 +20,10 @@ Download the one file on the latest GitHub release, `golem-studio-install-<versi
 then in a terminal:
 
 ```bash
-bash ~/Downloads/golem-studio-install-0.15.1.sh
+bash ~/Downloads/golem-studio-install-0.17.0.sh
 ```
+
+On a computer without a desktop, add `--no-app` and follow [docs/NO-DESKTOP.md](docs/NO-DESKTOP.md).
 
 The same command upgrades an existing install in place. Everything else — what it downloads,
 updating, rollback, uninstalling, and rebuilding after a reformat — is in
@@ -53,8 +55,8 @@ Open **Golem Studio** from the app launcher. Launching it again while it's open 
   and quit**, **Quit and leave Invoke running**, or **Cancel**.
 - **Quitting or a crash of the app never stops InvokeAI.** Everything the app changes runs on its
   own, so it finishes even if the app closes.
-- **Nothing starts on its own.** Not InvokeAI, and not the app: it runs only from when you open it
-  until you quit it. A crash of InvokeAI leaves it off, and the app shows the last error.
+- **Nothing starts on its own,** unless you ask for it ([docs/NO-DESKTOP.md](docs/NO-DESKTOP.md#settings)). Not
+  InvokeAI, and not the app: it runs only from when you open it until you quit it. A crash of InvokeAI leaves it off, and the app shows the last error.
 
 ## From another computer
 
@@ -74,7 +76,7 @@ anything on the same network can use it while it's on, including its model manag
 | golem-studio settings: port, GPU-busy limits | `~/golem-studio/config/golem-studio.conf` | Kept by update and re-install; removed by uninstall |
 | The Golem Studio app (its own Python, Qt and icon font) | `~/golem-studio/admin/` | No: rebuilt by install |
 | The app's window size and "tray notice shown" | `~/golem-studio/config/admin.ini` | Kept by update and re-install; removed by uninstall |
-| Service unit · app launcher and its icon | `~/.config/systemd/user/golem-studio.service` · `~/.local/share/applications/golem-studio.desktop`, icon `~/golem-studio/share/golem-studio-<checksum>.svg` | Removed by uninstall |
+| Service unit (with `start-at-boot`, also `golem-studio-boot.service`) · app launcher and its icon | `~/.config/systemd/user/golem-studio.service` · `~/.local/share/applications/golem-studio.desktop`, icon `~/golem-studio/share/golem-studio-<checksum>.svg` | Removed by uninstall |
 
 The gallery lives in Invoke's database. The image files alone are all still there, but Invoke's
 gallery, boards and image details need the database in `~/golem-studio-user/invokeai/`, so keep the
@@ -89,6 +91,7 @@ two together when you back up.
   picture on the Canvas.
 - [docs/MODELS.md](docs/MODELS.md): Civitai types and base models, adding models with the app,
   how they're registered, v-pred checkpoints, deleting.
+- [docs/NO-DESKTOP.md](docs/NO-DESKTOP.md): a computer without a desktop, with everything by command.
 - [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): when something doesn't work.
 - [SETUP.md](SETUP.md): install, upgrade, update InvokeAI, uninstall, rebuild after a reformat,
   and developing.

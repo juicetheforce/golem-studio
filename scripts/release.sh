@@ -24,7 +24,7 @@ scripts/audit.py        # known vulnerabilities in them: read the report
 tree=$(mktemp -d); trap 'rm -rf "$tree"' EXIT
 git archive HEAD LICENSE install.sh uninstall.sh bin lib web systemd desktop config lock versions.env \
   app/golem_studio_admin app/qml README.md SETUP.md CHANGES.md PLAN.md \
-  docs/STUDIO.md docs/FIRST-IMAGE.md docs/MODELS.md docs/TROUBLESHOOTING.md docs/COMMANDS.md | tar -x -C "$tree"
+  docs/STUDIO.md docs/FIRST-IMAGE.md docs/MODELS.md docs/TROUBLESHOOTING.md docs/COMMANDS.md docs/NO-DESKTOP.md | tar -x -C "$tree"
 file=golem-studio-install-$GOLEM_STUDIO_VERSION.sh
 scripts/build-installer.sh "$tree" "dist/$file"
 bash "dist/$file" --check
@@ -42,6 +42,8 @@ Download \`$file\` below. It's the only file you need.
 \`\`\`
 bash ~/Downloads/$file
 \`\`\`
+
+On a computer without a desktop, add \`--no-app\`: see docs/NO-DESKTOP.md.
 
 After that, everything is in the **Golem Studio** app (app launcher): start and stop,
 updates, verify, models, rollback and uninstall. The same as commands, for troubleshooting:

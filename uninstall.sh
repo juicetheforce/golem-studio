@@ -89,10 +89,13 @@ fi
 systemctl --user stop golem-studio-smoke.service >/dev/null 2>&1 || true
 
 log "Removing the service, launcher and command"
+remove_boot_unit
 rm -f "$GS_UNIT_DIR/$GS_UNIT" "$GS_APPS_DIR/golem-studio.desktop"
 if [[ -L $GS_BIN_LINK && $(readlink "$GS_BIN_LINK") == "$GS_HOME/"* ]]; then rm -f "$GS_BIN_LINK"; fi
 systemctl --user daemon-reload 2>/dev/null || true
 systemctl --user reset-failed "$GS_UNIT" >/dev/null 2>&1 || true
+
+stop_lingering || warn "could not turn off staying on after logout; turn it off with: loginctl disable-linger $(id -un)"
 
 if [[ -f $GS_HOME/$GS_MARKER ]]; then
   log "Removing $GS_HOME"

@@ -65,7 +65,7 @@ make_release() {
   done
   mkdir -p "$rel/app" "$rel/docs"
   cp -r "$REPO/app/golem_studio_admin" "$REPO/app/qml" "$rel/app/"
-  cp "$REPO"/docs/{STUDIO,FIRST-IMAGE,MODELS,TROUBLESHOOTING,COMMANDS}.md "$rel/docs/"
+  cp "$REPO"/docs/{STUDIO,FIRST-IMAGE,MODELS,TROUBLESHOOTING,COMMANDS,NO-DESKTOP}.md "$rel/docs/"
   cp "$REPO/lock/admin.txt" "$rel/lock/"
   # The Phosphor icon font, as npm's tarball lays it out.
   mkdir -p "$BATS_TEST_TMPDIR/phpkg/package/src/regular" "$BATS_TEST_TMPDIR/phpkg/package/src/fill"

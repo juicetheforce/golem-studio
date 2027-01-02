@@ -2,6 +2,8 @@
 # golem-studio @VERSION@ — self-extracting installer. This repo's files are packed inside this file.
 #
 #   bash golem-studio-install-@VERSION@.sh                 install, or upgrade an existing install
+#   bash golem-studio-install-@VERSION@.sh --no-app        the same without the desktop app, for a computer with no
+#                                                      desktop; updates remember it, and --app adds it
 #   bash golem-studio-install-@VERSION@.sh --uninstall     remove golem-studio (keeps models, images,
 #                                                      workflows, settings; add --purge-… to delete)
 #   bash golem-studio-install-@VERSION@.sh --check         only verify this file isn't damaged
@@ -18,12 +20,14 @@ trap 'if [[ -n $TMP_DIR ]]; then rm -rf "$TMP_DIR"; fi' EXIT
 die() { printf 'golem-studio installer: %s\n' "$*" >&2; exit 1; }
 
 main() {
-  local mode=install
+  local mode=install app=""
   case ${1:-} in
     "") ;;
     --check) mode=check ;;
+    --no-app) app=no ;;
+    --app) app=yes ;;
     --uninstall) mode=uninstall; shift ;;
-    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "unknown option: $1 (see --help)" ;;
   esac
   [[ $mode == uninstall ]] || (( $# <= 1 )) || die "unexpected arguments: $* (see --help)"
@@ -49,7 +53,7 @@ main() {
     "$tmp/golem-studio-$VERSION/uninstall.sh" "$@"
   else
     # install.sh keeps a copy of this file, so a later version can go back to it.
-    GOLEM_STUDIO_INSTALLER=$self "$tmp/golem-studio-$VERSION/install.sh"
+    GOLEM_STUDIO_INSTALLER=$self GOLEM_STUDIO_APP=$app "$tmp/golem-studio-$VERSION/install.sh"
   fi
 }
 
