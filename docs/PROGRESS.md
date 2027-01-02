@@ -1,6 +1,6 @@
 # golem-studio progress (handoff)
 
-Last updated 2027-01-01 (0.9.0 passed on the host; 0.9.1 passed too; 0.10.0 is out; 0.11.0 is out; 0.12.0 is out; 0.13.0 is out; 0.14.0 is built and comes before the rest of the full test). The host is the computer that runs Golem Studio. Up to 0.5.0 the
+Last updated 2027-01-01 (0.9.0 passed on the host; 0.9.1 passed too; 0.10.0 is out; 0.11.0 is out; 0.12.0 is out; 0.13.0 is out; 0.14.0 is out; 0.14.1 is built and comes before the rest of the full test). The host is the computer that runs Golem Studio. Up to 0.5.0 the
 project had another name; older entries below use the new one throughout. The full design is in [PLAN.md](../PLAN.md); how
 to use it is in [README.md](../README.md) and its guides in this folder (STUDIO, FIRST-IMAGE, MODELS,
 TROUBLESHOOTING, COMMANDS); installing and rebuilding are in [SETUP.md](../SETUP.md). Working rules
@@ -166,7 +166,10 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
 - **0.14.0**, built 2027-01-02, from those findings (PLAN.md §18): stages with the names studios use; a turnaround that follows the person's own
   pictures, one picture at a time; an Edit that really changes the painted part (22 drawings on the host); Keep on the picture; a way back to
   tries that are still being drawn. To check on the host: a back view with a picture of the back, **Redraw** with words, **Side views**, and then all the
-  way to an approved body. The words for a side or body picture of one's own, and for **Redraw**, haven't drawn anything on a graphics card yet.
+  way to an approved body. On the host the back view with a picture of the back came out very well, also with words for **Redraw**.
+- **0.14.1**, built 2027-01-02: on the host both side views faced the same way, because the words never said which way they should. Now they do (8 drawings on the
+  host, 12 figures out of 12 right), and **Turn one around** mirrors one that doesn't (PLAN.md §18). To check on the host: **Side views**, and then
+  **Body turnaround**, whose words changed the same way and haven't drawn anything yet.
 - Asked for by the maintainer, to plan first: installing and running it on a computer without a desktop, with everything the app does from the command
   line. Missing so far: leaving out the app when installing, staying on after logging out and starting at boot (only for who chooses it; the default stays
   as it is), downloading the page's models and signing in to Hugging Face, changing settings, and printing the address.

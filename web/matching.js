@@ -6,10 +6,10 @@
 //
 // `app` is what studio.js lends: its state (S and V), its tools and its small elements. What has to last is the run, in
 // S.projects[<project>].views: { id, step, from, box, who, left, right, words, kind, sets: step → [batch], pick: step → picture, swapped: [picture],
-// mine: step → [picture with small fixes that was put aside for another], used: step → true once its picture was approved,
+// mine: step → [picture with small fixes that was put aside for another], used: step → the picture that was approved,
 // refs: step → [the person's own pictures to go by], boxes: step → picture → box, ask: step → what should be different,
 // due: step → the batch that opens by itself when it's drawn }. The front view keeps its reference in `from` and `box`.
-import { VIEW_STEPS, BODIES, viewRequest, viewSides, viewWords, ERASE_REQUEST } from "./recipes.js";
+import { VIEW_STEPS, BODIES, PROFILE,viewRequest, viewSides, viewWords, ERASE_REQUEST } from "./recipes.js";
 import { $, el, upload, words as count } from "./base.js";
 import * as eye from "./view.js";
 import * as fix from "./fixes.js";
@@ -250,7 +250,7 @@ export function matching(app) {
   });
   function redraw() {
     const p = app.current(), step = stepOf(), all = viewsOf(p, step), w = 1 / all.length, front = step.id === "front" ? p : approved(step.id === "bodies" ? "body" : "front");
-    const where = { Front: "from directly in front", Back: "from directly behind, facing away from the camera", "Left side": "from the character's left side in full profile", "Right side": "from the character's right side in full profile" }[all[nth()]];
+    const where = { Front: "from directly in front", Back: "from directly behind, facing away from the camera", ...PROFILE }[all[nth()]];
     const back = step.id === "sides" ? approved("back") : null, whole = (q) => q && { name: q.name, width: q.width, height: q.height, box: { x_min: 0, y_min: 0, x_max: q.width, y_max: q.height } };
     const place = [nth() * w, 0, w, p.height / p.width];
     const here = staying();
@@ -268,6 +268,13 @@ export function matching(app) {
       });
     });
   }
+
+  /** Mirror one figure of the picture, for a side view that faces the wrong way. */
+  const turn = (i) => busyWith("Turning it around…", async () => {
+    const img = full(app.current());
+    if (!img) throw new Error("The picture is still loading. Try again in a moment.");
+    await saveNew(fix.turned(img, i, viewsOf(app.current()).length), `Turned around: ${viewsOf(app.current())[i].toLowerCase()}`);
+  });
 
   function edit(id) {
     const on = V.edit === id ? null : id;
@@ -474,6 +481,7 @@ export function matching(app) {
     move: "M12 3v18M3 12h18M12 3 9 6M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3",
     from: "M5 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM17 7h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-1M6 10h5M9 8l2 2-2 2",
     redraw: "M20 12a8 8 0 1 1-2.5-5.8M20 3v4h-4",
+    turn: "M12 3v18M9 7v10H3L9 7ZM15 7v10h6L15 7Z",
   };
   function fixer(id, label) {
     const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path");
@@ -493,6 +501,8 @@ export function matching(app) {
         el("div", { class: "pictures" }, others.map((q, i) => button(el("img", { src: q.thumb, alt: "" }), () => { donor = q.name; app.setMarks(p.name, []); app.setMode("paint"); app.render(); }, { "aria-pressed": String(donor === q.name), "aria-label": `Try ${i + 1}` }))),
         donor ? pair(button("Keep it", takePart, { disabled: !painted }), button("Start over", () => { app.setMarks(p.name, []); app.render(); }, { disabled: !painted })) : null];
     }
+    if (V.edit === "turn") return [helped(el("h3", {}, "Which one faces the wrong way?"), "It's mirrored, so nothing is drawn again. The left side should face left, and the right side should face right."),
+      el("div", { class: "pair" }, viewsOf(p, step).map((v, i) => (/side/.test(v) ? button(v, () => turn(i)) : null)))];
     if (V.edit === "redraw") {
       const all = viewsOf(p, step);
       return [el("h3", {}, "Which view?"), el("div", { class: "pair" }, all.map((v, i) => button(v, () => { chosen[V.step] = i; app.render(); }, { "aria-pressed": String(nth() === i) }))),
@@ -511,7 +521,7 @@ export function matching(app) {
       redo,
       !V.edit && app.message() ? el("p", { class: "note bad", role: "alert" }, app.message()) : null,
       el("h3", {}, "Fix anything small"),
-      el("div", { class: "fixes" }, fixer("change", "Change or remove"), fixer("move", "Move"), fixer("from", "Take from another try"), many ? fixer("redraw", "Redraw one view") : null),
+      el("div", { class: "fixes" }, fixer("change", "Change or remove"), fixer("move", "Move"), fixer("from", "Take from another try"), many ? [fixer("redraw", "Redraw one view"), fixer("turn", "Turn one around")] : null),
       busy ? el("p", { role: "status" }, busy) : open ? el("div", { class: "panel" }, open) : null,
       many ? helped(button("Swap the two sides", swap), "For when the picture named “Left side” really shows the character's right side.") : null,
       gap === null || gap === undefined ? null : el("p", { class: "why" }, gap < 0.1 ? "All figures are the same height." : `The heights differ by ${gap}%.`),
