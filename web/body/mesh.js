@@ -104,15 +104,36 @@ function weigh(N, each, m) {
   return { si, sw };
 }
 
-/** Splits the skin of the trunk once more: ribs, back and belly need points closer together to show fine forms. */
+// How far apart two points of the skin may be, in millimetres on a body of average height, so muscles and bones can show under it.
+const CLOSE = [[/^(pelvis|spine|clavicle|neck)/, 8], [/^(upperarm|lowerarm)/, 8.5], [/^(thigh|calf)/, 11]];
+/** Splits the long edges of trunk, arms and legs until the points are close enough. Hands, feet and head have theirs close already. */
 function denser(m) {
-  const n = m.body, I = m.idx, trunk = m.bones.map((b) => /^(pelvis|spine|clavicle|neck)/.test(b)), on = new Uint8Array(n);
-  for (let i = 0; i < n; i++) { let w = 0; for (let z = 0; z < 4; z++) if (trunk[m.si[i * 4 + z]]) w += m.sw[i * 4 + z]; on[i] = w > 32767 ? 1 : 0; }
-  const ends = [], ids = new Map(), key = (a, b) => (a < b ? a * n + b : b * n + a), idx = [];
-  for (let i = 0; i < m.bodyTris * 3; i += 3) {
-    if (!on[I[i]] || !on[I[i + 1]] || !on[I[i + 2]]) continue;
-    for (let k = 0; k < 3; k++) { const a = I[i + k], b = I[i + ((k + 1) % 3)]; if (!ids.has(key(a, b))) { ids.set(key(a, b), n + ends.length); ends.push([a, b]); } }
+  const place = m.bones.map((b) => CLOSE.findIndex(([r]) => r.test(b)));
+  for (let round = 0; round < 3; round++) {
+    const n = m.body, far = new Float32Array(n);      // how long an edge at a point may be; 0: as it is
+    for (let i = 0; i < n; i++) {
+      const w = [0, 0, 0];
+      for (let z = 0; z < 4; z++) if (place[m.si[i * 4 + z]] >= 0) w[place[m.si[i * 4 + z]]] += m.sw[i * 4 + z];
+      const o = w.indexOf(Math.max(...w));
+      if (w[0] + w[1] + w[2] > 32767) far[i] = CLOSE[o][1] / 100;      // in decimetres, like the data
+    }
+    const both = Object.values(m.who).map((b) => m.fine(b.base)), count = m.body;
+    const long = (a, b) => far[a] > 0 && far[b] > 0 && both.some((p) => Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]) > Math.max(far[a], far[b]));
+    split(m, long);
+    if (m.body === count) break;
   }
+  return m;
+}
+/** Puts a point on every edge that asks for one. It lies on the curve the skin has there, so a split face gets round and not flat. */
+function split(m, long) {
+  const n = m.body, I = m.idx, old = { idx: I, tris: m.bodyTris };
+  const ends = [], ids = new Map(), key = (a, b) => (a < b ? a * n + b : b * n + a), idx = [];
+  for (let i = 0; i < m.bodyTris * 3; i += 3) for (let k = 0; k < 3; k++) {
+    const a = I[i + k], b = I[i + ((k + 1) % 3)];
+    if (ids.has(key(a, b))) continue;
+    if (long(a, b)) { ids.set(key(a, b), n + ends.length); ends.push([a, b]); }
+  }
+  if (!ends.length) return m;
   for (let i = 0; i < m.bodyTris * 3; i += 3) {
     let t = [I[i], I[i + 1], I[i + 2]], e = t.map((a, k) => ids.get(key(a, t[(k + 1) % 3])));
     const split = e.filter((x) => x !== undefined).length;
@@ -130,7 +151,12 @@ function denser(m) {
     const f = first(p), o = new Float32Array(N * 3);
     o.set(f.subarray(0, n * 3));
     o.set(f.subarray(n * 3), body * 3);
-    ends.forEach(([a, b], q) => { for (let k = 0; k < 3; k++) o[(n + q) * 3 + k] = (f[a * 3 + k] + f[b * 3 + k]) / 2; });
+    const out = normals(old, f);
+    ends.forEach(([a, b], q) => {
+      const x = f[b * 3] - f[a * 3], y = f[b * 3 + 1] - f[a * 3 + 1], z = f[b * 3 + 2] - f[a * 3 + 2], limit = Math.hypot(x, y, z) * .8;
+      const A = Math.max(-limit, Math.min(limit, x * out[a * 3] + y * out[a * 3 + 1] + z * out[a * 3 + 2])), B = -Math.max(-limit, Math.min(limit, x * out[b * 3] + y * out[b * 3 + 1] + z * out[b * 3 + 2]));
+      for (let k = 0; k < 3; k++) o[(n + q) * 3 + k] = (f[a * 3 + k] + f[b * 3 + k]) / 2 - (A * out[a * 3 + k] + B * out[b * 3 + k]) / 8;
+    });
     return o;
   };
   return Object.assign(m, { n: N, body, idx: new Uint32Array(idx), tris: idx.length / 3, bodyTris, si, sw, fine });

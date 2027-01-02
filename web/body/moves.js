@@ -1,7 +1,7 @@
 // Ready-made moves on any body: Mesh2Motion's human clips (CC0), packed by scripts/body-moves.mjs. They were made on another body,
 // standing with its arms straight out, so every bone first gets the turn from this body's rest to theirs.
 import * as T from "../three/three.module.js";
-import { Rig, turn } from "./mesh.js";
+import { Rig, ease } from "./mesh.js";
 
 const V3 = T.Vector3, Q = T.Quaternion;
 /** The moves on the page: [name, clip]. */
@@ -30,6 +30,18 @@ function toTheirs(m, s) {
   return out;
 }
 
+const LIFT = 34;      // degrees a shoulder goes up with an arm that's straight up
+/** A raised arm takes its shoulder along, as it does on a person: most clips only turn the arm, and the shoulder caves in. */
+function raise(m, s, r) {
+  const chest = r.w[m.at.spine_03], back = chest.clone().invert(), front = new V3(0, 0, 1).applyQuaternion(chest);
+  for (const [h, way] of [["l", 1], ["r", -1]]) {
+    const at = (b) => m.at[b + h], dir = (a, b) => s.head[at(b)].clone().sub(s.head[at(a)]).normalize();
+    const arm = dir("upperarm_", "lowerarm_").applyQuaternion(r.w[at("upperarm_")]).applyQuaternion(back), rest = dir("clavicle_", "upperarm_"), now = rest.clone().applyQuaternion(r.w[at("clavicle_")]).applyQuaternion(back);
+    const high = (Math.acos(Math.max(-1, Math.min(1, -arm.y))) * 180) / Math.PI, own = ((Math.asin(now.y) - Math.asin(rest.y)) * 180) / Math.PI, more = LIFT * ease((high - 45) / 125) - Math.max(0, own);
+    if (more > 0) r.w[at("clavicle_")].premultiply(new Q().setFromAxisAngle(front, (way * more * Math.PI) / 180));
+  }
+}
+
 /** The body at time t (0 to 1) of a clip, as a Rig. */
 export function pose(m, s, clip, t) {
   const r = new Rig(m, s), theirs = (s.toTheirs ??= toTheirs(m, s)), { clips, data: D, rest } = m.moves, c = clips[clip], N = m.bones.length, wide = N * 4 + 4;
@@ -37,6 +49,7 @@ export function pose(m, s, clip, t) {
   const turned = (i) => new Q(D[i] / 32767, D[i + 1] / 32767, D[i + 2] / 32767, D[i + 3] / 32767).normalize(), number = (i) => (D[o + N * 4 + i] * (1 - k) + D[o + wide + N * 4 + i] * k) / 4000;
   m.bones.forEach((_, i) => r.w[i].copy(turned(o + i * 4).slerp(turned(o + wide + i * 4), k)).multiply(theirs[i]));
   r.w[0].identity();
+  raise(m, s, r);
   r.local();
   // As far off the ground as in the clip, at this body's size.
   const size = s.head[m.at.thigh_l].y / rest[m.at.thigh_l].y;
@@ -51,18 +64,4 @@ export function span(m, s, clip) {
   let high = 0, wide = 0;
   for (let i = 0; i < 24; i++) for (const p of pose(m, s, clip, i / 24).places()) { high = Math.max(high, p.y); wide = Math.max(wide, Math.abs(p.x), Math.abs(p.z)); }
   return { high: high + .12, wide: wide * 2 + .3 };
-}
-
-/** Standing with the arms and legs a little out, so a pull reaches every side of them. */
-export function standing(m, s) {
-  const r = new Rig(m, s);
-  for (const [h, out] of [["l", 1], ["r", -1]]) {
-    r.set("upperarm_" + h, turn("z", -3 * out));
-    r.set("thigh_" + h, turn("z", -2 * out));
-    r.set("foot_" + h, turn("z", 2 * out));
-  }
-  r.world();
-  const now = r.places();
-  r.move.y -= Math.min(...SOLES.map((b) => now[m.at[b]].y - s.head[m.at[b]].y));
-  return r;
 }

@@ -118,7 +118,9 @@ The base mesh is the plain 3D body that everything else is built on. The rig is 
 
    ![Shaping the body](guide/6-shape.jpg)
 
-   - Not sure what's wrong? Press **Pick a part**, click the part that bothers you, and choose from a few versions of it.
+   - Start with the muscles: open **Muscles** and pull **Definition** until it's as smooth or as cut as your character.
+   - Not sure what's wrong? Press **Pick a part**, click the part that bothers you, and choose from a few versions of it. Its muscles are right under them.
+   - Does it stand another way than your drawing? Open **Pose** and press **Match the reference**, or press **Joints** and drag an elbow or a knee.
    - An outline is off? **Points** pulls it in or out. **Lock points** keeps what's right in its place.
    - Want to push it around by hand? **Grab skin**.
    - Want a number to turn? The sliders are in groups below.

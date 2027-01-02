@@ -8,7 +8,9 @@ import { el, fill } from "../base.js";
 import * as eye from "../view.js";
 import { SLIDERS } from "./mesh.js";
 import { DETAIL_NAMES } from "./points.js";
-import { PARTS_OF, GROUPS, MAX_DETAIL, versionsOf, withVersion } from "./parts.js";
+import { MUSCLES } from "./muscles.js";
+import { APOSE, TURNS, baked, poseOf } from "./pose.js";
+import { BONES, PARTS_OF, GROUPS, INSIDE, MAX_DETAIL, UNDER, leastOf, versionsOf, withVersion } from "./parts.js";
 import { figures } from "./views.js";
 import { MOVES } from "./moves.js";
 import { SIZE, plain } from "./shape.js";
@@ -19,7 +21,7 @@ import * as data from "./data.js";
 
 const VIEWS = ["front", "left", "back", "right"], LABEL = { front: "Front", left: "Left", back: "Back", right: "Right" };
 const STEPS = [["views", "Reference", "Check that it matches"], ["tries", "Choose a body", "Pick one to start from"], ["shape", "Shape it", "Change anything"], ["done", "Approve", "Save the body"]];
-const TOOLS = [["part", "Pick a part", "Click the part that bothers you and pick from a few versions of it."], ["points", "Points", "Drag a point in or out. Turn the body to reach the others."], ["grab", "Grab skin", "Grab the skin anywhere and pull. Both sides follow."]];
+const TOOLS = [["part", "Pick a part", "Click the part that bothers you and pick from a few versions of it."], ["points", "Points", "Drag a point in or out. Turn the body to reach the others."], ["grab", "Grab skin", "Grab the skin anywhere and pull. Both sides follow."], ["joints", "Joints", "Drag an elbow, wrist, knee or ankle to change how the body stands. It keeps its shape."]];
 const clone = (x) => structuredClone(x), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export function body(app) {
@@ -62,7 +64,9 @@ export function body(app) {
     return Object.fromEntries(VIEWS.map((v) => [v, r.from?.[v] || (sheet?.views.includes(v) ? { name: sheet.name, i: sheet.views.indexOf(v), n: sheet.views.length } : null)]).filter(([, f]) => f));
   }
   const figure = (f) => { const c = f && cut(f.name, f.n); return c && (c.error ? c : c.figures[f.i]); };
-  const FIT = 2;      // one more whenever the fit gets better, so tries made with the one before are made again
+  /** Whether there's a drawn figure to go by. */
+  const drawn = () => Object.values(views()).some((f) => figure(f)?.on);
+  const FIT = 3;    // one more whenever the fit gets better, so tries made with the one before are made again
   const keyOf = (r = run()) => JSON.stringify([r.who, views(), FIT]);
 
   let worker = null, fitting = null;      // fitting: { project, key, step, error }
@@ -116,7 +120,9 @@ export function body(app) {
     }).catch((e) => { broken = /WebGL|context/i.test(e.message) ? "This browser can't show 3D here. Turn on hardware acceleration in its settings, or use another browser." : e.message; })
       .finally(() => { loading = null; app.render(); });
   }
-  const shownBody = () => { const r = run(); return V.step === "done" ? r.done : before ? r.start : r.now; };
+  /** A body from before poses were kept stands as its reference does. */
+  const settled = (b, r) => (b && !b.pose ? { ...b, pose: poseOf(r.places) || { ...APOSE } } : b);
+  const shownBody = () => { const r = run(); if (r.now && !r.now.pose) r.now = settled(r.now, r); if (r.start && !r.start.pose) r.start = settled(r.start, r); if (r.done && !r.done.pose) r.done = settled(r.done, r); return V.step === "done" ? r.done : before ? r.start : r.now; };
   let seen = null;
   function paint(quick = false) {
     const b = shownBody();
@@ -190,7 +196,7 @@ export function body(app) {
     app.perform(put(now, "done"), put(was, "shape"));
   }
   function save() {
-    const b = run().done, name = app.projectName() || "Character", S3 = stage.builder.build(b), file = new Blob([glbOf(m, S3, { scale: b.tall / SIZE, name: `${name} body` })], { type: "model/gltf-binary" }), href = URL.createObjectURL(file);
+    const b = shownBody(), name = app.projectName() || "Character", S3 = baked(m, stage.builder.build(b), b.pose), file = new Blob([glbOf(m, S3, { scale: b.tall / SIZE, name: `${name} body` })], { type: "model/gltf-binary" }), href = URL.createObjectURL(file);
     const a = el("a", { href, download: `${name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").toLowerCase() || "character"}-body.glb` });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(href), 60000);
@@ -240,7 +246,7 @@ export function body(app) {
   function triesView() {
     const r = run(), ready = Object.values(views()).map((f) => !!figure(f));       // the pictures may still be loading
     once(work, "work", JSON.stringify(["tries", app.project, r.checked, !!stage, ready]), () => {
-      const aims = [0, Math.PI / 2, Math.PI].map((a) => Stage.whole(a)), W = 340, H = 480, list = [...r.tries.map((t) => ({ ...plain(r.who), sliders: t.sliders, points: t.points })), plain(r.who)], pics = shot(list, W, H, aims, "try");
+      const aims = [0, Math.PI / 2, Math.PI].map((a) => Stage.whole(a)), W = 340, H = 480, list = [...r.tries.map((t) => ({ ...plain(r.who), sliders: t.sliders, points: t.points, details: t.details || {}, pose: poseOf(t.places) || plain(r.who).pose })), { ...plain(r.who), pose: poseOf(r.tries[0].places) || plain(r.who).pose }], pics = shot(list, W, H, aims, "try");
       const drawn = el("canvas", { width: W * 3, height: H }), g = drawn.getContext("2d"), all = views();
       ["front", all.left ? "left" : "right", "back"].forEach((v, i) => {
         const f = figure(all[v]);
@@ -313,10 +319,11 @@ export function body(app) {
 
   const range = (label, id, lo, hi, step, value, oninput, more = {}) => el("label", { class: "slide", title: more.title }, label, el("input", { type: "range", min: lo, max: hi, step, value, "data-id": id, ...more, oninput }));
   /** A slider of the body: what it shows, and what a move of it changes. */
-  function slide(label, id, lo, hi, read, write) {
+  function slide(label, id, lo, hi, read, write, ofPart = false) {
     const i = el("input", { type: "range", min: lo, max: hi, step: .01, value: read(run().now), "data-id": id });
-    i.addEventListener("input", () => { if (!change) { if (stage.moving && tool === "points") play(null); begin(); part = pick = base = null; } live(write(clone(run().now), +i.value), true); });
-    i.addEventListener("change", done);
+    i.addEventListener("input", () => { if (!change) { if (stage.moving && tool === "points") play(null); begin(); pick = null; if (!ofPart) part = base = null; } live(write(clone(run().now), +i.value), true); });
+    // The part stays open with a slider of its own, and its versions start from the body as it is now.
+    i.addEventListener("change", () => { if (change && ofPart && part) { base = run().now; cards = null; chosen++; } done(); });
     inputs.push([i, read]);
     return el("label", { class: "slide" }, label, i);
   }
@@ -352,22 +359,57 @@ export function body(app) {
       paint();
     }
     return [
-      el("div", { class: "stack" }, el("h3", {}, "Shape with"), el("div", { class: "row" }, TOOLS.map(([id, name, help]) => pressed(name, id, tool === id, () => { tool = id; letGo(); if (stage.moving) stage.move(null); stage.locking = false; refresh(); }, { title: help })))),
-      tool === "part" && !part ? el("div", { class: "stack" }, el("p", {}, "Click the part you want to change."), el("div", { class: "row small" }, parts.map(([id, [name]]) => button(name, () => choosePart(id), { "data-id": "part-" + id })))) : null,
-      tool === "part" && part ? el("div", { class: "stack" }, el("div", { class: "row" }, el("h3", {}, PARTS_OF[part][0]), el("span", { class: "sp" }), button("Another part", () => { letGo(); refresh(); })),
+      el("div", { class: "stack" }, el("h3", {}, "Shape with"), el("div", { class: "row" }, TOOLS.map(([id, name, help]) => pressed(name, id, tool === id, () => { tool = id; if (id === "joints") open = "Pose"; letGo(); if (stage.moving) stage.move(null); stage.locking = false; refresh(); }, { title: help })))),
+      tool === "part" ? el("div", { class: "pick-part" }, helped(el("label", { htmlFor: "part" }, "Part"), "Choose it here, or click it on the body."),
+        el("select", { id: "part", "data-id": "which", onchange: (e) => { if (e.target.value) choosePart(e.target.value); else { letGo(); refresh(); } } },
+          [["", ["Choose a part"]], ...parts].map(([id, [name]]) => el("option", { value: id, selected: id === (part || "") }, name)))) : null,
+      tool === "part" && part ? el("div", { class: "stack" },
         el("div", { class: "takes" }, ["As it was", ...versionsOf(part, who).map(([n]) => n)].map((n, i) => pressed([cards[i], el("span", {}, n)], "v-" + n, i ? pick === n : !pick, () => pickVersion(i ? n : null)))),
-        pick ? muchSlider() : null) : null,
+        pick ? muchSlider() : null,
+        had(INSIDE[part] || [], who).map((k) => under(k, undefined, "q-", true))) : null,
       tool === "points" ? el("div", { class: "stack" }, range("Reach", "reach", 3, 28, .5, stage.reach, (e) => { stage.reach = +e.target.value; }, { title: "How far around a point the body follows when you pull it" }),
         el("div", { class: "row" }, pressed("Lock points", "lock", stage.locking, () => { stage.locking = !stage.locking; refresh(); }, { title: "Turn this on, then click the points that have to stay where they are" }),
           Object.keys(r.now.lock).length ? button("Unlock all", () => edit((b) => ({ ...b, lock: {} }))) : null)) : null,
       tool === "grab" ? range("Size", "size", 3, 20, .5, stage.size, (e) => { stage.size = +e.target.value; }, { title: "How much skin comes along" }) : null,
       el("div", {}, GROUPS.map(([name, , keysFor]) => group(name, [name === "Build" ? height() : null, keysFor(who).map((k) => slide(SLIDERS[k][0], k, SLIDERS[k][1], SLIDERS[k][2], (b) => b.sliders[k] || 0, (b, v) => { b.sliders[k] = v; return b; }))])),
-        group("Bones and muscles under the skin", DETAIL_NAMES.map(([k, name]) => slide(name, "d-" + k, 0, MAX_DETAIL, (b) => b.details[k] || 0, (b, v) => { b.details[k] = v; return b; })))),
+        group("Muscles", [helped(under("definition", "Definition"), "From smooth to cut. It brings out every muscle at once; the sliders below change one at a time."), UNDER.map(([name, keys]) => [el("h4", {}, name), ...had(keys, who).map((k) => under(k))])]),
+        group("Bones", BONES.map((k) => under(k))),
+        group("Pose", poseGroup())),
       el("div", { class: "stack" }, el("h3", {}, "Versions"), el("div", { class: "row" }, button("Keep this one", keep, { disabled: before }), pressed("Show the first try", "before", before, () => { before = !before; refresh(); }, { disabled: !r.start })),
         r.kept.length ? el("div", { class: "takes kept" }, shot(r.kept.map((k) => k.b), 110, 220, [Stage.whole(.3)], "kept").map((c, i) => el("div", {}, button([c, el("span", {}, r.kept[i].name)], () => { const b = clone(r.kept[i].b); edit(() => b); letGo(); refresh(); }, { title: "Go back to this one" }),
           button("×", () => { const was = r.kept; set(app.project, { kept: was.filter((_, n) => n !== i) }, { kept: was }); }, { class: "x", "aria-label": `Remove ${r.kept[i].name}` })))) : null),
       button("Approve this body", approve, { class: "main", disabled: before }),
     ];
+  }
+  /** A slider for what lies under the skin. */
+  const under = (k, name = MUSCLES[k]?.[0] || DETAIL_NAMES[k], id = "d-", ofPart = false) => slide(name, id + k, leastOf(k), MAX_DETAIL, (b) => b.details[k] || 0, (b, v) => { b.details[k] = v; return b; }, ofPart);
+  /** Those of these muscles that this kind of body has. */
+  const had = (keys, who) => keys.filter((k) => !MUSCLES[k]?.[4] || MUSCLES[k][4] === who);
+  /** How it stands. The sliders turn both sides, or only one. */
+  function poseGroup() {
+    const sides = stage.sides, h = sides === "r" ? "r" : "l", can = drawn();
+    return [
+      el("div", { class: "row small" }, [["both", "Both sides"], ["l", "Left"], ["r", "Right"]].map(([id, name]) => pressed(name, "side-" + id, sides === id, () => { stage.sides = id; refresh(); }))),
+      TURNS.map(([k, name, lo, hi]) => slide(name, "p-" + k, lo, hi, (b) => b.pose?.[`${k}_${h}`] || 0, (b, v) => { b.pose = { ...b.pose, ...Object.fromEntries((sides === "both" ? ["l", "r"] : [h]).map((s) => [`${k}_${s}`, Math.round(v * 10) / 10])) }; return b; })),
+      el("div", { class: "row small" }, can ? button(matching ? "Matching…" : "Match the reference", matchPose, { disabled: !!matching, title: "Finds how the figures in your reference stand, and lets the body stand like that. Its shape stays." }) : null,
+        button("A-pose", () => { letGo(); edit((b) => ({ ...b, pose: { ...APOSE } })); }, { title: "Arms nearly straight and away from the body" }))];
+  }
+  /** Finds the pose of the drawn figures again for the body as it is now. */
+  let matching = null;
+  function matchPose() {
+    const id = app.project, r = run(), all = Object.entries(views()).map(([view, f]) => [view, figure(f), f]).filter(([, f]) => f?.on);
+    if (!all.length) return;
+    const mine = (matching = new Worker(new URL("./worker.js", import.meta.url), { type: "module" })), over = () => { mine.terminate(); if (matching === mine) matching = null; };
+    mine.onmessage = ({ data: d }) => {
+      over();
+      const to = S().projects[id]?.body;
+      if (d.places && to?.now && app.project === id && V.tool === "body" && V.step === "shape") { letGo(); const was = { now: to.now, places: to.places }, places = Object.fromEntries(all.filter(([v]) => d.places[v]).map(([v, , f]) => [v, { ...d.places[v], of: source(f) }])); set(id, { now: { ...to.now, pose: poseOf(places) }, places }, was); }
+      else if (d.error) app.fail(new Error(d.error));
+      refresh();
+    };
+    mine.onerror = (e) => { e.preventDefault(); over(); app.fail(new Error("Matching stopped. Try again.")); refresh(); };
+    mine.postMessage({ who: r.now.who, sliders: r.now.sliders, views: all.map(([view, { w, h, on: inside, past }]) => ({ view, w, h, on: inside, past })) });
+    refresh();
   }
   /** How strong the picked version is. */
   function muchSlider() {
@@ -386,7 +428,7 @@ export function body(app) {
   /** The side of the page. It stays the same element, so nothing under the pointer is swapped while it's used. */
   function side() {
     const r = run(), b = V.step === "done" ? r.done : r.now;
-    const key = JSON.stringify([app.project, V.step, r.who, !!stage, broken, V.step === "views" ? [views(), app.ownViews(), r.checked, tallNow(), fitting?.project === app.project && [fitting.step, fitting.error]] : V.step === "shape" ? [tool, part, pick, before, stage?.locking, r.now?.who, r.kept, !!r.start, Object.keys(r.now?.lock || {}).length > 0, part && chosen] : ""]);
+    const key = JSON.stringify([app.project, V.step, r.who, !!stage, broken, V.step === "views" ? [views(), app.ownViews(), r.checked, tallNow(), fitting?.project === app.project && [fitting.step, fitting.error]] : V.step === "shape" ? [tool, part, pick, before, stage?.locking, stage?.sides, !!matching, drawn(), r.now?.who, r.kept, !!r.start, Object.keys(r.now?.lock || {}).length > 0, part && chosen] : ""]);
     once(sideBox, "side", key, { views: sideViews, tries: sideTries, shape: () => (stage ? sideShape() : []), done: sideDone }[V.step]);
     if (V.step === "shape" && b && !change) { for (const [i, read] of inputs) i.value = read(b); const t = sideBox.querySelector("[data-id=tall]"); if (t && t !== document.activeElement) t.value = Math.round(b.tall * 100); }
     return sideBox;

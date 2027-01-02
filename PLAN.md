@@ -9,7 +9,7 @@ Status: **v0.2.0 (InvokeAI) released and proven on the host and from another com
 Admin app (§16) released as 0.3.0 and passed on the host (2026-09-28). Model import
 (docs/IMPORT-PLAN.md), the docs restructure and the app icon released as 0.4.0 and passed on the
 host (2026-09-28). 0.6.0 moved to InvokeAI 7 and the new name and passed on the host (2026-12-29).
-0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the host; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8); 0.9.1 makes the docs and labels general; 0.10.0 adds Matching views (§18); 0.11.0 adds the Body step (§19); 0.12.0 puts tasks inside projects, 0.13.0 puts the work in stages, and 0.14.0 gives those the names studios use and lets the turnaround follow the person's own pictures, 0.14.1 makes the side views face the right way, 0.14.2 draws the plain body without a suit (§18), and 0.14.3 cuts the views for the base mesh out whole (§19).
+0.7.0 added the studio page (§17); 0.8.0 replaces it with the one-picture screen (§18) and passed on the host; 0.8.2 to 0.8.7 add to it; 0.9.0 adds the update button (§8); 0.9.1 makes the docs and labels general; 0.10.0 adds Matching views (§18); 0.11.0 adds the Body step (§19); 0.12.0 puts tasks inside projects, 0.13.0 puts the work in stages, and 0.14.0 gives those the names studios use and lets the turnaround follow the person's own pictures, 0.14.1 makes the side views face the right way, 0.14.2 draws the plain body without a suit (§18), 0.14.3 cuts the views for the base mesh out whole, and 0.15.0 adds muscles and a pose (§19).
 Short progress note: [docs/PROGRESS.md](docs/PROGRESS.md).
 Researched 2026-09-27; the versions in §3 were checked again on 2026-12-29.
 
@@ -632,12 +632,20 @@ keeps the pictures and the page's state.
   missing where it was 40%. Grey bodies still lose about 1% where the light on them has the background's colour. Also since then: a hand past the edge of the
   picture is left out of the fit, and of the five starts the one that covers the drawings best wins, where it was the one with the closest outline.
   What's drawn further out beside the neck counts for a tenth, except at the throat, because it can be hair.
-- **Known:** an outline doesn't show the muscles inside it, so a muscular character comes out the right width but smooth. Reading the chest, arms and thighs from
-  the light in the pictures is a piece of work of its own, to plan with the maintainer.
+- **Muscles** (`muscles.js`, since 0.15.0): an outline doesn't show the muscles inside it, so a muscular character comes out the right width but smooth, and the person
+  brings them out. Every muscle is a few strands between real starting and ending points (checked against
+  [Loyola University's muscle tables](https://www.stritch.luc.edu/lumen/meded/grossanatomy/homepage/muscletables/upperextremitymuscletable.pdf)), laid once on the plain
+  body of each kind and tied to its skin points, so they go along with every other change. Each has an amount from -1 to 2 (a groove from 0), and `definition` from 0 to 2
+  adds a bit of all of them and makes the valleys between them sharper. Reading the amounts from the light in the pictures is a piece of work of its own.
+- **The pose** (`pose.js`, since 0.15.0): part of a body's state, in degrees for each joint and side. Everything is built in the base body's own stance, and the pose only turns
+  bones afterwards, so shaping and posing don't get in each other's way. New bodies stand in an A-pose; the fit finds the pose of the drawn figures, and the GLB has
+  the pose as its rest.
+- **The mesh** (since 0.15.0): long edges are split until none is over 8 to 11 mm, with curved midpoints; about 106,000 points, 212,000 triangles.
 - **Measured:** outlines within 1 to 3 mm at 1.75 m for five made-up sheets (a strong man, a comic hero, two heavy men, a
   woman), and 2 to 7 mm for a sheet drawn by the picture models. Seen from angles that weren't drawn, widths are 10 to 13 mm off on scanned bodies: four outlines can't tell everything, which is why the person shapes it.
 - **The moves** (Mesh2Motion, CC0, packed by `scripts/body-moves.mjs`) are played on the body by turning every bone as in the clip, from this
-  body's own rest.
-- **Later:** more bones for shoulders, elbows, hips and the face. The state doesn't name bones, and the GLB writes the ones it's given, so they can be
+  body's own rest. These clips never lift the collarbones, so a raised arm lifts its own, by up to 34 degrees (`raise`).
+- **Next (agreed with the maintainer):** helper bones that move by themselves, for the twist of the forearm, shoulders, hips, elbows, knees and bulging muscles, about 60 to 80 of them.
+  Bones for the face, hair, cloth and hanging armour come with those steps. The state doesn't name bones, and the GLB writes the ones it's given, so they can be
   added without changing bodies that exist. Also: typed requests that move these same controls, and bringing in a finished model.
 - **Tests:** `tests/check-body.mjs` draws the views of a body with known sliders and goes through the whole step in a real browser.

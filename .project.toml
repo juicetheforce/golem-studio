@@ -1,19 +1,21 @@
 name = "Golem Studio"
 summary = "From concept art to finished game asset on your own computer: InvokeAI as an on/off systemd user service, run from a desktop app."
 stage = "live"
-next = "Release 0.14.3, then finish testing the whole workflow with it: the base mesh of a character whose turnaround and body reference are done."
+next = "Release 0.15.0, then finish testing the whole workflow with it, up to an approved base mesh and rig. Then somebody who has never used it tries the same."
 category = "Homelab"
 paused = false
 focus = false
 notes = """
-0.14.2 is installed.
+0.14.3 is installed.
+0.15.0 is built: muscles with a slider each and one for how defined they are, an A-pose that can be changed by dragging joints, a finer mesh, and a side panel that scrolls by itself.
+After that: helper bones that move by themselves (forearm twist, shoulders, hips, elbows, knees, bulging muscles).
 0.10.0 added Matching views (one character from the front, the back and both sides, dressed and as a plain body, approved step by step).
 0.11.0 added the Body step (checks the views, makes first tries, and lets you shape a 3D body by parts, points, skin and sliders, with test moves and a GLB with its skeleton) and the new icon.
 0.12.0 added tasks inside projects, so Home shows one card for each game; numbers on the steps and a guide; and requests, labels and examples that go with any character.
 0.13.0 added stages with their steps under them, each opening when the one before it is done, and a way back in every step.
 0.14.0 gave the stages the names game studios use (Concept art, Turnaround, Body reference, Base mesh & rig, Animation); the turnaround follows your own pictures one view at a time, and Edit really changes the painted part.
 0.14.1 made the two side views face the right way, and one that doesn't can be turned around.
-0.14.3 is built: the views for the base mesh are cut out whole, also on a background that gets darker toward the edges.
+0.14.3: the views for the base mesh are cut out whole, also on a background that gets darker toward the edges.
 0.14.2: the plain body is the character's own, without a suit, and you say whether it's a woman's or a man's. Removing or changing a painted part really takes the old one away.
 To plan: installing and running it on a computer without a desktop, with everything from the command line.
 After the full test: a new task asks what you're making (character, creature, weapon or prop, scenery, vehicle, 2D art), with its own steps for each kind.

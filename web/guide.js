@@ -27,7 +27,8 @@ const PARTS = [
   ["body", "4. Base mesh & rig", [
     "Reference: choose a woman's or a man's body, and the height. Golem says which view doesn't match the others, if there is one. Press Generate 3D bodies.",
     "Choose a body: click the one closest to your character.",
-    "Shape it: change anything you like. Pick a part, drag points, grab the skin, or use the sliders.",
+    "Shape it: change anything you like. Pick a part, drag points, grab the skin, or use the sliders. Under Muscles, Definition goes from smooth to cut.",
+    "Does the body stand another way than your drawing? Press Joints and drag an elbow or a knee, or press Match the reference in Pose.",
     "Press Approve this body, then Download it as GLB. The skeleton (the rig) is in it.",
   ]],
   ["move", "5. Animation", [

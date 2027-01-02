@@ -5,7 +5,8 @@
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { load, matrices, skin } from "../web/body/mesh.js";
+import { load, matrices, shapeOf, skin } from "../web/body/mesh.js";
+import { MUSCLES, muscles as layMuscles } from "../web/body/muscles.js";
 import { cover, posed } from "../web/body/fit.js";
 import { Builder, SIZE, plain } from "../web/body/shape.js";
 
@@ -83,6 +84,20 @@ const shot = async (name) => {
 };
 const button = (name) => page.getByRole("button", { name, exact: true }), click = (name) => button(name).click();
 const near = (a, b, d) => Math.abs((a || 0) - (b || 0)) <= d;
+
+// Muscles of the arms and legs begin and end as far along the bone as their table says. (The biceps ends in the crook of the elbow, where the skin is out of line.)
+for (const kind of ["Man", "Woman"]) {
+  layMuscles(m, kind, { definition: 1 });
+  const S = shapeOf(m, kind, {}), at = (b) => S.head[m.at[b]], off = [];
+  for (const k of ["triceps", "foreinner", "foreouter", "forethumb", "calfinner", "calfouter", "shinside"]) MUSCLES[k][3].forEach((strand, i) => {
+    const line = m.muscles[kind][k].lines[i];
+    for (const [[limb, along], P] of [[strand[0], line[0]], [strand.at(-1), line.at(-1)]]) {
+      const t = Math.abs(along), low = t > 1, [a, b] = (limb === "a" ? [["upperarm_l", "lowerarm_l"], ["lowerarm_l", "hand_l"]] : [["thigh_l", "calf_l"], ["calf_l", "foot_l"]])[+low].map(at), bone = b.clone().sub(a);
+      off.push(Math.abs(P.clone().sub(a).dot(bone) / bone.lengthSq() + low - t) * bone.length() * 1000);
+    }
+  });
+  say(Math.max(...off) < 6, `the muscles of a ${kind.toLowerCase()} sit where they should along the limbs (${Math.max(...off).toFixed(1)} mm off at most)`);
+}
 
 // The 3D body can't be loaded: it says so, once, and tries again only when asked.
 let asked = 0;
@@ -185,10 +200,118 @@ say((await state()).now.tall === 1.9, "another version keeps a height set in bet
 for (let i = 0; i < 3; i++) await click("Undo");
 say(JSON.stringify((await state()).now) === JSON.stringify(first.now), "and Undo leads back to the start");
 
+// The parts are one dropdown, and it says which part was clicked. The panel scrolls by itself: the body stays where it is.
+const partList = page.locator("#part");
+await page.mouse.click(room.x + room.width / 2, room.y + room.height * .47);
+await page.locator(".takes button").first().waitFor();
+say(await partList.inputValue() !== "" && await page.locator("[data-id^=part-]").count() === 0, "the parts are one dropdown, which follows a click on the body");
+await partList.selectOption("thighs");
+await page.locator(".takes button").first().waitFor();
+say(await partList.inputValue() === "thighs", "a part can be chosen in the dropdown");
+await partList.selectOption("");
+say(await page.locator("#side .takes:not(.kept)").count() === 0, "and let go there again");
+const muscles = page.locator("#side summary", { hasText: "Muscles" });
+await muscles.click();
+await page.evaluate(() => scrollTo(0, 0));
+const top0 = (await page.locator("#stage").boundingBox()).y;
+await page.locator("#side").hover();
+await page.mouse.wheel(0, 4000);
+await page.waitForTimeout(300);
+const fits = async () => page.evaluate(() => { const s = document.getElementById("side"), b = s.getBoundingClientRect(); return { scrolled: s.scrollTop, left: s.scrollHeight - s.clientHeight - s.scrollTop, bottom: Math.round(innerHeight - b.bottom), page: scrollY }; });
+const end = await fits();
+say(end.scrolled > 0 && end.left < 2 && end.bottom >= 0 && end.page === 0 && (await page.locator("#stage").boundingBox()).y === top0, `the panel scrolls by itself to its end, the body stays in view (${JSON.stringify(end)})`);
+await shot("panel-end");
+await page.locator("#side").evaluate((s) => { s.scrollTop = 200; });
+const onward = await button("Approve this body").boundingBox(), sideBox = await page.locator("#side").boundingBox();
+say(onward.y > sideBox.y && onward.y + onward.height <= sideBox.y + sideBox.height, "and the button that goes on is in view from anywhere in it");
+await page.locator("#side").evaluate((s) => { s.scrollTop = s.scrollHeight; });
+say(!/\[object|undefined|NaN/.test(await page.locator("body").innerText()), "everything in it is shown as what it is");
+const low = page.locator("[data-id=d-shinside]");
+await low.evaluate((e) => e.scrollIntoView({ block: "nearest" }));
+end.scrolled = (await fits()).scrolled;
+await low.fill("1");
+say((await fits()).scrolled === end.scrolled, "changing a slider down there leaves the panel where it is");
+await click("Undo");
+say((await fits()).scrolled === end.scrolled, "and so does Undo");
+await page.evaluate(() => scrollTo(0, 400));
+await page.waitForTimeout(200);
+const down = await fits();
+say(down.bottom >= 0 && await page.locator("#side").evaluate((s) => s.getBoundingClientRect().top >= 0), `with the page scrolled down, the whole panel is still in the window (${JSON.stringify(down)})`);
+await page.evaluate(() => scrollTo(0, 0));
+await page.setViewportSize({ width: 1000, height: 1050 });
+await page.waitForTimeout(200);
+say(await page.locator("#side").evaluate((s) => s.scrollHeight <= s.clientHeight + 1), "in a narrow window the panel is below the body, in full");
+await page.setViewportSize({ width: 1600, height: 1050 });
+// Muscles: each has a slider, one brings them all out, and the forearm is a part of its own.
+await page.locator("[data-id=d-definition]").fill("1.2");
+await shot("definition");
+say((await state()).now.details.definition === 1.2, "one slider brings out all the muscles");
+await page.locator("[data-id=d-pecs]").fill("1");
+say((await state()).now.details.pecs === 1, "and the chest has its own");
+await click("Undo"); await click("Undo");
+await partList.selectOption("forearms");
+await page.locator(".takes button", { hasText: "More muscle" }).click();
+say((await state()).now.details.foreouter > 0 && (await state()).now.details.biceps === undefined, "the forearm is a part of its own, with more muscle to pick");
+const ridge = (await state()).now.details.forethumb;
+await page.locator("[data-id=q-foreinner]").fill("1.5");
+const own1 = (await state()).now.details;
+say(own1.foreinner === 1.5 && own1.forethumb === ridge && await partList.inputValue() === "forearms", "its muscles are right under its versions, and it stays open while they change");
+await page.locator(".takes button", { hasText: "As it was" }).click();
+say((await state()).now.details.foreinner === 1.5, "and its versions start from there");
+// A new pose lets go of the open part, whose versions would bring the old one back.
+await page.locator("#side summary", { hasText: "Pose" }).click();
+await click("A-pose");
+const straight = JSON.stringify((await state()).now.pose), closed = await partList.inputValue();
+await partList.selectOption("forearms");
+await page.locator('[data-id="v-Fuller"]').click();
+say(closed === "" && JSON.stringify((await state()).now.pose) === straight, "a version of a part keeps the new pose");
+await click("Undo"); await click("Undo");
+await partList.selectOption("forearms");
+await shot("forearms");
+await click("Undo"); await click("Undo");
+// The pose: sliders, joints to drag, both sides or one, and the reference's own.
+await page.getByRole("button", { name: "Joints", exact: true }).click();
+const stood = (await state()).now, wrist = page.locator(".joints [data-id=hand_l]"), at = async (l) => { const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+await shot("joints");
+const [x1, y1] = await at(wrist);
+await page.mouse.move(x1, y1); await page.mouse.down(); await page.mouse.move(x1 + 30, y1 - 30, { steps: 4 });
+const [x2, y2] = await at(wrist);
+await page.mouse.up();
+const bent = (await state()).now;
+say(Math.hypot(x2 - x1 - 30, y2 - y1 + 30) < 6, `a joint follows the mouse (${Math.round(x2 - x1)}, ${Math.round(y2 - y1)})`);
+say(bent.pose.elbow_l === bent.pose.elbow_r && bent.pose.elbowx_l === bent.pose.elbowx_r && bent.pose.elbowx_l !== stood.pose.elbowx_l, "both arms bend alike");
+say(JSON.stringify({ ...bent, pose: 0 }) === JSON.stringify({ ...stood, pose: 0 }), "and the body keeps its shape");
+await page.getByRole("button", { name: "Left", exact: true }).last().click();
+await page.locator("[data-id=p-arm]").fill("20");
+say((await state()).now.pose.arm_l === 20 && (await state()).now.pose.arm_r === bent.pose.arm_r, "or only the left one moves");
+await click("Match the reference");
+await page.waitForFunction(() => ![...document.querySelectorAll("#side button")].some((b) => b.textContent === "Matching…"));
+const matched = (await state()).now.pose;
+say(matched.arm_l === matched.arm_r && Math.abs(matched.arm_l - stood.pose.arm_l) < 4 && Math.abs(matched.elbowx_l - stood.pose.elbowx_l) < 8, `Match the reference brings back how the figures stand (${matched.arm_l}, ${matched.elbowx_l}; was ${stood.pose.arm_l}, ${stood.pose.elbowx_l})`);
+for (let i = 0; i < 3; i++) await click("Undo");
+say(JSON.stringify((await state()).now) === JSON.stringify(stood), "and Undo leads back from all of it");
+// With the drawing laid over it, the body stands as that one figure does, unless its joints are being dragged.
+await page.getByLabel("Character overlay").fill("0.5");
+for (const view of ["Left", "Front"]) {
+  await page.locator(".looks").getByRole("button", { name: view, exact: true }).click(); await page.waitForTimeout(700);
+  const [u, v] = await at(wrist);
+  if (view === "Left") say(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).dataset.id, [u, v]) === "hand_l", "from the side, the nearer hand is the one to grab");
+  await page.mouse.move(u, v); await page.mouse.down(); await page.mouse.move(u + 3, v);
+  const [p, q] = await at(wrist);
+  await page.mouse.up();
+  say(Math.hypot(p - u - 3, q - v) < 3, `a joint doesn't jump with the drawing over the body, ${view.toLowerCase()} (${(p - u).toFixed(1)}, ${(q - v).toFixed(1)})`);
+  await click("Undo");
+}
+await page.getByLabel("Character overlay").fill("0");
+await page.getByRole("button", { name: "Both sides", exact: true }).click();
+await click("Pick a part");
+await page.locator("#side summary", { hasText: "Build" }).click();
+await page.locator("#side").evaluate((s) => { s.scrollTop = 0; });
+
 // Points: pull one, lock one, and leave in the middle of a pull.
 await click("Points");
 await page.waitForTimeout(400);
-const dot = page.getByRole("button", { name: "Waist", exact: true }), at = async (d) => { const b = await d.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+const dot = page.getByRole("button", { name: "Waist", exact: true });
 const pull = async (d, dx, dy = 0, up = true) => { const [x, y] = await at(d); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 3 }); await page.mouse.move(x + dx, y + dy, { steps: 3 }); if (up) await page.mouse.up(); };
 await pull(dot, 14);
 const wide = (await state()).now.points.side;
@@ -267,7 +390,7 @@ await page.getByRole("button", { name: "Reference", exact: true }).click();
 await page.getByText(who === "man" ? "A woman's" : "A man's").click();
 await page.getByRole("button", { name: /^Shape it/ }).click();
 await click("Pick a part");
-await page.locator("[data-id=part-chest]").click();
+await page.locator("#part").selectOption("chest");
 await page.locator(".takes button").nth(3).click();        // one that only this kind of body has
 await page.getByLabel("How much").waitFor();
 say(JSON.stringify((await state()).now) !== JSON.stringify(mine), "the versions belong to the body that's being shaped, whatever the views say");
@@ -280,6 +403,19 @@ await page.getByText(who === "man" ? "A woman's" : "A man's").click();
 await click("Start from a plain body");
 await button("Approve this body").waitFor();
 say(await shownSlider(other) === 1 && await shownSlider(own) === 0, "the other kind of body has its own sliders");
+const plainly = (await state()).now.pose;
+await click("Joints");
+await click("Match the reference");
+await page.waitForFunction(() => ![...document.querySelectorAll("#side button")].some((b) => b.textContent === "Matching…"));
+const met = (await state()).now;
+say(JSON.stringify(met.pose) !== JSON.stringify(plainly) && !Object.keys(met.sliders).length, "a plain body can be matched to the reference too, and only its pose changes");
+await click("Undo");
+const spot = await at(page.locator(".joints [data-id=hand_l]"));      // a press that hardly moves, on a pose that has no number yet for the forearm
+await page.mouse.move(...spot); await page.mouse.down(); await page.mouse.move(spot[0] + .2, spot[1]); await page.mouse.up();
+const hardly = (await state()).now.pose;
+say(Object.values(hardly).every(Number.isFinite), `a joint that hardly moves leaves the body whole (${JSON.stringify(hardly)})`);
+if (JSON.stringify(hardly) !== JSON.stringify(plainly)) await click("Undo");
+await click("Pick a part");
 await page.getByRole("button", { name: "Version 1", exact: true }).click();
 await page.waitForTimeout(400);
 say((await state()).now.who === mine.who && await shownSlider(own) === 1 && await shownSlider(other) === 0, "and a kept body brings back the sliders of its kind");
@@ -314,6 +450,27 @@ await page.getByText("The body is approved").waitFor();
 say(/^✓\s*Base mesh & rig\s*Done$/.test(await page.locator("#stages button").nth(3).innerText()), "the stage is done");
 await page.locator("#behind").click();
 await button("Approve this body").waitFor();
+
+// A body from before poses were kept stands like its reference, on screen and in the file, and keeps its shape.
+await page.goto("about:blank");
+const saved = JSON.parse(await api("GET", KEY.replace("%s", "get"))), old = saved.projects[project].body, shape = JSON.stringify(old.done.sliders);
+for (const b of [old.now, old.start, old.done]) delete b.pose;
+await api("POST", KEY.replace("%s", "set"), JSON.stringify(saved));
+await page.goto(`${base}/studio/#project-${project}`);
+await page.getByRole("button", { name: "Base mesh & rig", exact: true }).click();
+await page.getByRole("button", { name: /^Approve/ }).first().click();
+await page.getByText("The body is approved").waitFor();
+await button("Front").waitFor();
+const [again] = await Promise.all([page.waitForEvent("download"), click("Download it as GLB")]);
+await again.saveAs(`${out}/body-old.glb`);
+const older = readFileSync(`${out}/body-old.glb`), oldJson = JSON.parse(older.subarray(20, 20 + older.readUInt32LE(12)));
+const arms = (j) => j.accessors[0].max[0] - j.accessors[0].min[0];
+say(near(oldJson.accessors[0].min[1], 0, .01) && near(arms(oldJson), arms(json), .12), `a body from before poses stands like its reference (arms ${arms(oldJson).toFixed(2)} m apart, ${arms(json).toFixed(2)} before)`);
+await page.locator("#behind").click();
+await button("Approve this body").waitFor();
+await page.locator("#side summary", { hasText: "Pose" }).click();
+await page.locator("[data-id=p-arm]").fill("5");
+say((await state()).now.pose.arm_l === 5 && JSON.stringify((await state()).now.sliders) === shape, "and can be posed without losing its shape");
 
 // Someone who has pictures of the plain body already, and nothing in Turnaround.
 const theirs = (await api("POST", "v1/boards/?board_name=" + encodeURIComponent("Golem Studio: Own views"))).board_id;

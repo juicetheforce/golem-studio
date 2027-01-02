@@ -438,7 +438,7 @@ export function matching(app) {
     const r = run(), now = wordsOf(step);
     return [
       bare(step) ? [
-        choices("whose", "Whose body is it?", [["Woman", "A woman's"], ["Man", "A man's"]], r.whose, (v) => { r.whose = v; app.save(); app.drawSide(); }, "An outfit can hide the body. Without this the AI has to guess. Base mesh & rig starts with the same answer."),
+        choices("whose", "Whose body is it?", [["Woman", "A woman's"], ["Man", "A man's"]], r.whose, (v) => { r.whose = v; app.save(); app.drawSide(); }, "An outfit can hide the body, and then the AI guesses wrong. Base mesh & rig starts with the same answer."),
         choices("kind", "Body", Object.entries(BODIES).map(([k, b]) => [k, b.label]), r.kind, (v) => { r.kind = v; app.save(); app.drawSide(); }, "Blank mannequin is the easiest to shape and dress in 3D. Your own words takes any body you describe: what you write isn't checked or blocked. Every choice draws an adult."),
         r.kind === "own" ? area("own", "What should the body look like?", r.own || "", (v) => { r.own = v; }) : null] : area("who", "What does the character look like?", r.who, (v) => { r.who = v; }, WHO,
           "One or two sentences about how they look, not a name or a life story. Say what is easy to get wrong, such as the hair, the clothes or bare feet. You can leave it empty: the picture says the rest."),
@@ -462,7 +462,7 @@ export function matching(app) {
       on ? helped(el("h3", {}, "Draw a box around the character"), BOX) : null,
       on && boxOf(step, p.name) ? button("Use all of it", () => { setBox(step, p.name, null); app.save(); app.render(); }) : null,
       wordsBox(step),
-      busy ? el("p", { role: "status" }, busy) : app.starter("views", () => `Make ${itemsOf(step.id).length ? "another" : "the"} ${step.one}`),
+      busy ? el("p", { role: "status" }, busy) : app.starter("views", () => `Make ${itemsOf(step.id).length ? "another" : "the"} ${step.one}`, bare(step) && !r.whose && r.kind !== "own" ? "First say whose body it is" : ""),
       on && !busy && step.views.length === 1 ? button("Use my picture as it is", asItIs, { title: `Makes what's in the box the ${step.one}, without drawing anything` }) : null,
       front && begun() ? button("Start over", startOver, { title: "Empties the steps for another character. The pictures stay in the task." }) : null,
       step.id === "body" ? el("div", { class: "stack end" }, have) : null,
