@@ -1,4 +1,13 @@
-# From a picture to a 3D character
+# From a picture to a 3D character, weapon or prop
+
+On **Home**, press **New project**, or open a project and press **New task**. Golem asks **What do you want to create?** Pick one, give it a name,
+and press **Create it**. Give each character, weapon or prop a task of its own.
+
+![Picking what to create](guide/8-create.jpg)
+
+Making a sword, a lamp or a chest? Go to [A weapon or prop](#a-weapon-or-prop). The rest of this page is about a character.
+
+# A character
 
 The five big buttons at the top are the stages: **1 Concept art**, **2 Turnaround**, **3 Body reference**, **4 Base mesh & rig** and
 **5 Animation**. Those are the names game studios use, so what you learn here works elsewhere too. Under them are the steps of the stage you're in. A finished step gets a check mark, and a stage opens once the one it builds on is done; hold the
@@ -6,8 +15,6 @@ pointer over a grey one to see what it waits for. You can stop after any step an
 
 The character in the pictures here is a simple stand-in. The **Guide** button at the top of the page has the same steps in short, the
 small question marks on the page explain the control they're next to, and [STUDIO.md](STUDIO.md) explains every setting.
-
-On **Home**, press **New project**, or open a project and press **New task**. Give each character a task of its own.
 
 ## 1. Concept art
 
@@ -150,7 +157,76 @@ Blender, with the file you downloaded.
 **Make it move** makes a five-second video clip that starts from your picture. It doesn't move the 3D body yet, so it only needs the
 concept art to be done. Say what should happen and press **Make the clip**.
 
-## When you get stuck
+# A weapon or prop
+
+It has three stages: **1 Concept art**, **2 Turnaround** and **3 High poly**. The sword in the pictures is a simple stand-in.
+
+**Do you have a 3D model already?** Press **I already have a 3D model** in Concept art, and go on at [First model](#first-model).
+
+## Concept art of a weapon or prop
+
+This goes the same way as for a character: [make or add](#make-or-add) a picture, press **Keep**, and [edit](#edit) it. The best picture
+to start from shows all of the object, from its widest side. It may be in someone's hand; the next stage leaves the person out.
+
+## Turnaround of a weapon or prop
+
+The object by itself, drawn straight on. It's also called an orthographic sheet.
+
+1. **Isolate.** In the row below, click the picture to work from, and drag a box around the object. Say what it is, and describe what's hidden, such as
+   a grip under a hand. Press **Make the clean picture**.
+
+   ![A box around the object, and what's hidden](guide/8-isolate.jpg)
+
+2. **Side view.** Say what it's made of, and whether it stands upright, lies level, or stands as it's put down. The 3D model stands the same way. Press **Make the side view**.
+3. **Front and top.** Shows how thick it is. Press **Make the front and top view**.
+
+Each one opens when it's drawn: try again or redraw, fix what's small, and press **Use this …**.
+
+## High poly
+
+The detailed 3D model. How many triangles it has doesn't matter yet.
+
+### Blockout
+
+![The blockout next to a person](guide/8-blockout.jpg)
+
+A rough model in plain shapes, made from your drawings. Set **Length in cm**, next to a person or one of your own characters. **Width** and **Thickness**
+correct what the drawings got wrong. Press **Size is right**.
+
+### First model
+
+Golem doesn't make the detailed model itself yet. Press **Bring in a GLB file** for one that a service or another 3D program made from your pictures, or press
+**Use the blockout** to go on with the rough one. You can bring in several and pick the best.
+
+Under **Stand it up**, turn it until the side view shows its widest side with the top up. Then press **Go on with this one**.
+
+### Parts
+
+![Cutting the model in two](guide/8-parts.jpg)
+
+A part is anything you want to shape by itself, such as the blade and the grip. Click one and give it a name.
+
+- **Cut in two:** the colors show what each half gets. Move the cut with **Where** and **Angle**, then press **Cut here**.
+- **Paint:** what you paint over goes to the part you picked.
+- **Join it to** makes two parts one again.
+
+Press **Parts are right**. One part is fine too.
+
+### Shape it
+
+![Changing the blade](guide/8-shape.jpg)
+
+Pick a part and change it with the sliders, or press **Grab** and pull the model by hand. What's attached to a part moves along with it. **Drawing** lays
+your side view over the model. **Undo** takes back every step. Press **Approve the shape**.
+
+### Approve
+
+Press **Download it as GLB**. The model stands upright in its real size, each part has its name, and the colors and textures of the file you brought in are still
+on it. Blender, Godot and most other 3D programs open it.
+
+In a studio the next steps are a light version of the model (low poly), baking, textures, and where a hand holds it. They come in later versions.
+
+# When you get stuck
 
 - **← Back to …**, at the top of the right side, goes one step back from wherever you are. **Undo** is at the top of the page.
 - Nothing you made is lost when you go back a step, and no stage closes again.

@@ -1,14 +1,14 @@
 # Golem Studio
 
 From concept art to finished game asset, on your own computer. A page where you make a picture, change any
-part of it, make it move, draw it from every side and shape its body in 3D, on top of InvokeAI, which runs as an on/off service: it runs when you
+part of it, make it move, draw it from every side and shape a character's body, a weapon or a prop in 3D, on top of InvokeAI, which runs as an on/off service: it runs when you
 turn it on, and when you turn it off it leaves no VRAM, RAM or processes behind. You use it in a
 browser, on that computer or on any other one on the same network.
 
 **The Golem Studio app is the one place to run it:** start and stop, adding models, updates, verify,
 rollback and uninstall. The `golem-studio` commands underneath are the engine the app drives.
 
-> **Status: v0.17.0, in active development.** The design is in [PLAN.md](PLAN.md); progress
+> **Status: v0.18.0, in active development.** The design is in [PLAN.md](PLAN.md); progress
 > is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 **What it needs:** Linux with systemd, and an NVIDIA graphics card with 24 GB of memory and driver 580
@@ -20,7 +20,7 @@ Download the one file on the latest GitHub release, `golem-studio-install-<versi
 then in a terminal:
 
 ```bash
-bash ~/Downloads/golem-studio-install-0.17.0.sh
+bash ~/Downloads/golem-studio-install-0.18.0.sh
 ```
 
 On a computer without a desktop, add `--no-app` and follow [docs/NO-DESKTOP.md](docs/NO-DESKTOP.md).
@@ -37,7 +37,7 @@ Open **Golem Studio** from the app launcher. Launching it again while it's open 
    **Start anyway**.
 2. The studio page opens in the browser. The first time, press **Models** there and download what the
    page needs (about 111 GB). **Open the studio page** in the app opens it again.
-3. Go through the stages at the top, from a picture to a 3D body: [docs/GUIDE.md](docs/GUIDE.md). For
+3. Go through the stages at the top, from a picture to a 3D model: [docs/GUIDE.md](docs/GUIDE.md). For
    everything else, **Open the engine** is Invoke itself: [docs/FIRST-IMAGE.md](docs/FIRST-IMAGE.md).
 4. **Stop** when you're done. If Invoke is generating, it asks: **wait for the queue, then stop**,
    or **cancel the queue and stop** (the image in progress and the queued ones, so nothing runs by
@@ -71,6 +71,7 @@ anything on the same network can use it while it's on, including its model manag
 | Your model files | `~/golem-studio-models/` (`checkpoints/`, `loras/`, `vae/`, …) | Yes; deleted only with `--purge-models` |
 | Models downloaded through Invoke | `~/golem-studio-models/invoke/` (Invoke manages it; don't put files in it yourself) | Yes; deleted only with `--purge-models` |
 | Generated images | `~/Pictures/golem-studio/images/` (ID names like `3f2a….png`; thumbnails in `images/thumbnails/`) | Yes; deleted only with `--purge-images` |
+| 3D models you brought in on the page | `~/Pictures/golem-studio/3d/` | Yes; deleted only with `--purge-images` |
 | InvokeAI's settings and database (gallery, boards, model list, workflows) | `~/golem-studio-user/invokeai/` (settings: `invokeai.yaml`) | Yes; deleted only with `--purge-user` |
 | InvokeAI, Python, venvs | `~/golem-studio/` | No: disposable, rebuilt by install |
 | golem-studio settings: port, GPU-busy limits | `~/golem-studio/config/golem-studio.conf` | Kept by update and re-install; removed by uninstall |
@@ -84,8 +85,8 @@ two together when you back up.
 
 ## Guides
 
-- [docs/GUIDE.md](docs/GUIDE.md): from a picture to a 3D character, step by step, with pictures. Start here.
-- [docs/STUDIO.md](docs/STUDIO.md): the studio page: its models, making and editing pictures, the turnaround, the 3D body, clips, 4K, licences.
+- [docs/GUIDE.md](docs/GUIDE.md): from a picture to a 3D character, weapon or prop, step by step, with pictures. Start here.
+- [docs/STUDIO.md](docs/STUDIO.md): the studio page: its models, making and editing pictures, the turnaround, the 3D body, weapons and props, clips, 4K, licences.
 - [docs/FIRST-IMAGE.md](docs/FIRST-IMAGE.md): your first image in Invoke — the Civitai page's
   settings, prompting in Danbooru tags, a standard negative, sizes, reference images, widening a
   picture on the Canvas.

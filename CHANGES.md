@@ -3,6 +3,19 @@
 One section per version, newest first, in plain words. The app's Updates page shows the sections
 newer than what's installed.
 
+## 0.18.0
+- A new task asks **What do you want to create?**: a character, or a **weapon or prop**. It shows the stages of each. Everything you made before is a character.
+- A weapon or prop has three stages. **Concept art** works as you know it. **Turnaround** draws the object by itself, straight on from the side, the front and the
+  top. **High poly** is the 3D model.
+- High poly starts with a **Blockout**, a rough model made from your drawings, to settle the size next to a person or one of your own characters.
+- **First model** takes a GLB made by a service or another program. Golem doesn't make the detailed model itself yet. You can bring in several and pick the best, or go on
+  with the blockout. **I already have a 3D model** goes straight there.
+- **Parts** cuts the model into pieces with names, and **Shape it** changes each one with sliders, or by pulling it with the mouse. The GLB you download has the real size, the
+  names of the parts, and the colors of the file you brought in.
+- The 3D models you bring in are kept in `~/Pictures/golem-studio/3d/`. Golem Studio never deletes them by itself.
+- The **Guide** button shows the steps for what you're making.
+- A light version for the game, textures, and where a weapon is held come later.
+
 ## 0.17.0
 - Golem Studio runs on a computer without a desktop. `--no-app` after the installer's name leaves out the app, and updates remember that. The new guide, Without a
   desktop, goes from installing to the first picture. Nothing changes if you use the app.

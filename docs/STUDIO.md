@@ -1,7 +1,7 @@
 # The studio page
 
-From a picture to a 3D character, in stages: make or add pictures and edit them, draw the character's turnaround, shape the
-3D body, and make short clips. Press **Start** in the Golem Studio app and the page opens in
+From a picture to a 3D character, weapon or prop, in stages: make or add pictures and edit them, draw the turnaround, shape the
+3D model, and make short clips. Press **Start** in the Golem Studio app and the page opens in
 the browser; **Open the studio page** opens it again. On another computer it's
 `http://<address>:8188/studio/`; the app shows the address at the bottom left. Back to the [README](../README.md).
 
@@ -44,6 +44,8 @@ back to it from anywhere.
 - **Opening one:** click a project's card to see its tasks, and a task to work on it. A project with only one task opens
   straight into that. The project's name at the top leads back to its tasks, and the list beside it goes to any other task.
 - **New project** asks for a name and opens it. **New task**, at the top or among the tasks, adds one to the project.
+  Both lead to **What do you want to create?**: a **Character**, or a **Weapon or prop**. It shows the stages that one goes through, and asks only for a name.
+  What you pick stays with the task. Every task from before is a character.
   Everything from before there were projects is in **My first project**.
 - **Group projects** puts several projects together: pick them, then choose a new project or one that's there already. Each
   becomes a task in it, with everything it had. Up to 0.11.0 every task was a project of its own, so this is how to tidy those up.
@@ -65,7 +67,7 @@ back to it from anywhere.
 ## Getting around
 
 - **Top:** the five stages, with the names game studios use: **1 Concept art**, **2 Turnaround**, **3 Body reference**, **4 Base mesh & rig**
-  and **5 Animation**, with how far each one is. Under
+  and **5 Animation**, with how far each one is. A weapon or prop has three: **1 Concept art**, **2 Turnaround** and **3 High poly**. Under
   them are the steps of the stage you're in. A finished step gets a check mark. **Guide**, at the top right, has the steps in
   short; [GUIDE.md](GUIDE.md) has them with pictures.
 - **Grey stages and steps** open once the one they build on is done. Hold the pointer over one to see what it waits for. Turnaround and
@@ -305,6 +307,60 @@ A body approved with an older version gets the new bones when you download it ag
 
 Hair, a face of its own, clothes and the character's own moves come in later steps. Very heavy bodies with a lot of muscle as well can get
 sharp folds at the hips; turn down one of the two.
+
+## Turnaround of a weapon or prop
+
+Concept art works the same as for a character, with words and examples for objects. **Take one from another task** there copies a picture, such as one
+of a character who holds it. **I already have a 3D model** skips the drawing and opens High poly.
+
+1. **Isolate:** the object by itself, without the person who holds it or anything behind it. Click the picture to work from in the row below, and drag a box
+   around the object.
+   - **What is it?** One or two sentences about what's easy to get wrong.
+   - **What's hidden?** What something is in front of, such as a grip under a hand. It gets filled in.
+2. **Side view:** straight on, without perspective.
+   - **What is it made of?** For when the picture doesn't show it well.
+   - **How should it lie in the picture?** **Upright** suits a sword or a staff, **Level** a crossbow, and **As it's put down** a chest or a lamp. The 3D
+     model stands the same way.
+3. **Front and top:** both in one picture. They show how thick it is.
+
+The rest works as it does for a character's views: your own references, **Use my picture as it is**, **Try again**, **Redraw**, and fixing something small.
+
+## High poly
+
+The detailed 3D model of a weapon or prop. It needs no extra models and no graphics card memory: it runs in the browser of the computer you're sitting at.
+
+1. **Blockout:** a rough model in plain shapes, made from the side view and the front and top. Studios settle the size with it, because that's hard to change later.
+   - **Length in cm** is its longest side. Every 3D model in the task gets that size.
+   - **Size it next to** a person of 180 cm, nobody, or any of your characters with a 3D body.
+   - **Width** and **Thickness** correct the drawings. Without a front or top view the thickness is a guess, and it says so.
+2. **First model:** where the real model comes from. Golem doesn't make it itself yet.
+   - **Bring in a GLB file** takes one that was made from your pictures by a service or in another program. Dropping it on the page does the same. It can be up to 200 MB and three million
+     triangles. Compressed ones (Draco, Meshopt) can't be read, so export it without compression.
+   - **Use the blockout** goes on with the rough model.
+   - Bring in as many as you like, and click one to go on with it. **×** takes one out of the list.
+   - **Stand it up:** the side view should show its widest side, with the top up. **Upside down**, **Turn around**, **Quarter turn** and **Show another
+     side** turn it, and **Straighten** is for a small lean. With a side view drawn, Golem tries to find the right way by itself.
+3. **Parts:** anything you want to shape by itself. Click one on the model or in the list to name it. There can be 24.
+   - **Cut in two:** **Where** and **Angle** set the cut, and the colors show what each half gets. A piece that hangs past the cut stays with the half it hangs on.
+   - **Split loose pieces** makes a part of every piece that isn't attached to the rest. It's only there if the part has any.
+   - **Paint:** what you paint over goes to the part you picked. **Brush size** sets how much at once.
+   - **Join it to** puts a part together with another one.
+4. **Shape it:** change anything, in any order. **Undo** takes back every step.
+   - **Sliders** for the part you pick: **Thickness**, **Width**, **Length**, **Size**, **Curl** and **Angle**. What's attached to a part moves along with it. A round part has no
+     Width of its own. **The whole model** has Thickness, Width and Height.
+   - **Soft joints:** how far around a joint two parts blend into each other when one of them changes.
+   - **Grab:** pull the model anywhere. **Size** sets how much comes along.
+   - **Reset** puts a part back as it was.
+5. **Approve:** the shape is kept in the task, and **Download it as GLB** saves it: upright, in its real size, with 0 at the middle of its bottom, each part under its own name.
+   The colors and textures of the file you brought in stay on it.
+
+Above the model: **Side**, **Front**, **Back** and **Top**; **Colors of the file** for a model with colors of its own; and **Drawing**, which lays your side view over it. Drag to turn
+the model and scroll to zoom.
+
+The files you bring in are kept in `~/Pictures/golem-studio/3d/`, unchanged. What you do to them is kept with the task. Taking a model out of the list or deleting
+the task doesn't delete the file, so you can clean up that folder yourself.
+
+A light version for the game (low poly), baking, textures, and where it's held come in a later version.
 
 ## Animation and 4K
 
