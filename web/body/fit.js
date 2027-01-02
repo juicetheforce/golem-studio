@@ -89,6 +89,9 @@ function gap({ on, w, h }, x, y, nx, ny, far) {
   return null;
 }
 
+const ARMS = /^(upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)/;
+/** The triangles that are on an arm, or those that aren't. on: whether a point is on one. */
+const onArms = (idx, tris, on, want) => { const out = []; for (let i = 0; i < tris * 3; i += 3) if ((on(idx[i]) && on(idx[i + 1]) && on(idx[i + 2])) === want) out.push(idx[i], idx[i + 1], idx[i + 2]); return Uint32Array.from(out); };
 const ENDS = /^(hand|thumb|index|middle|ring|pinky|foot|ball)/;
 /** The share of a drawn figure and the body laid over it that only one of them covers. Hands and feet don't count: no two drawings hold them alike. */
 function oddity(v, on, at, n, isEnd) {
@@ -128,7 +131,8 @@ export function fit(m, who, views, { start = {}, keep = {}, rounds = 14 } = {}) 
   });
   for (const v of seen) { let sum = 0, n = 0; for (let y = v.b[1]; y < v.b[1] + v.tall * .5; y++) for (let q = v.b[0]; q < v.b[2]; q++) if (v.on[y * v.w + q]) { sum += q; n++; } v.cx = sum / n; }
 
-  const hand = m.bones.map((b) => /^(hand|thumb|index|middle|ring|pinky)/.test(b)), ends = m.bones.map((b) => ENDS.test(b)), neck = m.bones.map((b) => /^neck/.test(b));
+  const hand = m.bones.map((b) => /^(hand|thumb|index|middle|ring|pinky)/.test(b)), ends = m.bones.map((b) => ENDS.test(b)), neck = m.bones.map((b) => /^neck/.test(b)), isArm = (i) => ARMS.test(m.bones[rough.si[i * 4]]);
+  const arms = onArms(rough.idx, rough.bodyTris, isArm, true), trunk = onArms(rough.idx, rough.bodyTris, isArm, false);
   for (const v of seen) v.tips = /front|back/.test(v.view) ? [[-1, tipOf(v, v.b[0])], [1, tipOf(v, v.b[2] - 1)]].filter(([way, [, y]]) => !v.past?.[way < 0 ? 0 : 1] && y > v.b[1] + v.tall * .25 && y < v.b[1] + v.tall * .7) : [];
 
   const bodyOf = (p, j) => ({ p, head: m.bones.map((_, i) => joint(j, i)) });
@@ -137,6 +141,25 @@ export function fit(m, who, views, { start = {}, keep = {}, rounds = 14 } = {}) 
     for (let i = 0; i < n; i++) { at[i * 2] = v.cx + v.dx + v.scale * (q[i * 3] * ax + q[i * 3 + 2] * az - v.mid); at[i * 2 + 1] = v.b[3] + v.dy - v.scale * (q[i * 3 + 1] - v.low); }
     return at;
   };
+  /**
+   * Where to begin in a side view: how the arms are held, and how far the body is to one side, whatever covers the drawing best. An arm
+   * held out in front puts the middle of a figure too far forward, and a fit that begins there makes the belly grow into the drawn arm.
+   */
+  const reach = (v, s) => {
+    let least = 1e9, found;
+    const put = (pose) => draw(v, skin(p, rough.si, rough.sw, plainly(m, s, posed(m, s, pose)), rough.body), rough.body), rest = cover(put(v.pose), trunk, trunk.length / 3, v.w, v.h);
+    const top = Math.round(v.b[1] + v.tall * .12), low = Math.round(v.b[1] + v.tall * .65), step = v.tall * .01;
+    for (const armx of [-20, -10, 0, 10, 20]) for (const elbowx of [-45, -30, -15, 0, 15]) {
+      const pose = { ...v.pose, armx, elbowx }, on = cover(put(pose), arms, arms.length / 3, v.w, v.h, rest.slice());
+      for (let way = -8; way <= 8; way++) {
+        const aside = Math.round(way * step);
+        let odd = 0;
+        for (let y = top; y < low; y += 3) for (let x = 0; x < v.w; x += 2) { const q = x - aside; if ((q >= 0 && q < v.w ? on[y * v.w + q] : 0) !== v.on[y * v.w + x]) odd++; }
+        if (odd < least) { least = odd; found = [pose, aside]; }
+      }
+    }
+    v.pose = found[0]; v.usual = { ...found[0] }; v.cx += found[1];
+  };
   let p, j;
   for (let round = 0; round < rounds; round++) {
     ({ p, j } = raw(m, who, x));
@@ -144,8 +167,9 @@ export function fit(m, who, views, { start = {}, keep = {}, rounds = 14 } = {}) 
     const all = names.length + seen.reduce((a, v) => a + keys(v.view).length + 3, 0), A = Array.from({ length: all }, () => new Float64Array(all)), g = new Float64Array(all);
     let first = names.length;
     for (const v of seen) {
-      const pose = keys(v.view), M = plainly(m, s, posed(m, s, v.pose)), q = skin(p, rough.si, rough.sw, M, rough.body);
-      if (v.low === undefined) { v.low = 1e9; for (let i = 1; i < q.length; i += 3) v.low = Math.min(v.low, q[i]); const [ax, az] = ACROSS[v.view]; v.mid = s.head[m.at.spine_03].x * ax + s.head[m.at.spine_03].z * az; }
+      const pose = keys(v.view);
+      let M = plainly(m, s, posed(m, s, v.pose)), q = skin(p, rough.si, rough.sw, M, rough.body);
+      if (v.low === undefined) { v.low = 1e9; for (let i = 1; i < q.length; i += 3) v.low = Math.min(v.low, q[i]); const [ax, az] = ACROSS[v.view]; v.mid = s.head[m.at.spine_03].x * ax + s.head[m.at.spine_03].z * az; if (ACROSS[v.view][1]) { reach(v, s); M = plainly(m, s, posed(m, s, v.pose)); q = skin(p, rough.si, rough.sw, M, rough.body); } }
       const at = draw(v, q, rough.body), { list: edge } = rim(at, q, rough.idx, rough.bodyTris, rough.body, v.view, v.w, v.h);
       const hits = [];      // [skin point, the way to move it, how far, how much it counts]
       for (const [e, [i, nx, ny]] of edge.entries()) { if (e % 3 !== round % 3 || beyond(v, at[i * 2])) continue; const d = gap(v, at[i * 2], at[i * 2 + 1], nx, ny, far * v.tall); if (d !== null) hits.push([i, nx, ny, d / v.tall, hand[rough.si[i * 4]] ? (round < 9 ? 0 : .2) : neck[rough.si[i * 4]] && mayBeHair(v, nx, d) ? .1 : 1]); }
@@ -173,7 +197,7 @@ export function fit(m, who, views, { start = {}, keep = {}, rounds = 14 } = {}) 
     const calm = (i, now, usual) => { A[i][i] += 1 / usual ** 2; g[i] -= now / usual ** 2; };
     names.forEach((k, i) => calm(i, x[k] - (start[k] || 0), (SMALL[k] ?? .5)));
     for (const [v, pose, at] of list) {
-      pose.forEach((k, i) => calm(at + i, v.pose[k] - (USUAL[k] || 0), LOOSE[k.split("_")[0]]));
+      pose.forEach((k, i) => calm(at + i, v.pose[k] - ((v.usual || USUAL)[k] || 0), LOOSE[k.split("_")[0]]));
       calm(at + pose.length, v.dx / v.tall, .02); calm(at + pose.length + 1, v.dy / v.tall, .2); calm(at + pose.length + 2, v.scale / v.begin - 1, .2);
     }
     const d = solve(A, g);

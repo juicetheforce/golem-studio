@@ -170,7 +170,10 @@ if (!sheet) {
     const [x, y, z] = m.idx.subarray(t, t + 3), u = side(x, y), v = side(x, z), size = z < m.body ? Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) : 0;
     sum += (size * (off(x) + off(y) + off(z))) / 3; all += size;
   }
-  say((sum / all) * 1000 < 6, `the first try is ${((sum / all) * 1000).toFixed(1)} mm from the body that was drawn`);
+  say((sum / all) * 1000 < 3.5, `the first try is ${((sum / all) * 1000).toFixed(1)} mm from the body that was drawn`);
+  let front = 0;
+  for (let i = 0; i < m.body; i++) if (/^(pelvis|spine)/.test(m.bones[m.si[i * 4]]) && right[i * 3 + 2] > 0) front = Math.max(front, got[i * 3 + 2] - right[i * 3 + 2]);
+  say(front < .02, `the belly doesn't grow into the drawn arm: the front of the trunk is ${(front * 1000).toFixed(0)} mm too far out at most`);
 }
 
 // The same place over the picture and over the body.
@@ -285,11 +288,11 @@ await page.getByRole("button", { name: "Joints", exact: true }).click();
 const stood = (await state()).now, wrist = page.locator(".joints [data-id=hand_l]"), at = async (l) => { const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 await shot("joints");
 const [x1, y1] = await at(wrist);
-await page.mouse.move(x1, y1); await page.mouse.down(); await page.mouse.move(x1 + 30, y1 - 30, { steps: 4 });
+await page.mouse.move(x1, y1); await page.mouse.down(); await page.mouse.move(x1, y1 - 30, { steps: 4 });      // straight up, which bends the elbow; outward the forearm turns 30 degrees at most
 const [x2, y2] = await at(wrist);
 await page.mouse.up();
 const bent = (await state()).now;
-say(Math.hypot(x2 - x1 - 30, y2 - y1 + 30) < 6, `a joint follows the mouse (${Math.round(x2 - x1)}, ${Math.round(y2 - y1)})`);
+say(Math.hypot(x2 - x1, y2 - y1 + 30) < 6, `a joint follows the mouse (${Math.round(x2 - x1)}, ${Math.round(y2 - y1)})`);
 say(bent.pose.elbow_l === bent.pose.elbow_r && bent.pose.elbowx_l === bent.pose.elbowx_r && bent.pose.elbowx_l !== stood.pose.elbowx_l, "both arms bend alike");
 say(JSON.stringify({ ...bent, pose: 0 }) === JSON.stringify({ ...stood, pose: 0 }), "and the body keeps its shape");
 await page.getByRole("button", { name: "Left", exact: true }).last().click();

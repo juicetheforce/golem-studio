@@ -1,12 +1,13 @@
 name = "Golem Studio"
 summary = "From concept art to finished game asset on your own computer: InvokeAI as an on/off systemd user service, run from a desktop app."
 stage = "live"
-next = "Release 0.16.0, then test the new Rig step with a finished character and open its GLB in Godot. Then release 0.17.0 and check that the app works as before. Somebody who has never used it still goes through it, up to an approved base mesh and rig."
+next = "Release 0.16.0, then test the new Rig step with a finished character and open its GLB in Godot. Then release 0.17.1, which has 0.17.0 in it, and check that the app works as before and that first tries have no belly that is not drawn. Somebody who has never used it still goes through it, up to an approved base mesh and rig."
 category = "Homelab"
 paused = false
 focus = false
 notes = """
 0.15.0 is installed, and the whole workflow up to an approved base mesh and rig passed with it.
+0.17.1 is built: first tries no longer get a big belly when the arms reach in front of the body in the side views.
 0.17.0 is built: installing and running it on a computer without a desktop, with everything by command. It releases after 0.16.0.
 0.16.0 is built: helper bones that move by themselves (shoulders, elbows, forearm twist, hips, knees, bulging muscles), a Rig step with test poses, a GLB with the test moves in it, and nipples for men.
 0.15.1: Choose a body keeps its full width when you come back from Shape it.

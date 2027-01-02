@@ -8,7 +8,7 @@ browser, on that computer or on any other one on the same network.
 **The Golem Studio app is the one place to run it:** start and stop, adding models, updates, verify,
 rollback and uninstall. The `golem-studio` commands underneath are the engine the app drives.
 
-> **Status: v0.17.0, in active development.** The design is in [PLAN.md](PLAN.md); progress
+> **Status: v0.17.1, in active development.** The design is in [PLAN.md](PLAN.md); progress
 > is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 **What it needs:** Linux with systemd, and an NVIDIA graphics card with 24 GB of memory and driver 580
@@ -20,7 +20,7 @@ Download the one file on the latest GitHub release, `golem-studio-install-<versi
 then in a terminal:
 
 ```bash
-bash ~/Downloads/golem-studio-install-0.17.0.sh
+bash ~/Downloads/golem-studio-install-0.17.1.sh
 ```
 
 On a computer without a desktop, add `--no-app` and follow [docs/NO-DESKTOP.md](docs/NO-DESKTOP.md).

@@ -72,7 +72,7 @@ export function body(app) {
   const figure = (f) => { const c = f && cut(f.name, f.n); return c && (c.error ? c : c.figures[f.i]); };
   /** Whether there's a drawn figure to go by. */
   const drawn = () => Object.values(views()).some((f) => figure(f)?.on);
-  const FIT = 3;    // one more whenever the fit gets better, so tries made with the one before are made again
+  const FIT = 4;    // one more whenever the fit gets better, so tries made with the one before are made again
   const keyOf = (r = run()) => JSON.stringify([r.who, views(), FIT]);
 
   let worker = null, fitting = null;      // fitting: { project, key, step, error }

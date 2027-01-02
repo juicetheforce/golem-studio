@@ -3,6 +3,10 @@
 One section per version, newest first, in plain words. The app's Updates page shows the sections
 newer than what's installed.
 
+## 0.17.1
+- First tries no longer get a big belly the drawing doesn't have. It happened when the arms reach in front of the body in the side views. A belly that is drawn is still found.
+- **Choose a body** makes its tries again for characters you already have. A body you have already shaped stays as it is.
+
 ## 0.17.0
 - Golem Studio runs on a computer without a desktop. `--no-app` after the installer's name leaves out the app, and updates remember that. The new guide, Without a
   desktop, goes from installing to the first picture. Nothing changes if you use the app.

@@ -185,6 +185,8 @@ Plan and decisions: [ADMIN-PLAN.md](ADMIN-PLAN.md); design: [design/admin/](../d
   is 2 mm off the page at most. To check on the host: a finished character in every test pose, then its GLB in Godot.
 - **0.17.0**, built 2027-01-02, from a plan the maintainer agreed to: a computer without a desktop, with everything by command (PLAN.md §20). To check on the host:
   the update, that the app works as before, and `golem-studio models sets`. Not tried anywhere: drawing on a server with an NVIDIA card.
+- **0.17.1**, built 2027-01-02: first tries no longer get a belly that isn't drawn. An arm held out in front made the fit begin too far forward, and the belly grew into the
+  drawn arm (PLAN.md §19). Measured on 28 made-up bodies, not yet on real sheets. To check on the host: **Choose a body** for a character that has one.
 - After the full test, agreed with the maintainer: **New task** asks "What are you making?" (character, creature, weapon or
   prop, building or scenery, vehicle or machine, icon or 2D art), and the answer decides which numbered steps there are. A mockup first,
   then the steps for a weapon or prop.

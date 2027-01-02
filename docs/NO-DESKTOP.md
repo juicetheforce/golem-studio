@@ -22,7 +22,7 @@ use it. Never put it on a server that's open to the internet.
 Copy the newest version number from the Releases page on GitHub, then:
 
 ```bash
-v=0.17.0
+v=0.17.1
 curl -fLO https://github.com/juicetheforce/golem-studio/releases/download/v$v/golem-studio-install-$v.sh
 bash golem-studio-install-$v.sh --no-app
 ```
