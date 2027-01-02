@@ -52,7 +52,7 @@ await page.route(/\/enqueue_batch$/, async (r) => {
   queued.push(structuredClone(body.batch));
   const made = n.settings.studio, step = VIEW_STEPS.find((s) => s.id === made.step), { width, height } = n.draw;
   for (const [id, node] of Object.entries(n)) {
-    if (/^(img_|crop_|canvas_|paste_|core_metadata)/.test(node.type)) continue;
+    if (/^(img_|crop_|canvas_|paste_|core_metadata)/.test(node.type) || id === "grey") continue;
     const same = { id, is_intermediate: node.is_intermediate, use_cache: node.use_cache };
     if (id !== "new") delete n[id];
     else if (made.recipe === "views") n[id] = { ...same, type: "img_resize", image: { image_name: await figure(width, height, step.views.length, step.id === "bodies") }, width, height, board: node.board };
@@ -146,6 +146,8 @@ await shot("painted");
 await page.locator("#tries").fill("2");
 await click("Remove it");
 await button("Open try 2").waitFor({ timeout: 30000 });
+const gone = queued.at(-1).graph.nodes;
+say(gone.shown && /only what is around it/.test(gone.words.prompt) && !/Remove what/.test(gone.words.prompt), "what's removed is hidden from the model, which would copy it");
 await shot("removed-tries");
 await click("Open try 2");
 await button("Use this front view").waitFor(); await page.waitForTimeout(600);
@@ -307,6 +309,7 @@ await click("Redraw: left side");
 await button("Open try 1").waitFor({ timeout: 30000 });
 const one = queued.at(-1).graph.nodes;
 say(/left side in full profile/.test(one.words.prompt) && one.like.image.image_name === (await state()).pick.front, "one view is redrawn with the front to go by");
+say(one.clear && !one.shown, "with an empty place, not a grey one");
 say(one.also.image.image_name === (await state()).pick.back && /nearest the camera: a machine arm\./.test(one.words.prompt) && !/nearest the camera: a red boot/.test(one.words.prompt), "and the back, and the parts of that side");
 const empty = await page.evaluate(async (name) => { const i = await createImageBitmap(await (await fetch(`/api/v1/images/i/${name}/full`)).blob()), c = new OffscreenCanvas(i.width, i.height), g = c.getContext("2d"); g.drawImage(i, 0, 0); return [.25, .75].map((x) => [...g.getImageData(i.width * x, i.height / 2, 1, 1).data].slice(0, 3)); }, one.clear.image.image_name);
 say(empty.some((c) => like(c, SKY)) && empty.some((c) => like(c, BODY)), "the model sees the sheet with that figure taken out");
@@ -318,11 +321,14 @@ say(await page.locator("#stages [aria-current=step]").getAttribute("aria-label")
 // The body.
 await made("Make the body", "body");
 say(/mannequin/.test(queued.at(-1).graph.nodes.words.prompt) && !/gold armour/.test(queued.at(-1).graph.nodes.words.prompt), "the plain body is a blank mannequin, without the outfit's words");
+say(/not a suit/.test(queued.at(-1).graph.nodes.words.prompt) && !/body suit|small bun/.test(queued.at(-1).graph.nodes.words.prompt) && !/The character is a (wo)?man\./.test(queued.at(-1).graph.nodes.words.prompt), "not in a suit, and nobody guesses whose body it is");
 await click("← Back to the reference");
+await page.getByText("A man's", { exact: true }).click();
+await shot("whose-body");
 await page.getByText("Your own words").click();
 await page.getByLabel("What should the body look like?").fill("Covered in scales.");
 await made("Make another body", "body");
-say(/Covered in scales\. The character is an adult/.test(queued.at(-1).graph.nodes.words.prompt), "or what the person says, still an adult");
+say(/The character is a man\. Covered in scales\. The character is an adult/.test(queued.at(-1).graph.nodes.words.prompt), "or what the person says, still an adult, and a man once that was said");
 await click("← Back to the tries");
 say(await page.getByRole("button", { name: /^Open try/ }).count() === 2, "and the first body is still there");
 await shot("body-tries");
@@ -383,6 +389,9 @@ for (let i = 0; i < 20 && !await page.getByText("What should change?").isVisible
 say(names.filter((n) => !/^the /.test(n)).join() === "Plain body,Side views,Back view,Front view,Edit" && names.filter((n) => n === "the reference").length === 5, `Back goes through the steps one by one (${names.join(", ")})`);
 say(await stageLine() === allDone, "and nothing closes on the way");
 say(await page.locator("#family").isVisible() && await button("Edit").getAttribute("aria-pressed") === "true" && await button("Go on to Turnaround").isVisible(), "Edit has the picture it all began with");
+await click("Base mesh & rig");
+say(await page.getByRole("radio", { name: "A man's" }).isChecked(), "the base mesh starts with whose body it is");
+await click("Concept art"); await settled();
 await page.getByText("About this picture").click();
 await page.context().grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
 const name = await page.locator(".file-name").innerText();

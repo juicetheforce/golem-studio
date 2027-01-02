@@ -196,7 +196,8 @@ same height, also called a model sheet. It's what 3D artists model from. The bod
 
 **Body reference**, without the outfit:
 
-1. **Plain body:** a **Blank mannequin**, in **Underwear**, or in **Your own words**.
+1. **Plain body:** say whose body it is, a woman's or a man's: an outfit can hide that. Then choose a **Blank mannequin** (smooth and grey, the
+   easiest to shape), a **Mannequin in skin color**, **Underwear**, or **Your own words**.
 2. **Body turnaround:** the plain body from all four sides in one picture.
 
 **Your own references:** the row below has the pictures you kept. Click one to have the open view follow it, such as your picture of the
@@ -226,6 +227,7 @@ matching them to anything. The request for each angle goes with any character. Y
 **Fixing something small**, so a picture that's nearly right doesn't have to be drawn again:
 
 - **Change or remove:** paint over it, then say what should be there, or press **Remove it**. Only the painted part changes.
+  The AI can't see what was there, so describe all of the new part, its colors too. Paint a little past the edges.
 - **Move:** draw a loop around a part and drag it. The top dot turns it, the corners resize it. If it leaves a gap in the
   figure, that gets filled in.
 - **Take from another try:** choose the try with the better part and paint over that part to bring it in.

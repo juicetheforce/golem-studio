@@ -20,7 +20,7 @@ const PARTS = [
     "The left side should face left, and the right side should face right. If one doesn't, press Turn one around.",
   ]],
   ["plain", "3. Body reference", [
-    "Plain body: the same character without the outfit. Blank mannequin is the easiest to shape and to dress later.",
+    "Plain body: the same character without the outfit. Say whose body it is, a woman's or a man's. Blank mannequin is the easiest to shape and to dress later.",
     "Body turnaround: that body from all four sides in one picture. When it's right, press Make the base mesh.",
     "Do you have pictures of the plain body already? Press I already have a body reference, and choose them in the next stage.",
   ]],

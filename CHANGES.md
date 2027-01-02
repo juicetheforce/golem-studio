@@ -3,6 +3,14 @@
 One section per version, newest first, in plain words. The app's Updates page shows the sections
 newer than what's installed.
 
+## 0.14.2
+- Blank mannequin draws the character's own body as a smooth grey figure. It used to ask for a grey body suit, which hid the build.
+  Mannequin in skin color is new.
+- Plain body asks whose body it is, a woman's or a man's. An outfit can hide that, so the AI had to guess. Base mesh & rig starts with your answer.
+- Short hair stays short in the plain body. Before, everyone got a small bun.
+- Remove it and Change it, in Turnaround and Body reference, and Erase the painted area in Edit really take the old part away. The model used to
+  see it and draw it again.
+
 ## 0.14.1
 - Side views ask for the left side facing left and the right side facing right. Before, both often came out facing the same way.
   The body turnaround, Redraw one view and Another angle ask for it too.
