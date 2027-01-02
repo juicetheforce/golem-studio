@@ -64,7 +64,9 @@ export function body(app) {
     return Object.fromEntries(VIEWS.map((v) => [v, r.from?.[v] || (sheet?.views.includes(v) ? { name: sheet.name, i: sheet.views.indexOf(v), n: sheet.views.length } : null)]).filter(([, f]) => f));
   }
   const figure = (f) => { const c = f && cut(f.name, f.n); return c && (c.error ? c : c.figures[f.i]); };
-  const FIT = 3;     // one more whenever the fit gets better, so tries made with the one before are made again
+  /** Whether there's a drawn figure to go by. */
+  const drawn = () => Object.values(views()).some((f) => figure(f)?.on);
+  const FIT = 3;    // one more whenever the fit gets better, so tries made with the one before are made again
   const keyOf = (r = run()) => JSON.stringify([r.who, views(), FIT]);
 
   let worker = null, fitting = null;      // fitting: { project, key, step, error }
@@ -385,11 +387,11 @@ export function body(app) {
   const had = (keys, who) => keys.filter((k) => !MUSCLES[k]?.[4] || MUSCLES[k][4] === who);
   /** How it stands. The sliders turn both sides, or only one. */
   function poseGroup() {
-    const sides = stage.sides, h = sides === "r" ? "r" : "l", places = Object.values(placed()).some((p) => p.pose);
+    const sides = stage.sides, h = sides === "r" ? "r" : "l", can = drawn();
     return [
       el("div", { class: "row small" }, [["both", "Both sides"], ["l", "Left"], ["r", "Right"]].map(([id, name]) => pressed(name, "side-" + id, sides === id, () => { stage.sides = id; refresh(); }))),
       TURNS.map(([k, name, lo, hi]) => slide(name, "p-" + k, lo, hi, (b) => b.pose?.[`${k}_${h}`] || 0, (b, v) => { b.pose = { ...b.pose, ...Object.fromEntries((sides === "both" ? ["l", "r"] : [h]).map((s) => [`${k}_${s}`, Math.round(v * 10) / 10])) }; return b; })),
-      el("div", { class: "row small" }, places ? button(matching ? "Matching…" : "Match the reference", matchPose, { disabled: !!matching, title: "Finds how the figures in your reference stand, and lets the body stand like that. Its shape stays." }) : null,
+      el("div", { class: "row small" }, can ? button(matching ? "Matching…" : "Match the reference", matchPose, { disabled: !!matching, title: "Finds how the figures in your reference stand, and lets the body stand like that. Its shape stays." }) : null,
         button("A-pose", () => edit((b) => ({ ...b, pose: { ...APOSE } })), { title: "Arms nearly straight and away from the body" }))];
   }
   /** Finds the pose of the drawn figures again for the body as it is now. */
@@ -426,7 +428,7 @@ export function body(app) {
   /** The side of the page. It stays the same element, so nothing under the pointer is swapped while it's used. */
   function side() {
     const r = run(), b = V.step === "done" ? r.done : r.now;
-    const key = JSON.stringify([app.project, V.step, r.who, !!stage, broken, V.step === "views" ? [views(), app.ownViews(), r.checked, tallNow(), fitting?.project === app.project && [fitting.step, fitting.error]] : V.step === "shape" ? [tool, part, pick, before, stage?.locking, stage?.sides, !!matching, Object.values(placed()).some((p) => p.pose), r.now?.who, r.kept, !!r.start, Object.keys(r.now?.lock || {}).length > 0, part && chosen] : ""]);
+    const key = JSON.stringify([app.project, V.step, r.who, !!stage, broken, V.step === "views" ? [views(), app.ownViews(), r.checked, tallNow(), fitting?.project === app.project && [fitting.step, fitting.error]] : V.step === "shape" ? [tool, part, pick, before, stage?.locking, stage?.sides, !!matching, drawn(), r.now?.who, r.kept, !!r.start, Object.keys(r.now?.lock || {}).length > 0, part && chosen] : ""]);
     once(sideBox, "side", key, { views: sideViews, tries: sideTries, shape: () => (stage ? sideShape() : []), done: sideDone }[V.step]);
     if (V.step === "shape" && b && !change) { for (const [i, read] of inputs) i.value = read(b); const t = sideBox.querySelector("[data-id=tall]"); if (t && t !== document.activeElement) t.value = Math.round(b.tall * 100); }
     return sideBox;
