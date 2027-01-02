@@ -255,19 +255,26 @@ characters with two arms and two legs. It needs no extra models and no graphics 
    fixing it, and you can use pictures from somewhere else: one figure on a plain background for each side. **Generate 3D bodies** makes
    the bodies, in about a quarter of a minute.
 2. **Choose a body.** A few bodies made from your views, next to your own pictures, and the plain body. Click the one you like best.
-   They follow the outline of your pictures, which doesn't show the muscles inside it. Bring those out in the next step.
+   They follow the outline of your pictures, which doesn't show the muscles inside it. **More muscle** already shows some; bring out the rest in the next step.
 3. **Shape it.** Change anything, in any order. **Undo** takes back every step.
 4. **Approve.** The body is kept in the task, and **Download it as GLB** saves it with its skeleton. **← Back to Shape it** goes on
    shaping.
 
 **Ways to change it:**
 
-- **Pick a part:** click the part that bothers you, on the body or in the list. You get a few versions of it; click one, and
-  set **How much** of it you want.
+- **Pick a part:** click the part that bothers you on the body, or choose it under **Part**. You get a few versions of it; click one, and
+  set **How much** of it you want. The muscles of that part have a slider each, right under the versions.
 - **Points:** dots along the outline. Drag one in or out and the skin around it comes along; **Reach** sets how far. Turn the body
   to get other points. **Lock points**, then click the ones that must stay where they are.
 - **Grab skin:** drag any spot on the body. **Size** sets how much comes along.
-- **Sliders**, in groups: the build, every part of the body, and the bones and muscles under the skin.
+- **Joints:** drag an elbow, wrist, knee or ankle to change how the body stands. The same sliders are in the group **Pose**, for both sides
+  at once or only one. **Match the reference** lets the body stand like the figures in your body reference, and **A-pose** puts it back to the usual
+  stance. The shape of the body doesn't change, and the GLB stands the same way.
+- **Sliders**, in groups: the build, every part of the body, and under the skin the **Muscles** and the **Bones**.
+  **Definition**, at the top of Muscles, goes from smooth to cut for all of them at once. Each muscle has a slider of its own below it: to the right
+  there is more of it, and to the left less than the body had.
+
+The muscles begin and end where real ones do, in a simplified form. They don't bulge yet when a joint bends.
 
 **To compare with your pictures:** they stay beside the body and turn with it. Scroll to zoom in and drag to move. **Add a picture**
 puts any other one there. **Grid** lays the same squares of 10 cm over the pictures and the body. **Character overlay** lays

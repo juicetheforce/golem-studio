@@ -319,9 +319,11 @@ await click("Use this pair of side views");
 say(await page.locator("#stages [aria-current=step]").getAttribute("aria-label") === "Body reference" && await page.locator("#tools button").count() === 2, "the last one leads on to the next stage, which has two steps");
 
 // The body.
+say(await button("Make the body").isDisabled() && await button("Make the body").getAttribute("title") === "First say whose body it is", "it asks whose body it is before it draws one");
+await page.getByText("A man's", { exact: true }).click();
 await made("Make the body", "body");
 say(/mannequin/.test(queued.at(-1).graph.nodes.words.prompt) && !/gold armour/.test(queued.at(-1).graph.nodes.words.prompt), "the plain body is a blank mannequin, without the outfit's words");
-say(/not a suit/.test(queued.at(-1).graph.nodes.words.prompt) && !/body suit|small bun/.test(queued.at(-1).graph.nodes.words.prompt) && !/The character is a (wo)?man\./.test(queued.at(-1).graph.nodes.words.prompt), "not in a suit, and nobody guesses whose body it is");
+say(/not a suit/.test(queued.at(-1).graph.nodes.words.prompt) && !/body suit|small bun/.test(queued.at(-1).graph.nodes.words.prompt) && /The character is a man\./.test(queued.at(-1).graph.nodes.words.prompt), "not in a suit, and it says whose body it is");
 await click("The words and pictures it uses");
 say(await page.locator("#behind").innerText() === "← Back to the body", "Back goes from there to the picture again");
 await page.locator("#behind").click(); await button("Use this body").waitFor(); await click("The words and pictures it uses");

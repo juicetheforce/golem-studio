@@ -134,13 +134,9 @@ export function pull(m, S, vals, C, only = null) {
 export const DETAILS = {
   collar: ["Collarbones", [[1, [[1.8, .925], [5, .938], [9, .962], [13, .985]], 7.5, 4.6], [1, [[5, .985], [8.5, 1.005]], 14, -4.5], [1, [[6, .885], [11, .91]], 14, -2.2], [1, [[0, .945], [0, .935]], 9, -5], [1, [[2.0, .99], [3.4, 1.14], [5.4, 1.36]], 8, 2.6]]],
   ribs: ["Ribs", [[1, [[0, .93], [0, .62]], 11, -3], [1, [[1.8, .60], [5, .545], [8.5, .46], [11, .40]], 13, 3.5], [1, [[1.5, .56], [5, .50], [8, .42]], 13, -2.5], [1, [[10.5, .60], [12.5, .57]], 8, 1.8], [1, [[10.5, .53], [12.5, .50]], 8, 1.8]]],
-  abs: ["Abs", [[1, [[3.1, .545], [3.1, .515]], 17, 3.2], [1, [[3.2, .445], [3.2, .415]], 17, 3.2], [1, [[3.1, .35], [3.0, .32]], 16, 2.6], [1, [[.8, .48], [5.2, .485]], 7, -2.6], [1, [[.8, .385], [5.2, .39]], 7, -2.6], [1, [[0, .57], [0, .30]], 7, -3.2]]],
-  belly: ["Belly lines", [[1, [[0, .56], [0, .345]], 9, -3.2], [1, [[0, .305], [0, .29]], 6.5, -9], [1, [[0, .275], [0, .10]], 26, 3], [1, [[6.6, .50], [7.0, .36], [6.4, .20]], 13, -2.8]]],
+  belly: ["Belly lines", [[1, [[0, .58], [0, .345]], 11, -3.6], [1, [[0, .305], [0, .29]], 6.5, -9], [1, [[0, .275], [0, .10]], 26, 3], [1, [[6.6, .50], [7.0, .36], [6.4, .20]], 13, -2.8]]],
   sides: ["Side muscles", [[1, [[9.2, .50], [7.6, .455]], 9, 2.4], [1, [[10.0, .44], [8.0, .395]], 9, 2.4], [1, [[10.4, .38], [8.4, .335]], 9, 2.2]]],
   hipbone: ["Hip bones", [[1, [[10.6, .185], [11.6, .20]], 14, 5], [1, [[9.6, .13], [6.5, .035], [3.2, -.045]], 11, -3.5], [1, [[12.6, .25], [14, .24]], 14, 2.5]]],
-  spine: ["Spine", [[-1, [[0, .97], [0, .70], [0, .40], [0, .17]], 11, -5.5], [-1, [[3.4, .56], [3.4, .28]], 17, 3.6]]],
-  blades: ["Shoulder blades", [[-1, [[6.2, .94], [5.9, .82], [7.6, .69]], 11, 5.5], [-1, [[7.0, .945], [13.5, .955]], 10, 4], [-1, [[4.4, .90], [4.1, .76]], 11, -3.4], [-1, [[8.6, .655], [11, .74]], 12, -3]]],
-  lats: ["Back muscles", [[-1, [[11.6, .70], [10, .55], [6.4, .38]], 22, 4.2], [-1, [[3.2, .98], [2.4, .78], [.9, .60]], 17, 3.6], [-1, [[7.4, .48], [4.4, .34]], 10, -3]]],
   dimples: ["Lower back dimples", [[-1, [[4.0, .155], [4.1, .145]], 11, -5]]],
 };
 // The same for what lies over a joint: bone, front or back, x and y from the joint in centimetres, half width and height in millimetres.
@@ -148,12 +144,13 @@ export const JOINTS = {
   knees: ["Knees", [["calf_", 1, 0, 1.2, 21, 6], ["calf_", 1, -2.6, 0, 11, -3.5], ["calf_", 1, 2.6, 0, 11, -3.5], ["calf_", 1, 0, -4.8, 12, 3.5], ["calf_", -1, 0, 0, 20, -3.5]]],
   ankles: ["Ankles", [["foot_", -1, 1.9, 5, 11, -3], ["foot_", -1, -1.9, 5, 11, -3], ["foot_", 1, 3.4, .4, 11, 3], ["foot_", 1, -3.0, .9, 11, 3]]],
 };
-export const DETAIL_NAMES = Object.entries({ ...DETAILS, ...JOINTS }).map(([k, v]) => [k, v[0]]);
+export const DETAIL_NAMES = Object.fromEntries(Object.entries({ ...DETAILS, ...JOINTS }).map(([k, v]) => [k, v[0]]));
 
-/** The skin with the small forms laid on, each by its own amount: { collar: 0 to 3, … }. */
-export function detail(m, S, p, amounts) {
-  const some = Object.entries(amounts).filter(([, v]) => v);
-  if (!some.length) return p;
+/** The skin with the small forms laid on, each by its own amount: { collar: 0 to 2, … }. lift: what else lifts each skin point, in millimetres. */
+export function detail(m, S, p, amounts, lift = null) {
+  const cut = (amounts.definition || 0) * .3, small = ["belly", "sides", "collar", "knees"];
+  const some = Object.keys({ ...DETAILS, ...JOINTS }).map((k) => [k, (amounts[k] || 0) + (small.includes(k) ? cut : 0)]).filter(([, v]) => v);
+  if (!some.length && !lift) return p;
   const N = normals(m, p), J = (b) => S.head[m.at[b]], y0 = J("thigh_l").y, H = J("neck_01").y - y0, size = S.tall / 1.75, wide = J("upperarm_l").x / .158, arm = m.bones.map((b) => /arm|hand|thumb|index|middle|ring|pinky/.test(b));
   const lines = some.flatMap(([k, a]) => (DETAILS[k]?.[1] || []).map(([f, at, w, h]) => ({ f, at: at.map(([x, t]) => [(x / 100) * wide, y0 + t * H]), w: (w / 1000) * size, h: (h / 1000) * a * size })));
   const spots = some.flatMap(([k, a]) => (JOINTS[k]?.[1] || []).map(([b, f, x, y, w, h]) => ({ f, z: J(b + "l").z, x: J(b + "l").x + (x / 100) * size, y: J(b + "l").y + (y / 100) * size, w: (w / 1000) * size, h: (h / 1000) * a * size })));
@@ -161,7 +158,8 @@ export function detail(m, S, p, amounts) {
   for (let i = 0; i < m.body; i++) {
     let on = 0, v = 0;
     for (let z = 0; z < 4; z++) if (arm[m.si[i * 4 + z]]) on += m.sw[i * 4 + z] / 65535;
-    if (on > .9) continue;
+    const up = lift ? (lift[i] / 1000) * size : 0;
+    if (on > .9) { if (up) for (let k = 0; k < 3; k++) out[i * 3 + k] += N[i * 3 + k] * up; continue; }
     const X = Math.abs(p[i * 3]), Y = p[i * 3 + 1], nz = N[i * 3 + 2];
     if (Y > y0 - .12) for (const { f, at, w, h } of lines) {
       const face = ease((nz * f - .05) / .35);
@@ -178,7 +176,7 @@ export function detail(m, S, p, amounts) {
       const d = Math.hypot(X - x, Y - y);
       if (d < w * 3) v += h * face * Math.exp(-(d * d) / (w * w));
     }
-    v *= 1 - on * on;
+    v = v * (1 - on * on) + up;
     for (let k = 0; k < 3; k++) out[i * 3 + k] += N[i * 3 + k] * v;
   }
   return out;

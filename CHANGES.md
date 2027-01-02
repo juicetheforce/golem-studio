@@ -3,6 +3,18 @@
 One section per version, newest first, in plain words. The app's Updates page shows the sections
 newer than what's installed.
 
+## 0.15.0
+- Shape it has real muscles: chest, shoulders, upper arms, forearms, belly, back, glutes, thighs and calves, with a slider for each. They begin and end where real ones do.
+  **Definition** goes from smooth to cut for all of them at once.
+- Forearms are a part of their own. Every part shows its muscles right under its versions, and there is a **More muscle** version for most.
+- The body stands in an A-pose. **Joints** lets you drag elbows, wrists, knees and ankles, **Pose** has the sliders, and **Match the reference** lets it stand
+  like the figures you drew. The GLB stands the same way.
+- The 3D body is finer, so muscles and edges look smooth up close.
+- Raised arms lift the shoulders with them, in every move. They used to cave in.
+- The panel beside the body scrolls by itself, and the parts are in a dropdown.
+- The button that takes you on, such as **Use this front view**, is always in view at the bottom of the panel.
+- Plain body asks whose body it is before it draws one. It could be skipped, and then the AI guessed wrong.
+- **More muscle**, in Choose a body, starts with visible muscles.
 ## 0.14.3
 - Base mesh & rig cuts your views out whole. On a background that gets darker toward the edges it lost heads, shoulders and parts of the arms, then said
   that a view doesn't match, and made bodies that were too slim. Bodies you haven't picked yet are made again by themselves.

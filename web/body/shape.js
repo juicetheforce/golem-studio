@@ -1,13 +1,15 @@
 // What a shaped body is, and how it becomes skin and a skeleton. Everything on the page, from the first try to the last pull, ends
 // up in this one description, so it can always be changed again:
 // { who, tall: metres, sliders: { name: value }, points: { line: [centimetres] }, lock: { line: [numbers] }, details: { name: amount },
-//   grabs: [{ at, by, r, arm }] }
+//   grabs: [{ at, by, r, arm }], pose: how it stands (see pose.js) }
 // Everything but `tall` is for a body of 1.75 m. Its real height only comes in at the end.
 import { shapeOf } from "./mesh.js";
+import { muscles } from "./muscles.js";
+import { APOSE } from "./pose.js";
 import { ARM_PART, PARTS, chart, detail, noPoints, pull } from "./points.js";
 
 export const SIZE = 1.75;
-export const plain = (who) => ({ who, tall: who === "Man" ? 1.8 : 1.68, sliders: {}, points: noPoints(), lock: {}, details: {}, grabs: [] });
+export const plain = (who) => ({ who, tall: who === "Man" ? 1.8 : 1.68, sliders: {}, points: noPoints(), lock: {}, details: {}, grabs: [], pose: { ...APOSE } });
 
 /** The skin after pulls anywhere on it. at, by: metres on the body at rest; r: how far it reaches, in centimetres. Both sides follow. */
 function grabbed(m, rest, C, grabs, p) {
@@ -37,7 +39,7 @@ export class Builder {
       this.key = key;
     } else if (this.stale && !quick) { this.chart = chart(this.m, this.rest); this.stale = false; }
     const S = { ...this.rest, p: pull(this.m, this.rest, b.points, this.chart) };
-    if (Object.values(b.details).some(Boolean)) S.p = detail(this.m, S, S.p, b.details);
+    if (Object.values(b.details).some(Boolean)) S.p = detail(this.m, S, S.p, b.details, muscles(this.m, b.who, b.details));
     grabbed(this.m, this.rest.p, this.chart, b.grabs, S.p);
     return S;
   }

@@ -4,7 +4,8 @@
 // A view is { view: "front" | "back" | "left" | "right", w, h, on: Uint8Array } where `on` is 1 inside the figure. Seen from the
 // front the body's own left is on the right; "left" is the body's own left side, facing the left edge of the picture.
 import { Vector3 } from "../three/three.module.js";
-import { Rig, SLIDERS, matrices, parts, raw, shapeOf, skin, turn } from "./mesh.js";
+import { SLIDERS, matrices, parts, raw, shapeOf, skin } from "./mesh.js";
+import { posed } from "./pose.js";
 import * as P from "./points.js";
 
 const STEP = .05;      // how far a slider is moved to see what it does
@@ -37,23 +38,11 @@ export function box({ on, w, h }) {
 }
 
 // What a view's own pose can do, in degrees: the drawn figures never stand in quite the same way.
-const FLAT = [["arm", "l"], ["arm", "r"], ["elbow", "l"], ["elbow", "r"], ["leg", "l"], ["leg", "r"]], SIDE = [["armx"], ["elbowx"], ["legx"], ["kneex"], ["lean"], ["neckx"]];
-const LOOSE = { arm: 20, elbow: 10, leg: 5, armx: 16, elbowx: 12, legx: 5, kneex: 4, lean: 4, neckx: 8 };
+const FLAT = [["arm", "l"], ["arm", "r"], ["elbow", "l"], ["elbow", "r"], ["leg", "l"], ["leg", "r"], ["elbowx"]], SIDE = [["armx"], ["elbowx"], ["legx"], ["kneex"], ["lean"], ["neckx"]];
+const LOOSE = { arm: 20, elbow: 10, leg: 5, armx: 16, elbowx: 25, legx: 5, kneex: 4, lean: 4, neckx: 8 };
 const keys = (view) => (/front|back/.test(view) ? FLAT : SIDE).map((k) => k.join("_"));
-/** The body standing as the figure in a view does: what fit() found for it. */
-export function posed(m, s, pose) {
-  const r = new Rig(m, s), v = (k) => pose[k] || 0;
-  for (const [h, out] of [["l", 1], ["r", -1]]) {
-    r.set("upperarm_" + h, turn("z", out * v("arm_" + h)).multiply(turn("x", -v("armx"))));
-    r.set("lowerarm_" + h, turn("z", out * v("elbow_" + h)).multiply(turn("x", -v("elbowx"))));
-    r.set("thigh_" + h, turn("z", out * v("leg_" + h)).multiply(turn("x", -v("legx"))));
-    r.set("calf_" + h, turn("x", v("kneex")));
-    r.set("foot_" + h, turn("z", -out * v("leg_" + h)).multiply(turn("x", v("legx") - v("kneex"))));
-  }
-  r.set("spine_01", turn("x", v("lean")));
-  r.set("neck_01", turn("x", v("neckx") - v("lean")));
-  return r;
-}
+const USUAL = { elbowx: -30 };      // figures are drawn in an A-pose, with straighter elbows than the base body's. An arm in front of the body has no outline to tell.
+export { posed };
 
 /** Solves A x = b for a symmetric A with a full diagonal (Cholesky). Both are overwritten. */
 export function solve(A, b) {
@@ -120,7 +109,7 @@ function tipOf({ on, w, h }, x) {
 }
 
 // Sliders the outlines say nothing about stay as they are.
-const LEFT_ALONE = ["age", "bfirm", "chin", "tone"];
+const LEFT_ALONE = ["age", "bfirm", "chin", "tone", "pecs"];
 const SMALL = { feet: .25, hands: .15, head: .2, headw: .3, headd: .3, shins: .3, weight: .7, muscle: .6, shoulders: .8, legs: .8 };      // how far a slider usually goes
 const settings = (who) => Object.keys(SLIDERS).filter((k) => !LEFT_ALONE.includes(k) && (!SLIDERS[k][3] || SLIDERS[k][3] === who));
 
@@ -134,7 +123,7 @@ export function fit(m, who, views, { start = {}, keep = {}, rounds = 14 } = {}) 
   const first = raw(m, who, x), heightOf = (p) => { let a = 1e9, b = -1e9; for (let i = 1; i < rough.body * 3; i += 3) { a = Math.min(a, p[i]); b = Math.max(b, p[i]); } return b - a; };
   const seen = views.map((v) => {
     const b = box(v), scale = (b[3] - b[1]) / heightOf(first.p);
-    return { ...v, b, tall: b[3] - b[1], scale, begin: scale, dx: 0, dy: 0, pose: Object.fromEntries(keys(v.view).map((k) => [k, 0])) };
+    return { ...v, b, tall: b[3] - b[1], scale, begin: scale, dx: 0, dy: 0, pose: Object.fromEntries(keys(v.view).map((k) => [k, USUAL[k] || 0])) };
   });
   for (const v of seen) { let sum = 0, n = 0; for (let y = v.b[1]; y < v.b[1] + v.tall * .5; y++) for (let q = v.b[0]; q < v.b[2]; q++) if (v.on[y * v.w + q]) { sum += q; n++; } v.cx = sum / n; }
 
@@ -183,7 +172,7 @@ export function fit(m, who, views, { start = {}, keep = {}, rounds = 14 } = {}) 
     const calm = (i, now, usual) => { A[i][i] += 1 / usual ** 2; g[i] -= now / usual ** 2; };
     names.forEach((k, i) => calm(i, x[k] - (start[k] || 0), (SMALL[k] ?? .5)));
     for (const [v, pose, at] of list) {
-      pose.forEach((k, i) => calm(at + i, v.pose[k], LOOSE[k.split("_")[0]]));
+      pose.forEach((k, i) => calm(at + i, v.pose[k] - (USUAL[k] || 0), LOOSE[k.split("_")[0]]));
       calm(at + pose.length, v.dx / v.tall, .02); calm(at + pose.length + 1, v.dy / v.tall, .2); calm(at + pose.length + 2, v.scale / v.begin - 1, .2);
     }
     const d = solve(A, g);
@@ -297,6 +286,12 @@ export function refine(m, who, found, { rounds = 4 } = {}) {
   return { points: vals, off, odd, places };
 }
 
+/** How the drawn figures stand, for a body that keeps its shape: the places of refine(), with the pose in each view. */
+export function stances(m, who, views, sliders) {
+  const keep = { ...Object.fromEntries(settings(who).map((k) => [k, 0])), ...sliders };
+  return refine(m, who, fit(m, who, views, { keep }), { rounds: 0 }).places;
+}
+
 // Builds to begin from. What a build changes isn't the same everywhere, so beginning near the right one finds the better fit.
 const STARTS = [{}, { muscle: 1, shoulders: .4 }, { weight: 1 }, { muscle: 1.1, weight: .8, shoulders: .4 }, { weight: -.6, muscle: -.3 }];
 /** The best fit, from every start: the one that covers the drawings best. How far its outline is off says less, because an arm in front of the body has none. each: called after every one, with how many are done. */
@@ -316,6 +311,6 @@ export function firstTries(m, who, views, each = () => {}) {
   const more = fit(m, who, views, { start: near.sliders, keep: { muscle: held("muscle", at("muscle") + .7), weight: held("weight", at("weight") - .3) } });
   const less = fit(m, who, views, { start: near.sliders, keep: { muscle: held("muscle", at("muscle") - .7), weight: held("weight", at("weight") + .3) } });
   each(++n);
-  const tries = [closest, { name: "Smoother", sliders: near.sliders, points: P.noPoints(), off: near.views.map((v) => v.off), places: closest.places }, done("More muscle", more), done("Softer", less)];
+  const tries = [closest, { name: "Smoother", sliders: near.sliders, points: P.noPoints(), off: near.views.map((v) => v.off), places: closest.places }, { ...done("More muscle", more), details: { definition: 1 } }, done("Softer", less)];
   return { tries: tries.map(({ odd, ...t }) => t), odd: closest.odd };
 }

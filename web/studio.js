@@ -174,10 +174,13 @@ function back() {
 }
 
 /** Draw where we are now, and again once what was saved with its picture is known. */
+let sideOf = "";
 function arrive() {
   views.arrived();
   shape.arrived(shaping());
   render();
+  const at = [project, V.tool, V.step, V.open, V.ref, V.batch, V.one].join("|");
+  if (at !== sideOf) { sideOf = at; $("side").scrollTop = 0; }      // somewhere else: its panel begins at the top
   const name = V.one || S.current;
   if (name && !about.has(name)) learn(name).then(render).catch(fail);
   if (S.current && !about.has(S.current)) learn(S.current).then(render).catch(fail);
@@ -1421,13 +1424,13 @@ function tellUnderWay() {
 }
 
 /** The button that starts a tool, with whatever stops it above it. */
-function starter(tool, label) {
+function starter(tool, label, first = "") {      // first: what has to be answered before it can start
   const lacking = models.known() ? models.missing(needs(tool)) : [], coming = lacking.some(models.downloading);
   return [
     message ? el("p", { class: "note bad", role: "alert" }, message) : null,
     lacking.length ? el("div", { class: "note" }, el("p", {}, coming ? "Its models are downloading." : `This needs models that aren't here yet: about ${gb(models.sizeOf(lacking))}.`),
       button(coming ? "See the progress" : "Get the models", models.open)) : null,
-    button(sending ? "Starting…" : label(howMany()), () => start(tool), { class: tool === "change" ? null : "main", id: "go", disabled: sending || !models.known() || lacking.length > 0 }),
+    button(sending ? "Starting…" : label(howMany()), () => start(tool), { class: tool === "change" ? null : "main", id: "go", title: first, disabled: !!first || sending || !models.known() || lacking.length > 0 }),
     el("div", { id: "under-way", "data-tool": tool }, underWay(tool)),
     RECIPES[tool].count > 1 ? triesChoice(tool, label) : null,
     settings(tool).kind ? varietyChoice(tool) : null,
@@ -2021,6 +2024,10 @@ document.addEventListener("keyup", (e) => { if (e.key === " " && space) { space 
 window.addEventListener("dragover", (e) => e.preventDefault());
 window.addEventListener("drop", (e) => { e.preventDefault(); if (!$("dialog").open && !$("models").open) addFiles(e.dataTransfer.files); });
 window.addEventListener("resize", frames);
+/** The height that's left for the panel on the right, from where it is now to the bottom of the window. */
+function sideRoom() { $("side").style.setProperty("--room", `${Math.max(260, Math.round(innerHeight - $("side").getBoundingClientRect().top - 12))}px`); }
+for (const e of ["resize", "scroll"]) window.addEventListener(e, sideRoom, { passive: true });
+{ const o = new ResizeObserver(sideRoom); for (const id of ["stages", "tools", "behind"]) o.observe($(id)); }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) look(); });
 
 window.addEventListener("hashchange", () => enter(address()));
@@ -2046,7 +2053,7 @@ const views = matching({
   lookAt: (at) => { view = at; frames(); }, openBody: () => shape.enter(), openAngle: () => pickTool("angle"),
 });
 const shape = body({
-  V, button, stepButton, tip, helped, choices, byName, go, perform, save, render, drawStage, drawSide, loadPictures, pickPicture,
+  V, button, stepButton, tip, helped, choices, byName, go, perform, save, render, fail, drawStage, drawSide, loadPictures, pickPicture,
   get S() { return S; }, get project() { return project; }, projectName: () => nameOfTask(project), ownViews: () => !!own().ownViews,
   sheet: views.sheet, whose: views.whose, approved: views.approved, openViews: () => pickStage(drawnIn()),
 });

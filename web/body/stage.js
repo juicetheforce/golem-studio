@@ -7,8 +7,8 @@ import { matrices, skin } from "./mesh.js";
 import { LINES, PARTS, spread } from "./points.js";
 import { Builder, SIZE } from "./shape.js";
 import { PARTS_OF, partAt } from "./parts.js";
-import { pose, span, standing } from "./moves.js";
-import { posed } from "./fit.js";
+import { pose, span } from "./moves.js";
+import { LIMIT, poseOf, posed, standing } from "./pose.js";
 
 const V3 = T.Vector3, Q = T.Quaternion;
 /** The four straight views: where the camera stands, and how much a picture turns to face it. */
@@ -17,6 +17,9 @@ const SKIN = [.50, .36, .30], LIT = [.22, .46, .52], WHITE = [.75, .74, .72], IR
 // Which way out the points of a line lie.
 const OUT = { side: [1, 0, 0], inner: [-1, 0, 0], front: [0, 0, 1], back: [0, 0, -1], neckside: [1, 0, 0], neckfront: [0, 0, 1], neckback: [0, 0, -1],
   armtop: [.6, .8, 0], armunder: [-.6, -.8, 0], armfront: [0, 0, 1], armback: [0, 0, -1] };
+
+// The joints to drag: name, bone that begins there, and which turns of the pose move it.
+const JOINTS = [["Elbow", "lowerarm_", ["arm", "armx"]], ["Wrist", "hand_", ["elbow", "elbowx"]], ["Knee", "calf_", ["leg", "legx"]], ["Ankle", "foot_", ["kneex"]]];
 
 /** A grid of squares of 10 cm, counted up from the ground. x0, y0: where the middle and the ground are; cm: screen points per centimetre. */
 export function drawGrid(canvas, x0, y0, cm, tall) {
@@ -49,12 +52,13 @@ export class Stage {
   constructor(m, on) {
     this.m = m; this.on = on;
     this.tool = "part"; this.part = null; this.reach = 11; this.size = 9; this.locking = false; this.moving = null; this.speed = 1; this.time = 0; this.paused = false;
-    this.grid = false; this.overlay = 0; this.view = "front"; this.places = {}; this.plates = {};
+    this.sides = "both"; this.grid = false; this.overlay = 0; this.view = "front"; this.places = {}; this.plates = {};
     this.canvas = el("canvas", { class: "body3d", "aria-label": "The body in 3D. Drag to turn it, scroll to zoom." });
     this.lines = el("canvas", { class: "grid", hidden: true });
     this.dots = el("div", { class: "dots" });
     this.label = el("div", { class: "dot-name", hidden: true });
-    this.el = el("div", { class: "room" }, this.canvas, this.lines, this.dots, this.label);
+    this.joints = el("div", { class: "dots joints", hidden: true });
+    this.el = el("div", { class: "room" }, this.canvas, this.lines, this.dots, this.joints, this.label);
     const r = (this.renderer = new T.WebGLRenderer({ canvas: this.canvas, antialias: true }));
     r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.toneMapping = T.AgXToneMapping; r.toneMappingExposure = 1.25;
     this.canvas.addEventListener("webglcontextrestored", () => { this.dirty = true; });
@@ -89,8 +93,10 @@ export class Stage {
 
   /** Shows a body. quick: while something is being dragged. */
   show(b, quick = false) {
-    const was = this.builder.rest;
+    const was = this.builder.rest, old = this.body;
     this.body = b;
+    // Only the pose is another one: the skin stays as it was built.
+    if (quick && old && this.S && ["who", "sliders", "points", "details", "grabs"].every((k) => old[k] === b[k])) { if (!this.moving) this.stand(); this.dirty = true; return; }
     this.S = this.builder.build(b, quick);
     if (this.builder.rest !== was) this.spots = null;
     const g = this.geometry;
@@ -114,8 +120,8 @@ export class Stage {
   }
   /** Standing at ease, or as the figure in the drawn view does when that is laid over the body. */
   stand() {
-    const on = this.overlay > 0 && this.view && this.places[this.view]?.pose;
-    this.rig = on ? posed(this.m, this.S, on) : standing(this.m, this.S);
+    const on = this.overlay > 0 && this.view && this.places[this.view]?.pose, own = this.body.pose, same = on && (!own || JSON.stringify(own) === JSON.stringify(poseOf(this.places)));
+    this.rig = same ? posed(this.m, this.S, on) : standing(this.m, this.S, own);
     this.carry(this.rig);
     this.now = skin(this.S.p, this.m.hi, this.m.hw, this.M, this.m.body, this.now);
   }
@@ -324,6 +330,7 @@ export class Stage {
   }
   put(x, y) { const w = this.label.offsetWidth; this.label.style.left = `${x + 16 + w > this.el.clientWidth ? x - 16 - w : x + 16}px`; this.label.style.top = `${y - 14}px`; }
   placeDots() {
+    this.placeJoints();
     const on = this.tool === "points" && !this.moving;
     this.dots.hidden = !on;
     if (!on) return;
@@ -359,6 +366,56 @@ export class Stage {
     if (!d || this.isLocked(s)) return;
     e.preventDefault(); e.stopPropagation();
     this.on.begin(); this.pullTo(s, this.value(s) + d, this.body.points); this.on.done();
+  }
+
+  // --- the joints ---------------------------------------------------------------------------------------
+
+  makeJoints() {
+    this.handles = JOINTS.flatMap(([name, bone, turns]) => ["l", "r"].map((h) => ({ name, h, bone: bone + h, turns })));
+    for (const j of this.handles) j.el = el("button", { type: "button", "aria-label": `${j.name}, ${j.h === "l" ? "left" : "right"}`, "data-id": j.bone,
+      onpointerdown: (e) => { e.preventDefault(); e.stopPropagation(); this.dragJoint(e, j); },
+      onpointerenter: () => this.nameJoint(j), onpointerleave: () => this.held !== j && this.nameJoint(), onfocus: () => j.el.matches(":focus-visible") && this.nameJoint(j), onblur: () => this.nameJoint(),
+      onkeydown: (e) => {
+        const way = { ArrowLeft: [-6, 0], ArrowRight: [6, 0], ArrowUp: [0, -6], ArrowDown: [0, 6] }[e.key];
+        if (!way) return;
+        e.preventDefault(); e.stopPropagation();
+        const [x, y] = this.jointAt(j, this.body.pose);
+        this.on.begin(); this.on.live({ ...this.body, pose: this.reached(j, this.body.pose, x + way[0], y + way[1]) }, true); this.on.done();
+      } });
+    fill(this.joints, this.handles.map((j) => j.el));
+  }
+  nameJoint(j) { this.label.hidden = !j; if (j) { this.label.textContent = j.name; this.put(...this.screen(this.rig.places()[this.m.at[j.bone]])); } }
+  placeJoints() {
+    const on = this.tool === "joints" && !this.moving;
+    this.joints.hidden = !on;
+    if (!on) return;
+    if (!this.handles) this.makeJoints();
+    const at = this.rig.places();
+    for (const j of this.handles) { const [x, y] = this.screen(at[this.m.at[j.bone]]); j.el.style.left = `${x}px`; j.el.style.top = `${y}px`; j.el.className = j === this.held ? "on" : ""; }
+  }
+  jointAt(j, pose) { return this.screen(standing(this.m, this.S, pose).places()[this.m.at[j.bone]]); }
+  /** The pose that brings a joint closest to a place on the screen: its bones turn, their length stays. */
+  reached(j, from, x, y) {
+    let now = { ...from };
+    const keys = j.turns.map((k) => `${k}_${j.h}`), held = (k, v) => Math.min(LIMIT[k][1], Math.max(LIMIT[k][0], v));
+    for (let round = 0; round < 6; round++) {
+      const [ax, ay] = this.jointAt(j, now), rx = x - ax, ry = y - ay;
+      if (Math.hypot(rx, ry) < .5) break;
+      const J = keys.map((k) => { const [bx, by] = this.jointAt(j, { ...now, [k]: (now[k] || 0) + 1 }); return [bx - ax, by - ay]; }), calm = .15;
+      const a = J[0][0] ** 2 + J[0][1] ** 2 + calm, g = J[0][0] * rx + J[0][1] * ry;
+      let d = [g / a];
+      if (J[1]) { const b = J[0][0] * J[1][0] + J[0][1] * J[1][1], c = J[1][0] ** 2 + J[1][1] ** 2 + calm, h = J[1][0] * rx + J[1][1] * ry, D = a * c - b * b; d = [(g * c - h * b) / D, (a * h - b * g) / D]; }
+      now = { ...now, ...Object.fromEntries(keys.map((k, i) => [k, held(j.turns[i], (now[k] || 0) + Math.min(15, Math.max(-15, d[i])))])) };
+    }
+    for (const [i, k] of keys.entries()) { now[k] = Math.round(now[k] * 10) / 10; if (this.sides === "both") now[`${j.turns[i]}_${j.h === "l" ? "r" : "l"}`] = now[k]; }
+    return now;
+  }
+  dragJoint(e, j) {
+    const from = this.body.pose, [x, y] = this.jointAt(j, from);
+    let now = from;
+    this.held = j;
+    this.on.begin();
+    this.follow(e, (q) => { now = this.reached(j, now, x + q.clientX - e.clientX, y + q.clientY - e.clientY); this.on.live({ ...this.body, pose: now }, true); this.nameJoint(j); }, () => { this.held = null; this.nameJoint(); });
   }
 
   // --- the pointer --------------------------------------------------------------------------------------
