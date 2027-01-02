@@ -1,6 +1,6 @@
 # The studio page
 
-From a picture to a 3D character, in stages: make or add pictures and edit them, turn the character into matching views, shape the
+From a picture to a 3D character, in stages: make or add pictures and edit them, draw the character's turnaround, shape the
 3D body, and make short clips. Press **Start** in the Golem Studio app and the page opens in
 the browser; **Open the studio page** opens it again. On another computer it's
 `http://<address>:8188/studio/`; the app shows the address at the bottom left. Back to the [README](../README.md).
@@ -13,7 +13,7 @@ count, so coming from 0.7.0 you download less.
 
 | Set | Model | Needed for |
 |---|---|---|
-| Editing, matching views, quick drafts | FLUX.3 Klein and its request helper | Everything except best-quality new pictures and clips |
+| Editing, turnaround, quick drafts | FLUX.3 Klein and its request helper | Everything except best-quality new pictures and clips |
 | New pictures | MOSS-Image | **Make or add** at **Best quality** |
 | Faces | Qwen Image Edit 2511 | A face in **Edit** |
 | 4K | 4xNomos2 | **Make it 4K**, and large painted areas |
@@ -50,7 +50,7 @@ back to it from anywhere.
   the bin. The very first one can be renamed and moved, but not deleted.
 - **Undo** on Home takes back names and moves of projects and tasks, until you make or delete one. In a task it takes back what
   you did there.
-- **Moving pictures:** tick them in the strip and press **Move to…**, or use **Move it elsewhere** beside an open one.
+- **Moving pictures:** tick them in the strip and press **Move to…**, or beside an open one.
 - **Using one from another task**, as a reference or to copy from: the window that asks for a picture has a list of all
   tasks at the top.
 - What's being drawn carries on when you open another task or go Home, and lands in the task you asked for it in.
@@ -63,21 +63,25 @@ back to it from anywhere.
 
 ## Getting around
 
-- **Top:** the four stages: **1 Pictures**, **2 Matching views**, **3 Body** and **4 Animations**, with how far each one is. Under
+- **Top:** the five stages, with the names game studios use: **1 Concept art**, **2 Turnaround**, **3 Body reference**, **4 Base mesh & rig**
+  and **5 Animation**, with how far each one is. Under
   them are the steps of the stage you're in. A finished step gets a check mark. **Guide**, at the top right, has the steps in
   short; [GUIDE.md](GUIDE.md) has them with pictures.
-- **Grey stages and steps** open once the one they build on is done. Hold the pointer over one to see what it waits for. Matching views and
-  Animations need the pictures to be done, and the Body needs the matching views, or body views of your own. Once a stage is open, going back to
+- **Grey stages and steps** open once the one they build on is done. Hold the pointer over one to see what it waits for. Turnaround and
+  Animation need the concept art to be done, Body reference needs the turnaround, and Base mesh & rig needs the body reference, or pictures of
+  the body that you have already. Once a stage is open, going back to
   an earlier one doesn't close it, and nothing you made is lost.
 - **Opening a task** brings you to the stage you got to.
 - **The question marks** explain what a box or button is for.
 - What you type in the boxes belongs to the task you're in. Another task has its own words, and a new one starts empty.
 - **Middle:** the picture, or the tries of one set. The picture you click is the one on screen, and
   the step you're in works on that one.
-- **Below:** your pictures. The ones you keep come first, marked **Kept**; the rest follow, newest first.
+- **Below:** your pictures. The ones you keep come first, marked **Kept**; the rest follow, newest first. In Turnaround and Body reference the row has only
+  the ones you kept, and a click uses one for the view you're making.
 - **Right:** the controls of the step you're in. **← Back to …** above them goes one step back.
 - **Back**, at the top, returns to where you were before, in the end to Home. **Undo** and **Redo** cover painting, keeping and deleting.
-- **Keep** puts a picture at the front and protects it when you clean up. Pictures you build on or
+- **Keep**, on the picture itself, puts it at the front, takes it along to the next stages, and protects it when you clean up. It
+  draws nothing; **Make more like this** does, starting from that picture. Pictures you build on or
   download are kept by themselves; press **Kept** to let one go again.
 
 | Keys and mouse | |
@@ -90,17 +94,17 @@ back to it from anywhere.
 | Ctrl+Enter in a text box | Make it |
 | Delete, Escape | Delete the open or selected pictures, go back |
 
-## Pictures: Make or add
+## Concept art: Make or add
 
 Describe what you want to see, choose a style, and press **Make 4 pictures**. Or press **Add a picture** for one you already have.
 For characters, say how old they are, and check the result: these must be clearly adults.
 
-**Keep** the ones you like: the button is on every picture. A picture you add is kept already. **Go on with what you kept** leads to Edit.
+**Keep** the ones you like: the button is on every picture. A picture you add is kept already. **Done** leads to Edit.
 
 - **Style:** Semi-realistic, Realistic, Anime, 3D animated, Cartoon or Comic book. Each has starting
   words that go in front of your request. You can edit them, and put the original words back.
 - **Reference picture**, right under the style: go on from a picture you like. Choose one there, or press
-  **Use as reference** beside any open picture. Then say how to use it:
+  **Make more like this** beside any open picture. Then say how to use it:
   - **Copy closely:** the same picture, with only the changes you ask for. With nothing in the box you get small
     variations of it. It keeps the picture's own style and shape, so those choices go away.
   - **Same character:** the same design and gear, in a new picture.
@@ -109,7 +113,7 @@ For characters, say how old they are, and check the result: these must be clearl
 - **Best quality** is MOSS-Image, about 50 seconds a picture. **Quick draft** is FLUX.3, about 7. **Copy closely** and
   **Same character** always use FLUX.3.
 
-## Pictures: Edit
+## Concept art: Edit
 
 Fine-tune the design here. Nothing to change? Press **No changes needed**. Otherwise:
 
@@ -118,10 +122,11 @@ Fine-tune the design here. Nothing to change? Press **No changes needed**. Other
 3. Press the button. You get four tries, each shown whole; **What changed** zooms in on the area. The **How many** slider under the
    button goes from 1 to 16 and says about how long that takes; new pictures and other angles have it
    too, and it stays where you leave it. The tries zoom and move together, and
-   **100%** shows one pixel of the picture as one pixel of the screen.
+   **100%** shows one pixel of the picture as one pixel of the screen. You can leave while they're drawn: **See the tries**, under
+   the button that started them, brings you back and says how many are done.
 4. Open one. **Before and after** puts a slider on it; **Hold to see before** switches. **Use this one** keeps it, and you go on
    editing that one.
-5. Press **Done editing** when it looks the way you want. The picture that's open goes on to the matching views.
+5. Press **Done editing** when it looks the way you want. The picture that's open goes on to Turnaround.
 
 **Pick a piece** paints along a thing's own edges, so you don't need a steady hand. Drag a loose box around
 it, or click on it; a click where the mouse slips a little is still a click. A box is usually more exact, and for
@@ -149,9 +154,11 @@ Only the painted area changes. The rest stays exactly as it was, at the same siz
   adds about 40 seconds. You can read and edit what it wrote beside the tries, or turn it off.
 - **A face:** choose that it's a face, and Qwen draws it instead: **Quick**, or **Best quality** at
   about 2½ minutes a try. **Choose an area to copy from** takes a face, or a material, from any picture.
-- **How to redraw it:** **Draw it new** can look completely different. **Keep its shape** holds the outline and
-  pose, for another colour, material or detail. **Touch it up** makes small fixes only.
-  With the last two, Variety goes less far, so it can't ask for another shape.
+- **How to redraw it:** **Draw it new** can look completely different. **Keep its shape** holds about the same outline, in another
+  material or design. Both hide the old one from the model, because it copies what it can see. So say all it should be: "make
+  the boots black" can also give them another design. **Touch it up** lets the model see the old one and makes small fixes only.
+  With **Keep its shape**, Variety goes less far, so it can't ask for another shape. With **Touch it up**, and for a face with anything
+  but **Draw it new**, it's off, and says so.
 
 ## Variety
 
@@ -176,24 +183,43 @@ Every step to the right adds one more thing, and the words beside the slider say
   what the helper wrote, your words are used as they are and Variety is off for those.
 - **Another angle** has no Variety, because the views have to match.
 
-## Matching views
+## Turnaround and Body reference
 
-Turns one picture of a character into the same character from the front, the back and both sides, all in the same pose and
-at the same height. That is what a 3D model is shaped from. It uses the **Editing, matching views, quick drafts** set of models.
+A turnaround is the same character drawn from the front, the back and both sides, standing straight with the arms out (an A-pose) and at the
+same height, also called a model sheet. It's what 3D artists model from. The body reference shows the body under the outfit. Both use the **Editing, turnaround, quick drafts** set of models.
 
-1. **Your character:** who is drawn. Drag a box around the character. Leave out most of a weapon and any lettering, or they get drawn
-   again. **What does the character look like?** is for one or two sentences about what is easy to get wrong: age, build, hair, and what
-   the outfit is made of. A name or a life story doesn't help. Under **Is anything only on one side?**, name things such as a metal hand or a
-   tattoo on one arm. Without that they tend to change sides in the back and side views. It's the character's own left and right.
-2. **Front view**, 3. **Back** and 4. **Both sides**, in the outfit.
-5. **Plain body**, without the outfit: a **Blank mannequin**, in **Underwear**, or in **Your own words**.
-6. **Body views:** the plain body from all four sides in one picture.
+**Turnaround**, in the outfit:
 
-At every step you get a few tries. Click the best one, fix what's small, and press **Use this …**. The next step is drawn from
-the ones you approved. You can go back to any step; what you made later stays. At the end, **Shape the 3D body** goes on to the next stage,
+1. **Front view**, drawn from the kept picture you click in the row below.
+2. **Back view**, drawn from the front view you approved.
+3. **Side views**, drawn from the front and the back.
+
+**Body reference**, without the outfit:
+
+1. **Plain body:** a **Blank mannequin**, in **Underwear**, or in **Your own words**.
+2. **Body turnaround:** the plain body from all four sides in one picture.
+
+**Your own references:** the row below has the pictures you kept. Click one to have the open view follow it, such as your picture of the
+back for the back view; **✓ In use** marks it. Click it again to go without. The front always has one, the others can have one, and
+Side views can have two. Your pictures are used together with the views you approved, so the character stays the same.
+
+**Before you draw a view:**
+
+- **Draw a box around the character** on each picture of your own. Leave out most of a weapon and any lettering, or they get drawn again.
+- **What does the character look like?** is for one or two sentences about what is easy to get wrong: age, build, hair, and what
+  the outfit is made of. A name or a life story doesn't help.
+- **Is anything only on one side?** Name things such as a metal hand or a tattoo on one arm. Without that they tend to change sides
+  in the back and side views. It's the character's own left and right.
+- **Use my picture as it is** makes your picture, or what's in its box, the view. Nothing is drawn.
+
+Nothing is drawn until you press **Make the …**. You get one picture, which opens when it's done. Press **Try again** for another, or write what should be
+different and press **Redraw**. The ones before it stay: **← Back to the tries** has them all. Fix what's small, and press
+**Use this …**. You can go back to any step; what you made later stays. If you try a view again there, the one you chose before stays
+in use until you press **Use this …** on the new one. At the end, **Make the base mesh** goes on to the next stage,
 and **Download** saves the five pictures.
 
-**I already have body views**, in the first step, skips the drawing: it opens the Body stage, where you choose your own pictures of the plain body.
+**I already have a body reference**, in Front view and in Plain body, skips the drawing: it opens Base mesh & rig, where you choose your own
+pictures of the plain body.
 **Another angle, as one loose picture** makes tries of the same character from behind, from either side or from the front, without
 matching them to anything. The request for each angle goes with any character. You can edit it, and **Put the example back** restores it.
 
@@ -212,13 +238,13 @@ also says how much their heights differ.
 An outfit that is different on the left and the right is the hardest part: look at every view, and expect to fix a few things.
 The words of every step can be changed under **The words it uses**; the pose, the plain background and "adult" are always added.
 
-## Body
+## Base mesh & rig
 
-Turns the plain body views into a 3D body with a skeleton, which you change until you like it and then approve. It works for
+Turns the body reference into a base mesh: a plain 3D body that everything else is built on, with a rig (the skeleton that moves it) inside, which you change until you like it and then approve. It works for
 characters with two arms and two legs. It needs no extra models and no graphics card memory: it runs in the browser of the computer you're sitting at.
 
-1. **Views.** Choose whether it's a woman's or a man's body, and the height. Golem compares the views and says which one can't be
-   the same body as the others. Redraw that one in Matching views, or press **Use another picture** under it. You can go on without
+1. **Reference.** Choose whether it's a woman's or a man's body, and the height. Golem compares the views and says which one can't be
+   the same body as the others. Redraw that one in Body reference, or press **Use another picture** under it. You can go on without
    fixing it, and you can use pictures from somewhere else: one figure on a plain background for each side. **Generate 3D bodies** makes
    the bodies, in about a quarter of a minute.
 2. **Choose a body.** A few bodies made from your views, next to your own pictures, and the plain body. Click the one you like best.
@@ -247,10 +273,10 @@ These moves are for checking only; they aren't in the GLB.
 Hair, a face of its own, clothes and the character's own moves come in later steps. Very heavy bodies with a lot of muscle as well can get
 sharp folds at the hips; turn down one of the two.
 
-## Animations and 4K
+## Animation and 4K
 
 - **Make it move:** a clip of about five seconds that starts on this picture, at 480p (about 100
-  seconds) or 720p (longer). It's a video and doesn't move the 3D body, so it only needs the pictures to be done.
+  seconds) or 720p (longer). It's a video and doesn't move the 3D body, so it only needs the concept art to be done.
 - **Make it 4K**, beside an open picture: the same picture with its long side at 3840 pixels, in about 15 seconds.
 
 **Seed** is the number a result starts from. A new one each time gives something different; keeping

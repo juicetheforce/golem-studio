@@ -37,7 +37,7 @@ function standIn(body) {
   const { nodes: n } = body.batch.graph, { width, height } = n.draw || {};
   for (const [id, node] of Object.entries(n)) {
     const same = { id, is_intermediate: node.is_intermediate, use_cache: node.use_cache };
-    if (/^(img_|crop_|canvas_|paste_|core_metadata)/.test(node.type)) continue;
+    if (/^(img_|crop_|canvas_|paste_|blank_|core_metadata)/.test(node.type)) continue;
     if (id === "write") n[id] = { ...same, type: "string", value: "A full description from the helper. " + node.prompt };
     else if (id === "new") n[id] = { ...same, type: "blank_image", width, height, color: { r: 190, g: 60 + ((colour += 50) % 190), b: 120, a: 255 }, mode: "RGB", board: node.board };
     else if (node.type === "spandrel_image_to_image") n[id] = { ...same, type: "img_scale", scale_factor: 4 };
@@ -118,7 +118,7 @@ const shot = async (name, p = page) => {
 const button = (name) => page.getByRole("button", { name, exact: true });
 const text = (t) => page.getByText(t).first();
 const stepBack = () => page.locator("#behind").click();
-const makeOrAdd = async (p = page) => { for (const name of ["Pictures", "Make or add"]) await p.getByRole("button", { name, exact: true }).click(); };
+const makeOrAdd = async (p = page) => { for (const name of ["Concept art", "Make or add"]) await p.getByRole("button", { name, exact: true }).click(); };
 const pixel = (x, y, id = "cv") => page.evaluate(([x, y, id]) => { const c = document.getElementById(id), v = c.at, k = c.width / c.clientWidth; return [...c.getContext("2d").getImageData((x - v.x) * v.k * k, (y - v.y) * v.k * k, 1, 1).data]; }, [x, y, id]);
 
 const draw = (w, h) => page.evaluate(([w, h]) => {
@@ -138,12 +138,12 @@ await page.getByRole("button", { name: /^My first project/ }).click();
 await text("Start with a picture").waitFor();
 await text("This needs models").waitFor();
 const stages = async () => (await page.locator("#stages button").evaluateAll((all) => all.map((b) => `${b.innerText.replace(/\s+/g, " ")}${b.getAttribute("aria-disabled") ? " (grey)" : ""}`))).join("|");
-const fullNames = "1 Pictures 0 of 2 done|2 Matching views 0 of 6 done (grey)|3 Body 0 of 4 done (grey)|4 Animations Video clips (grey)";
+const fullNames = "1 Concept art 0 of 2 done|2 Turnaround 0 of 3 done (grey)|3 Body reference 0 of 2 done (grey)|4 Base mesh & rig 0 of 4 done (grey)|5 Animation Video clips (grey)";
 say(await stages() === fullNames && await button("Edit").isDisabled() && await page.locator("#behind").isHidden(), "with no pictures only the first stage is open, and its controls are there already");
-await button("Matching views").hover();
+await button("Turnaround").hover();
 say(await page.locator("#tip").innerText() === "Keep a picture first.", "a grey stage says what it waits for");
-await button("Matching views").click({ force: true });
-say(await page.locator("#stages [aria-current]").innerText().then((t) => /Pictures/.test(t)), "and doesn't open");
+await button("Turnaround").click({ force: true });
+say(await page.locator("#stages [aria-current]").innerText().then((t) => /Concept art/.test(t)), "and doesn't open");
 await page.mouse.move(5, 5);
 await shot("01-empty");
 say(await button("Make 4 pictures").isDisabled(), "without models the button is off and says what's needed");
@@ -199,7 +199,7 @@ const told = (b, node, field = "prompt") => b.data[0].find((d) => d.node_path ==
 const each = told(queued[0], "words");
 say(new Set(each).size === 4 && each.every((t) => /A tall adult knight\. For this one: [^;]+; [^;]+\.$/.test(t)), "each of the four gets a pose and a camera of its own");
 await shot("06-tries");
-say(await button("Keep try 1").count() === 1 && await button("Go on with what you kept").isDisabled(), "every one has Keep on it, and going on waits for the first");
+say(await button("Keep try 1").count() === 1 && await button("Done").isDisabled(), "every one has Keep on it, and going on waits for the first");
 await page.locator("#behind").click();
 await page.locator(".gallery").waitFor();
 say(await page.locator(".gallery .choice").count() === 4 && await page.locator("#strip").isHidden() && await page.locator("#bar h3 + .dim").textContent() === "4", "Back leads to all of them, in the middle of the page");
@@ -215,27 +215,29 @@ await page.locator(".th span", { hasText: "Kept" }).waitFor();
 say((await onBoard("Golem Studio")).length === 4, "all four are on the engine's board");
 say(await page.locator("#strip .th button[aria-current=true]").count() === 1 && !await button("Keep").count(), "the strip marks the one on screen");
 say(await page.locator(".th").first().locator("span", { hasText: "Kept" }).count() === 1, "and the kept one goes to the front");
-say(/^1 Pictures 1 of 2 done\|2 Matching views 0 of 6 done \(grey\)/.test(await stages()) && await button("Edit").isEnabled() && await button("Make or add").locator("b").count() === 1, "a kept picture finishes the first step and opens the next");
+say(/^1 Concept art 1 of 2 done\|2 Turnaround 0 of 3 done \(grey\)/.test(await stages()) && await button("Edit").isEnabled() && await button("Make or add").locator("b").count() === 1, "a kept picture finishes the first step and opens the next");
 await button("Guide").click();
-say(await page.locator("#dialog details").count() === 4 && await page.locator("#dialog details[open] summary").innerText() === "1. Pictures", "the guide opens at the stage you're in");
-await page.locator("#dialog summary", { hasText: "2. Matching views" }).click();
-say(await page.getByText("At the end, press Shape the 3D body.").isVisible() && await page.locator("#dialog a").getAttribute("href") === "https://github.com/juicetheforce/golem-studio/blob/main/docs/GUIDE.md", "and has every step, and a link to the full one");
+say(await page.locator("#dialog details").count() === 5 && await page.locator("#dialog details[open] summary").innerText() === "1. Concept art", "the guide opens at the stage you're in");
+await page.locator("#dialog summary", { hasText: "2. Turnaround" }).click();
+say(await page.getByText("Look at every view for parts that changed sides.").isVisible() && await page.locator("#dialog a").getAttribute("href") === "https://github.com/juicetheforce/golem-studio/blob/main/docs/GUIDE.md", "and has every step, and a link to the full one");
 await shot("07a-guide");
 await page.keyboard.press("Escape");
 const keptName = (await onBoard("Golem Studio")).find((i) => i.starred).image_name;
 const openName = async () => (await page.locator("#strip [aria-current=true] img").getAttribute("src")).includes(keptName);
-await button("Go on with what you kept").click();
+await button("Done").click();
 say(await openName() && await button("No changes needed").isVisible() && await page.locator("#stage.paint").count() === 1, "going on opens Edit with the kept one, ready to paint");
 await shot("07b-change");
 await button("No changes needed").click();
 await page.getByText("Draw a box around the character").waitFor();
-say(/^✓ Pictures Done\|2 Matching views 0 of 6 done\|3 Body 0 of 4 done \(grey\)\|4 Animations Video clips$/.test(await stages()), "No changes needed finishes the stage, and opens the matching views and the animations");
+say(/^✓ Concept art Done\|2 Turnaround 0 of 3 done\|3 Body reference 0 of 2 done \(grey\)\|4 Base mesh & rig 0 of 4 done \(grey\)\|5 Animation Video clips$/.test(await stages()), "No changes needed finishes the stage, and opens Turnaround and the animations");
 await shot("07b2-views");
-await button("Body").hover();
-say(/^Finish the matching views first\. Still to do: Your character, Front view, Back, Both sides, Plain body, Body views\.$/.test(await page.locator("#tip").innerText()), "the body says which views are still to do");
+await button("Body reference").hover();
+say(/^Finish the turnaround first\. Still to do: Front view, Back view, Side views\.$/.test(await page.locator("#tip").innerText()), "the body reference says which views are still to do");
+await button("Base mesh & rig").hover();
+say(/^Finish the body reference first\. Still to do: Plain body, Body turnaround\.$/.test(await page.locator("#tip").innerText()), "and the base mesh what it waits for");
 await page.mouse.move(5, 5);
 await page.locator("#undo").click();
-say(await button("No changes needed").isVisible() && /1 of 2 done\|2 Matching views 0 of 6 done \(grey\)/.test(await stages()), "Undo takes that back and returns to Edit");
+say(await button("No changes needed").isVisible() && /1 of 2 done\|2 Turnaround 0 of 3 done \(grey\)/.test(await stages()), "Undo takes that back and returns to Edit");
 say(await page.locator("#strip .many").count() === 1 && await page.locator("#strip .many span").textContent() === "3", "the other three are one stack");
 await page.locator("#strip .many button").click();
 say(await page.locator("#strip .group .tile").count() === 3 && await page.locator(".tries").count() === 0 && await page.locator("#strip .many").count() === 0, "a click spreads out those three in the row, and leaves the editor alone");
@@ -360,17 +362,70 @@ await button("Unpaint").click();
 await stroke(at(.5, .47), at(.505, .475));
 await button("Paint", { exact: true }).click();
 await page.getByLabel("What should change?").fill("Give her solid armoured briefs");
-await page.locator("#variety").fill("1");
+// Draw it new: neither the model nor the helper may see what was there, or every try copies it. This runs the real nodes up to
+// what they look at, and compares it with the mask.
+await page.locator("#tries").fill("1");
+queued = [];
+await api("PUT", "v1/queue/default/processor/pause");
+await button("Make 1 try").click();
+await text("Drawing 1 picture").waitFor();
+const seen = structuredClone(queued[0].graph);
+say(seen.edges.some((e) => e.source.node_id === "shown" && e.destination.node_id === "picture_1") && seen.edges.some((e) => e.source.node_id === "pictures" && e.destination.node_id === "write")
+  && seen.edges.some((e) => e.source.node_id === "close_up" && e.destination.node_id === "latents") && /^<ref_image_0> has an empty flat grey area\. .* In it: Give her/.test(seen.nodes.write.prompt),
+"Draw it new hides the painted part from the model and the helper, and says so");
+const holes = await page.evaluate(async (src) => { const i = new Image(); i.src = src; await i.decode(); window.hole = i; return i.naturalWidth; }, `/api/v1/images/i/${seen.nodes.mask.image.image_name}/full`);
+await button("Cancel").click();
+const part = standIn({ batch: { graph: seen, data: [[]] } }).batch.graph, upTo = ["original", "bigger", "cut", "close_up", "mask", "grey", "shown"];
+part.nodes = Object.fromEntries(Object.entries(part.nodes).filter(([id]) => upTo.includes(id) || id.startsWith("bigger")));
+part.edges = part.edges.filter((e) => part.nodes[e.source.node_id] && part.nodes[e.destination.node_id]);
+part.nodes.mask.image = { image_name: (await (await fetch(`${base}/api/v1/images/upload?image_category=mask&is_intermediate=true`, { method: "POST", body: await (async () => {
+  const f = new FormData(), png = await page.evaluate(() => { const c = Object.assign(document.createElement("canvas"), { width: window.hole.naturalWidth, height: window.hole.naturalHeight }); c.getContext("2d").drawImage(window.hole, 0, 0); return c.toDataURL("image/png").split(",")[1]; });
+  f.append("file", new Blob([Buffer.from(png, "base64")], { type: "image/png" }), "mask.png");
+  return f;
+})() })).json()).image_name };
+const [job] = (await api("POST", "v1/queue/default/enqueue_batch", { batch: { graph: part, runs: 1 } })).item_ids;
+await api("PUT", "v1/queue/default/processor/resume");
+let ran;
+for (let i = 0; i < 100 && !["completed", "failed"].includes(ran?.status); i++) { await wait(200); ran = await api("GET", `v1/queue/default/i/${job}`); }
+const view = ran.session.results[ran.session.source_prepared_mapping.shown?.[0]]?.image?.image_name;
+const grey = view && await page.evaluate(async (src) => {
+  const i = new Image(); i.src = src; await i.decode();
+  const read = (img) => { const c = Object.assign(document.createElement("canvas"), { width: i.naturalWidth, height: i.naturalHeight }), g = c.getContext("2d"); g.drawImage(img, 0, 0, c.width, c.height); return g.getImageData(0, 0, c.width, c.height).data; };
+  const a = read(i), m = read(window.hole), n = { painted: 0, hidden: 0, nearly: 0, rest: 0, grey: 0 };
+  for (let k = 0; k < a.length; k += 4) {
+    const off = Math.max(...[0, 1, 2].map((c) => Math.abs(a[k + c] - 128))), flat = off < 4;
+    if (m[k] < 20) { n.painted++; if (flat) n.hidden++; else if (off < 20) n.nearly++; } else if (m[k] > 235) { n.rest++; if (flat) n.grey++; }
+  }
+  return n;
+}, `/api/v1/images/i/${view}/full`);
+say(holes && grey?.painted > 500 && grey.hidden > grey.painted * .95 && grey.hidden + grey.nearly === grey.painted && grey.grey < grey.rest * .3, `and all of it is hidden in the picture they get, with a soft edge (${JSON.stringify(grey)})`);
+await stepBack();
+await page.locator("#tries").fill("4");
+await page.getByText("Touch it up", { exact: true }).click();
+say(await page.locator("#variety").isDisabled() && await text("Only with “Draw it new”").isVisible(), "where Variety can't do anything it's off, and says why");
 await page.getByText("Keep its shape", { exact: true }).click();
+await page.locator("#variety").fill("1");
 await page.locator("#side legend .tip").first().hover();
-say(/Same outline and pose/.test(await page.locator("#tip").innerText()), "the question mark says what each way of redrawing does");
+say(/About the same outline/.test(await page.locator("#tip").innerText()), "the question mark says what each way of redrawing does");
 await shot("09-paint");
 const before = await pixel(.2, .1);
 queued = [];
+await api("PUT", "v1/queue/default/processor/pause");
 await button("Make 4 tries").click();
+await text("Drawing 4 pictures").waitFor();
+await stepBack();
+say(await button("See the tries: 0 of 4 done").isVisible() && await page.getByLabel("What should change?").isVisible(), "leaving tries that are being drawn leaves a way back to them, under the button that started them");
+await shot("09b-way-back");
+await button("See the tries: 0 of 4 done").click();
+say(await text("Drawing 4 pictures").isVisible() && !await page.locator("#under-way button").count(), "it opens them again");
+await stepBack();
+await api("PUT", "v1/queue/default/processor/resume");
+await page.locator("#under-way button").waitFor({ state: "detached", timeout: 90000 });
+say(!await page.locator("#stage .tries").count(), "it goes away once they're all done, and nothing opens by itself");
+await page.locator("#back").click();
 await page.getByRole("button", { name: "Open try 4" }).waitFor({ timeout: 90000 });
 const g2 = queued[0].graph.nodes, cutBox = g2.cut.bounding_box;
-say(Math.abs(g2.draw.denoising_start - 0.0582) < 0.001 && /Keep its outline/.test(g2.write.prompt), "and Keep its shape starts from the old picture, with 70% of the work left to do");
+say(Math.abs(g2.draw.denoising_start - 0.0582) < 0.001 && /Keep its outline/.test(g2.write.prompt) && g2.shown, "and Keep its shape starts from the old picture, with 70% of the work left to do");
 say(g2.draw.type === "flux3_denoise" && g2.write && g2.bigger && cutBox.x_max <= 3840 && (cutBox.x_max - cutBox.x_min) < 2000, `Change a part cuts out ${cutBox.x_max - cutBox.x_min} × ${cutBox.y_max - cutBox.y_min} at 4K, with the helper`);
 const zoomed = async () => { await wait(300); return +(await page.locator("#zoom").textContent()).replace("%", ""); };
 const whole = await zoomed();
@@ -487,10 +542,10 @@ say(await working() <= was, `the working pictures are cleared away (${was} befor
 // 7. Another angle, and the clip.
 await button("Open try 2").click();
 await button("Use this one").click();
-say(await button("Kept").count() === 1 && await page.locator("#stage.paint, #stage.unpaint, #stage.pick").count() === 1, "Use this one keeps a try and goes on with it in Edit");
+say(await page.locator("#stage").getByRole("button", { name: "✓ Kept", exact: true }).waitFor({ timeout: 5000 }).then(() => true, () => false) && await page.locator("#stage.paint, #stage.unpaint, #stage.pick").count() === 1, "Use this one keeps a try and goes on with it in Edit");
 await button("Done editing").click();
 await button("Another angle, as one loose picture").click();
-say(await button("Your character").getAttribute("aria-pressed") === "true" && await page.locator("#behind").innerText() === "← Back to Your character", "another angle is part of the matching views");
+say(await button("Front view").getAttribute("aria-pressed") === "true" && await page.locator("#behind").innerText() === "← Back to Front view", "another angle is part of Turnaround");
 await page.getByText("Left side", { exact: true }).click();
 await shot("15-angle");
 queued = [];
@@ -526,8 +581,8 @@ await stepBack();
 
 // A reference picture.
 await page.locator(".gallery .th button").last().click();
-await button("Use as reference").click();
-say(await page.locator("#ref img").count() === 1 && await page.locator(".gallery").isVisible(), "Use as reference opens Make or add with it");
+await button("Make more like this").click();
+say(await page.locator("#ref img").count() === 1 && await page.locator(".gallery").isVisible(), "Make more like this opens Make or add with it");
 await page.getByText("Copy closely", { exact: true }).click();
 await page.getByLabel("What should be different?").fill("");
 await shot("15b-reference");
@@ -576,7 +631,7 @@ await button("Keep").waitFor({ timeout: 60000 });
 await shot("16c-one");
 say(await page.locator(".tries").count() === 0 && await button("Make 1 more").isVisible(), "a single one opens by itself, with the request beside it to change and run again");
 await page.getByLabel("How many").fill("4");
-await button("Animations").click();
+await button("Animation").click();
 await shot("16-move");
 await button("Make the clip").click();
 await text("This one failed").waitFor({ timeout: 60000 });
@@ -631,6 +686,8 @@ await shot("22-narrow", other);
 await other.route(/\/api\/v1\/(images|videos)\/\?.*limit=300/, (r) => r.continue({ url: r.request().url().replace("limit=300", "limit=3") }));
 await other.reload();
 await other.locator(".th").first().waitFor();
+await other.getByRole("button", { name: "Concept art", exact: true }).click();
+await other.locator(".th .kept").first().waitFor();
 say(await other.locator(".th .kept").count() >= 3 && await other.locator("#strip .line").count() === 1 && await other.getByRole("button", { name: "Older ones" }).isVisible(), "with more kept than one page holds, the newest is still there");
 // The reference picture can be older than all of those.
 const keptState = JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio"));
@@ -654,6 +711,7 @@ const moving = (await onBoard("Golem Studio")).filter((i) => i.image_name !== cu
 await api("POST", "v1/board_images/batch", { board_id: old.board_id, image_names: moving });
 await page.reload();
 await page.locator(".th").first().waitFor();
+await button("Concept art").click();
 await wait(300);
 const now = await count();
 await button("Settings").click();
@@ -683,6 +741,7 @@ await page.getByLabel("What do you want to see?").fill("A tall adult archer.");
 await button("Make 4 pictures").click();
 await page.locator(".tries").waitFor();
 await page.locator("#which").selectOption({ label: "My first project" });
+await button("Concept art").click();          // it opens in Turnaround, where the row has only what was kept
 await isTotal(inFirst);
 say(!await page.getByRole("button", { name: /being drawn: see them/ }).count(), "what's being drawn for one project isn't offered in another");
 await page.goBack();
@@ -693,6 +752,7 @@ await isTotal(4);
 say(true, "a reload stays in the project");
 
 await page.locator("#which").selectOption({ label: "My first project" });
+await button("Concept art").click();
 await isTotal(inFirst);
 await page.locator("#strip .th").first().hover();
 await page.locator("#strip .th input").first().click();
@@ -719,8 +779,8 @@ await page.locator("#dialog .thumbs button").last().click();
 await page.locator("#ref img").waitFor();
 await wait(700);
 await page.reload();
-await isTotal(inFirst - 2);
 await makeOrAdd();
+await isTotal(inFirst - 2);
 say(await page.locator("#ref img").count() === 1, "a picture from another project can be the reference, also after a reload");
 const refName = Object.values(JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio")).projects).find((p) => p.ref).ref;
 const kept = async () => (await onBoard("Golem Studio: Style tests")).find((i) => i.image_name === refName)?.starred;
@@ -767,7 +827,8 @@ await page.setViewportSize({ width: 1500, height: 1050 });
 const inBin = (await onBoard("Golem Studio bin")).length;
 await card("Archers").getByRole("button", { name: /^Options/ }).click();
 await page.locator("#dialog").getByRole("button", { name: "Delete" }).click();
-await button("Delete it").click();
+await page.locator("#dialog").getByText("Its pictures go to the bin").waitFor();
+await page.locator("#dialog").getByRole("button", { name: "Delete", exact: true }).click();
 await text("Its pictures are in the bin").waitFor();
 await wait(500);
 say(await page.locator(".project").count() === 1 && (await onBoard("Golem Studio bin")).length === inBin + 6, "deleting a project puts its pictures in the bin");

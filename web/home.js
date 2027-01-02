@@ -5,7 +5,7 @@ import { mark } from "./logo.js";
 const TIPS = [
   "Scroll the wheel over a picture to zoom in on that spot.",
   "Drag a loose box around something with Pick a piece, then fix the edges with Paint and Unpaint.",
-  "Seen something you like? Use as reference starts a new picture from it.",
+  "Seen something you like? Make more like this starts new pictures from it.",
   "F shows the picture full screen.",
   "All four tries look alike? Move the Variety slider to the right.",
   "Keep puts a picture at the front, and leaves it alone when you clean up.",

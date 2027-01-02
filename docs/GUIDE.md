@@ -1,7 +1,7 @@
 # From a picture to a 3D character
 
-The four big buttons at the top are the stages: **1 Pictures**, **2 Matching views**, **3 Body** and **4 Animations**. Under them are the
-steps of the stage you're in. A finished step gets a check mark, and a stage opens once the one it builds on is done; hold the
+The five big buttons at the top are the stages: **1 Concept art**, **2 Turnaround**, **3 Body reference**, **4 Base mesh & rig** and
+**5 Animation**. Those are the names game studios use, so what you learn here works elsewhere too. Under them are the steps of the stage you're in. A finished step gets a check mark, and a stage opens once the one it builds on is done; hold the
 pointer over a grey one to see what it waits for. You can stop after any step and go on later; everything is kept.
 
 The character in the pictures here is a simple stand-in. The **Guide** button at the top of the page has the same steps in short, the
@@ -9,15 +9,20 @@ small question marks on the page explain the control they're next to, and [STUDI
 
 On **Home**, press **New project**, or open a project and press **New task**. Give each character a task of its own.
 
-## 1. Pictures
+## 1. Concept art
+
+The design: how the character looks, before anything is modeled.
 
 ### Make or add
 
 ![Four pictures to choose from, each with a Keep button](guide/1-make.jpg)
 
 1. Describe your character at the right and press **Make 4 pictures**, or press **Add a picture** to use one you have.
-2. Press **Keep** on the ones you like. A picture you add is kept already.
-3. Press **Go on with what you kept**.
+2. Press **Keep** on the ones you like. The next stages work with the pictures you keep. A picture you add is kept already.
+3. Nearly there? **Make more like this** makes new pictures that start from that one.
+4. Press **Done**.
+
+Do you have a picture of the character's back or side too? Add it here, or keep it: you can use it in the next stage.
 
 The best picture to start from has one character in it, standing, seen from the front, from head to feet. A weapon or a cape is fine;
 you leave those out in the next stage.
@@ -33,58 +38,74 @@ Fine-tune the design until it looks the way you want:
 3. Open the best one and press **Use this one**. Do that as often as you like.
 4. Press **Done editing**. If the picture was right from the start, press **No changes needed** instead.
 
-## 2. Matching views
+## 2. Turnaround
 
-This draws your character again from the front, the back and both sides, all in the same pose. The body is shaped from that.
+A turnaround is the same character drawn from the front, the back and both sides, standing straight with the arms out (an A-pose), at the
+same height. It's also called a model sheet. Game studios hand one to their 3D artists to model from.
 
-Do you have pictures of the plain body from several sides already? Press **I already have body views** in the first step. It opens the Body
-stage, where you choose them.
+The row under the picture has the ones you kept. Each view can follow one of them.
 
-### Your character
+### Front view
 
 ![A box around the character](guide/2-character.jpg)
 
-This step says who is drawn.
-
-1. Drag a box around the character, from head to feet. Everything outside it is left out. Leave out most of a weapon, a cape and any
+1. In the row below, click the picture to draw the front view from.
+2. Drag a box around the character, from head to feet. Everything outside it is left out. Leave out most of a weapon, a cape and any
    lettering too, or they get drawn again. They can become pieces of their own later.
-2. **What does the character look like?** One or two sentences, not a name or a life story. Say what is easy to get wrong: age, build, hair,
+3. **What does the character look like?** One or two sentences, not a name or a life story. Say what is easy to get wrong: age, build, hair,
    and what the outfit is made of. You can leave it empty.
-3. **Is anything only on one side?** Name it, such as a metal hand or a tattoo on one arm. Otherwise the AI often puts it on the wrong side
+4. **Is anything only on one side?** Name it, such as a metal hand or a tattoo on one arm. Otherwise the AI often puts it on the wrong side
    once it draws the back and the sides. It's the character's own left and right: when they face you, their left is on your right.
+5. Press **Make the front view**. It draws one picture, which opens when it's done.
 
-### Front view, Back and Both sides
+![The front view, drawn](guide/3-front.jpg)
 
-![An open try of the front view](guide/3-front.jpg)
+6. Not right yet? Press **Try again**, or write what should be different and press **Redraw**. The ones before it are kept.
+7. Fix what's small: paint over it and press **Change it** or **Remove it**, move a part, or take a part from another try.
+8. Press **Use this front view**. The other views are drawn from it.
 
-The same four things in each step:
+Is your own picture already a front view in this pose? Press **Use my picture as it is**, and nothing is drawn.
 
-1. Press **Make … front views** (or back views, or pairs of sides).
-2. Click the best try. It doesn't have to be perfect.
-3. Fix what's small: paint over it and press **Change it** or **Remove it**, move a part, or take a part from another try.
-4. Press **Use this front view**. The next step is drawn from it.
+### Back view and Side views
 
-Before you press it, look for these:
+Each of them follows the views you approved. Nothing is drawn until you press **Make the back view** or **Make the pair of side views**.
 
-- **Something changed sides.** That's the most common mistake. Make a few more tries, or fix the part. If only the two sides are the wrong way round, press
+![A picture of the back, used for the back view](guide/3-back.jpg)
+
+Do you have a picture of the back? Click it in the row below and drag a box around the character. The back view then follows your picture as
+well as the front view. Click it again to go without. For the sides you can use up to two.
+
+Then it goes the same way: **Try again** or **Redraw**, fix what's small, and press **Use this …**. Before you press it, look for these:
+
+- **Something changed sides.** That's the most common mistake. Try again, or fix the part. If only the two sides are the wrong way round, press
   **Swap the two sides**.
 - **The heights differ.** **Lines** shows it.
-- **The feet or the top of the head are cut off.** Take another try.
+- **The feet or the top of the head are cut off.** Try again.
 
-![Both sides, with the metal hand on the character's left](guide/3-sides.jpg)
+![The side views, with the metal hand on the character's left](guide/3-sides.jpg)
 
-### Plain body and Body views
+## 3. Body reference
 
-The same character without the outfit, and then that body from all four sides. **Blank mannequin** is the easiest to shape and to dress
-later. Look at the build here: this is what the 3D body follows.
+The body under the outfit. Modelers make the body first and dress it later, so they need to see it without the clothes.
 
-![All the views are ready](guide/4-ready.jpg)
+1. **Plain body:** the same character without the outfit. **Blank mannequin** is the easiest to shape and to dress later. Look at the build:
+   this is what the 3D body follows.
+2. **Body turnaround:** that body from all four sides, in one picture.
 
-At the end, press **Shape the 3D body**.
+Both work like the views before: make one, try again or redraw, fix what's small, and press **Use this …**.
 
-## 3. Body
+Do you have pictures of the plain body from several sides already? Press **I already have a body reference**, here or in Front view, and
+choose them in the next stage.
 
-1. **Views.** Say whose body it is, and the height. Golem tells you if one of the views can't be the same body as the others. You can redraw
+![All the pictures are ready](guide/4-ready.jpg)
+
+At the end, press **Make the base mesh**.
+
+## 4. Base mesh & rig
+
+The base mesh is the plain 3D body that everything else is built on. The rig is the skeleton inside that moves it.
+
+1. **Reference.** Say whose body it is, and the height. Golem tells you if one of the views can't be the same body as the others. You can redraw
    that one, use another picture, or go on. Press **Generate 3D bodies**.
 2. **Choose a body.** Click the one that is closest to your character.
 
@@ -104,12 +125,14 @@ At the end, press **Shape the 3D body**.
 4. **Approve.** Press **Approve this body**, then **Download it as GLB**. The skeleton is in the file. Blender, Godot and most other 3D programs
    open it.
 
-This is as far as the 3D part goes for now. The head, hair, clothes and moves of its own come in later versions.
+This is as far as the 3D part goes for now. In a studio the next steps are sculpting the details (head, hair, clothes), retopology (a clean,
+light version of the model), UVs and baking, and texturing. They come in later versions. Until then you can do them in a program such as
+Blender, with the file you downloaded.
 
-## 4. Animations
+## 5. Animation
 
 **Make it move** makes a five-second video clip that starts from your picture. It doesn't move the 3D body yet, so it only needs the
-pictures to be done. Say what should happen and press **Make the clip**.
+concept art to be done. Say what should happen and press **Make the clip**.
 
 ## When you get stuck
 

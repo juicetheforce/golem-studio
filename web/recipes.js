@@ -88,7 +88,7 @@ export const FLUX_LICENCE_PAGE = HF + "black-forest-labs/flux-3-image-klein-comf
 // What can be added and removed on its own. Sets share models, and removing one keeps what the others use.
 export const SETS = {
   change: {
-    title: "Editing, matching views, quick drafts", makes: "FLUX.3 and its request helper",
+    title: "Editing, turnaround, quick drafts", makes: "FLUX.3 and its request helper",
     models: ["flux", "fluxHelper", "fluxVae", "qwenText"],
   },
   best: { title: "New pictures", makes: "MOSS-Image", models: ["moss", "mossText", "fluxVae"] },
@@ -170,6 +170,9 @@ const COPY = "Picture 1 again: the same composition, camera angle, pose, charact
 // Goes with a request when the area is not drawn completely new.
 const KEEP_SHAPE = " Keep its outline, pose and position exactly as they are.";
 
+// In front of a request when the painted part is hidden from the model.
+const FILL = "Picture 1 has an empty flat grey area. Fill that area completely, and continue everything around it without a seam. In it: ";
+
 // What the "Erase the painted area" button asks for.
 export const ERASE_REQUEST = "Remove what is in this area, as if it had never been there. Fill it by continuing what surrounds it: "
   + "the same surfaces, folds, background, colours, light and brushwork, with no visible seam. Add nothing new.";
@@ -188,27 +191,36 @@ export const ANGLES = {
   front: { label: "Front", seen: /^[^.]*\bdirectly in front\b/, request: angle("directly in front", "facing the camera.") },
 };
 
-// Matching views: one character from the front, the back and both sides, first dressed and then as a plain body. Each step
+// Turnaround: one character from the front, the back and both sides, first dressed and then as a plain body. Each step
 // is one picture that gets approved, drawn from the approved ones in `from` (picture 1 first). `views` is what it shows,
 // from left to right. The words can be edited on the page; the pose, the plain background and "adult" always go with them.
+// `own` is for when the person has a picture of that side too: its words, and whether their picture comes first.
+// `stage`: the dressed ones are the stage Turnaround, the plain body is the stage Body reference.
 export const VIEW_STEPS = [
-  { id: "front", name: "Front view", about: "In the outfit, arms out", one: "front view", from: ["character"], w: 1024, h: 1536, views: ["Front"],
+  { id: "front", stage: "views", name: "Front view", about: "In the outfit, arms out", one: "front view", from: ["character"], w: 1024, h: 1536, views: ["Front"],
     words: "The same character as in picture 1, seen from directly in front, facing the camera. The same face, outfit, colours and proportions, and the same painted style. "
       + "No cape and no loose cloth, no weapon, nothing in the hands and nothing floating around the character." },
-  { id: "back", name: "Back", about: "The same outfit from behind", one: "back view", from: ["front"], w: 1024, h: 1536, views: ["Back"],
+  { id: "back", stage: "views", name: "Back view", about: "The same outfit from behind", one: "back view", from: ["front"], w: 1024, h: 1536, views: ["Back"],
     words: "The same character as in picture 1 with exactly the same height, size and proportions, seen from directly behind, facing away from the camera, the face not visible. "
-      + "The same outfit, each piece on the same side of the body, and the same painted style. No cape and no loose cloth." },
-  { id: "sides", name: "Both sides", about: "Left and right", one: "pair of sides", many: "pairs of sides", from: ["front", "back"], w: 1024, h: 1024, views: ["Left side", "Right side"],
+      + "The same outfit, each piece on the same side of the body, and the same painted style. No cape and no loose cloth.",
+    own: { first: true, words: () => "The character from picture 2, seen from directly behind, facing away from the camera, the face not visible. Picture 1 shows the same character's back: "
+      + "copy the outfit, every armour piece, its shape, size and place, and the colours from picture 1. Take the pose, the height and the size in the picture from picture 2. No cape and no loose cloth." } },
+  { id: "sides", stage: "views", name: "Side views", about: "Left and right", one: "pair of side views", many: "pairs of side views", from: ["front", "back"], w: 1024, h: 1024, views: ["Left side", "Right side"],
     words: "The character from picture 1, whose back is picture 2, drawn two times next to each other, both exactly the same height, heads and feet on the same level. "
       + "On the left: seen from the character's left side in full profile. On the right: seen from the character's right side in full profile. "
-      + "The same outfit, each piece on the same side of the body, and the same painted style. No cape and no loose cloth." },
-  { id: "body", name: "Plain body", about: "Without the outfit", one: "body", many: "bodies", from: ["front"], w: 1024, h: 1536, views: ["Front"],
-    words: "The same character as in picture 1 in exactly the same place, pose, height and body proportions, seen from directly in front. The same face and the same painted style." },
-  { id: "bodies", name: "Body views", about: "Front, sides and back", one: "set", from: ["body"], w: 2048, h: 1024, views: ["Front", "Left side", "Back", "Right side"],
+      + "The same outfit, each piece on the same side of the body, and the same painted style. No cape and no loose cloth.",
+    own: { words: (step, n) => `${step.words} ${n > 1 ? "Pictures 3 and 4 show" : "Picture 3 shows"} the same character from the side: copy from there how the outfit looks on that side.` } },
+  { id: "body", stage: "plain", name: "Plain body", about: "Without the outfit", one: "body", many: "bodies", from: ["front"], w: 1024, h: 1536, views: ["Front"],
+    words: "The same character as in picture 1 in exactly the same place, pose, height and body proportions, seen from directly in front. The same face and the same painted style.",
+    own: { words: (step) => `${step.words} Picture 2 shows the same character's body: take the build and the shape of the body from there.` } },
+  { id: "bodies", stage: "plain", name: "Body turnaround", about: "Front, sides and back", one: "body turnaround", from: ["body"], w: 2048, h: 1024, views: ["Front", "Left side", "Back", "Right side"],
     words: "A character turnaround sheet: the same character as in picture 1 drawn four times next to each other in one row, all exactly the same height and the same body proportions, "
       + "heads and feet on the same level. From left to right: from the front, from the character's left side in full profile, from directly behind, from the character's right side in full profile. "
-      + "Dressed exactly as in picture 1, in the same painted style." },
+      + "Dressed exactly as in picture 1, in the same painted style.",
+    own: { words: (step) => `${step.words} Picture 2 shows the same body from another side: take its shapes from there.` } },
 ];
+/** The words of a step, with `n` pictures of the person's own to go by as well. */
+export const viewWords = (step, n = 0) => (n && step.own ? step.own.words(step, n) : step.words);
 const VIEW_ALWAYS = "The character is an adult and stands upright and relaxed in an A-pose for a character reference sheet: legs straight and slightly apart, "
   + "both arms straight and held away from the body, pointing down at 45 degrees, hands open and empty, fingers slightly spread. "
   + "Eye-level camera far away, no perspective, like a technical drawing. The whole body is visible from the top of the head to the soles of the feet, with empty space above and below. "
@@ -271,11 +283,13 @@ export function bigSize(w, h) {
 
 /**
  * The part of a w × h picture to cut out and redraw for a painted area (left, top, right, bottom in
- * pixels): three times its size so the model sees what's around it, never narrower than 1:2, inside the picture.
+ * pixels), never narrower than 1:2, inside the picture. Three times its size, so the model sees what's around it. `close`:
+ * with less around it, so that a tall or wide piece isn't drawn much smaller than it is and comes back soft.
  */
-export function cutFor(area, w, h) {
-  const [l, t, r, b] = area, floor = Math.min(512, w, h);
-  let bw = Math.max((r - l) * 3, floor), bh = Math.max((b - t) * 3, floor);
+export function cutFor(area, w, h, close = false) {
+  const [l, t, r, b] = area, floor = Math.min(512, w, h), room = 0.6 * Math.max(r - l, b - t);
+  const wide = (size) => Math.max(close ? size + room : size * 3, floor);
+  let bw = wide(r - l), bh = wide(b - t);
   bw = Math.min(w, Math.max(bw, bh / 2)); bh = Math.min(h, Math.max(bh, bw / 2));
   bw = Math.round(bw); bh = Math.round(bh);
   const x = Math.round(clamp((l + r - bw) / 2, 0, w - bw)), y = Math.round(clamp((t + b - bh) / 2, 0, h - bh));
@@ -459,6 +473,7 @@ export const RECIPES = {
     // s.like: { name, width, height, box }, the area of another picture to go by; the models know it as picture 2.
     // s.also: one more of those, picture 3. s.clear: the same picture with the painted part emptied, for the model to look at
     // instead: when a whole figure is redrawn it otherwise copies the old one.
+    // s.blank: the painted part is flat grey in what the model and the helper look at, for that same reason.
     build(s, m, board) {
       const g = new Graph(), { box, size } = s, bw = box.x_max - box.x_min, bh = box.y_max - box.y_min;
       const { w, h } = sameShape(bw, bh);
@@ -474,6 +489,13 @@ export const RECIPES = {
       g.add("mask", "img_resize", { image: pic(s.mask), width: w, height: h, resample_mode: "bilinear" });
       g.add("soft", "create_gradient_mask", { edge_radius: 16 });
       g.link("mask", "image", "soft", "mask");
+      if (s.blank) {
+        g.add("grey", "blank_image", { width: w, height: h, mode: "RGB", color: { r: 128, g: 128, b: 128, a: 255 } });
+        g.add("shown", "canvas_paste_back", { mask_blur: 4 });
+        g.link("close_up", "image", "shown", "source_image");
+        g.link("grey", "image", "shown", "target_image");
+        g.link("mask", "image", "shown", "mask");
+      }
       const like = [];
       for (const [id, other] of [["like", s.like], ["also", s.also]]) if (other) {
         const from = other.box, fit = sameShape(from.x_max - from.x_min, from.y_max - from.y_min);
@@ -483,10 +505,11 @@ export const RECIPES = {
       }
       let prompt = s.prompt.trim();
       if (like.length && !/\bpicture\s+2\b/i.test(prompt)) prompt += " Go by picture 2 for how it should look.";
+      if (s.blank) prompt = FILL + prompt;
       if (s.amount < 1) prompt += KEEP_SHAPE;
       draw(g, s.face ? "qwen" : "flux", m, {
         prompt, caption: s.caption, helper: s.helper, best: s.best, w, h, start: 1 - s.amount,
-        pictures: [["close_up", "image"], ...like], inside: { cut: "close_up", soft: "soft" },
+        pictures: [[s.blank ? "shown" : "close_up", "image"], ...like], inside: { cut: "close_up", soft: "soft" },
       });
       // A big area is redrawn smaller than it is, so bring it back up with the 4K model instead of stretching it.
       if (s.bigger && bw > w * 1.4) enlarge(g, "fitted", "new", m.bigger, bw, bh); else resize(g, "fitted", "new", bw, bh);
@@ -546,8 +569,8 @@ export const RECIPES = {
   },
 
   views: {
-    title: "Matching views",
-    count: 3,
+    title: "Turnaround",
+    count: 1,           // these should follow the pictures they're drawn from, so a second try is for when the first one isn't right
     needs: () => ["flux", "fluxVae", "qwenText"],
     // s.pictures: { name, width, height, box }, where box (in pixels) is the part to go by, or missing for all of it.
     build(s, m, board) {

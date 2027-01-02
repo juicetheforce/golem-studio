@@ -1,4 +1,4 @@
-// Cloud sessions only (needs node and Playwright): go through Matching views in a real browser against a real, running
+// Cloud sessions only (needs node and Playwright): go through Turnaround in a real browser against a real, running
 // InvokeAI, from the character to Finish, with every small fix on the way. The models are stood in for as in
 // check-page.mjs: what a step would draw is a simple figure drawn here. Use a throwaway root: it empties the page's boards first.
 //   node tests/check-views.mjs http://127.0.0.1:9190 <folder for screenshots>
@@ -86,6 +86,10 @@ const like = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 26);
 const SKY = [200, 202, 207], GREEN = [20, 160, 90], BODY = [125, 111, 120], RED = [160, 32, 48];
 const state = async () => Object.values(JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio")).projects)[0].views;
 const settled = () => page.waitForTimeout(700);
+/** Press the button that draws a view. It opens by itself once it's there. */
+const made = async (press, step) => { await click(press); await page.getByText(/^Drawing 1 /).waitFor(); await button(`Use this ${step}`).waitFor({ timeout: 30000 }); await page.waitForTimeout(500); };
+const row = () => page.locator("#strip .th > button");
+const uses = () => row().evaluateAll((all) => all.map((b) => b.getAttribute("aria-pressed")).join());
 const firstTry = async (step) => { await button("Open try 1").waitFor({ timeout: 30000 }); await click("Open try 1"); await button(`Use this ${step}`).waitFor(); await page.waitForTimeout(500); };
 
 // The character.
@@ -95,10 +99,11 @@ await page.getByText("Start with a picture").waitFor();
 const start = await page.evaluate(() => { const c = Object.assign(document.createElement("canvas"), { width: 1600, height: 900 }), g = c.getContext("2d"); g.fillStyle = "#557"; g.fillRect(0, 0, 1600, 900); g.fillStyle = "#dca"; g.fillRect(650, 60, 260, 800); return c.toDataURL("image/png").split(",")[1]; });
 await page.locator("#stage input[type=file]").setInputFiles({ name: "character.png", mimeType: "image/png", buffer: Buffer.from(start, "base64") });
 await page.locator("#cv").waitFor();
-say(await button("Matching views").getAttribute("aria-disabled") === "true", "an added picture counts as kept, and goes to Edit first");
+say(await button("Turnaround").getAttribute("aria-disabled") === "true", "an added picture counts as kept, and goes to Edit first");
 await click("No changes needed");
 await page.getByText("Draw a box around the character").waitFor();
-say(await page.locator("#tools button").count() === 6 && await page.locator("#tools button:enabled").count() === 1, "it has six steps, and only the first is open");
+say(await page.locator("#tools button").count() === 3 && await page.locator("#tools button:enabled").count() === 1, "it has three steps, and only the first is open");
+say(await row().count() === 1 && await uses() === "true" && await page.getByText("Your references").isVisible() && !await page.locator("#tries").count(), "the row below has the kept picture, in use for the front view, and one view is drawn at a time");
 await page.getByLabel("What does the character look like?").fill("A tall woman with gold armour on her left arm.");
 for (const [label, says] of [["Draw a box around the character", /Everything outside the box is left out/], ["Is anything only on one side?", /wrong side once it draws the back and the sides/]]) {
   await page.locator("#side .row", { has: page.locator("h3", { hasText: label }) }).locator(".tip").hover();
@@ -107,23 +112,38 @@ for (const [label, says] of [["Draw a box around the character", /Everything out
 await page.mouse.move(5, 5);
 await page.getByLabel("On the left").fill("a machine arm.");
 await page.getByLabel("On the right").fill("a red boot");
-await page.locator("#tries").fill("2");
 await drag([[.4, .03], [.6, .54]]);
 await shot("character");
-await click("Make 2 front views");
-await firstTry("front view");
+await made("Make the front view", "front view");
+say(queued.length === 1 && queued[0].data[0].every((d) => d.items.length === 1), "one picture is drawn, and it opens by itself");
+say(!/✓/.test(await button("Front view").innerText()) && !await button("Back view").isEnabled(), "it only counts as done once it's used");
 const g1 = queued[0].graph, p1 = g1.nodes.words.prompt;
 say(g1.nodes.cut_1.bounding_box.x_min === 640 && g1.nodes.cut_1.bounding_box.x_max === 960 && g1.nodes.draw.width === 1024 && g1.nodes.draw.height === 1536, "the front view is drawn from what's in the box");
 say(/<ref_image_0>/.test(p1) && /gold armour on her left arm/.test(p1) && /is an adult/.test(p1) && /A-pose/.test(p1), "with the words of the step, the person's own, and the ones that always go along");
 say(/a machine arm on the right side of the picture, and a red boot on the left side of the picture\./.test(p1), "and where the parts of one side belong, seen from the front");
 await shot("front-open");
 await click("Lines");
+// Again: as it was asked for, or with something that should be different.
+await click("Try again");
+await page.getByText(/^Drawing 1 /).waitFor(); await button("Use this front view").waitFor({ timeout: 30000 });
+say(queued.length === 2 && queued[1].graph.nodes.words.prompt === p1 && queued[1].data[0][0].items[0] !== queued[0].data[0][0].items[0], "Try again draws one more from the same words");
+await page.getByLabel("What should be different?").fill("The shoulder plates are larger.");
+await click("Redraw");
+await page.getByText(/^Drawing 1 /).waitFor(); await click("Front view");
+say(await page.getByText(/^Drawing 1 /).isVisible() || await button("Use this front view").isVisible(), "pressing the step while it's drawn leads back to it");
+await button("Use this front view").waitFor({ timeout: 30000 }); await page.waitForTimeout(500);
+say(/Most important: The shoulder plates are larger\. The character is an adult/.test(queued[2].graph.nodes.words.prompt), "Redraw says what should be different");
+await page.getByLabel("What should be different?").fill("");
+await click("← Back to the tries");
+say(await page.getByRole("button", { name: /^Open try/ }).count() === 3, "the ones before it are still there");
+await click("Open try 3"); await button("Use this front view").waitFor(); await page.waitForTimeout(500);
 
 // Change or remove.
 await click("Change or remove");
 say(await button("Change it").isDisabled() && await button("Remove it").isDisabled(), "nothing painted, nothing to change");
 await drag([[.4, .98], [.48, .98]]);
 await shot("painted");
+await page.locator("#tries").fill("2");
 await click("Remove it");
 await button("Open try 2").waitFor({ timeout: 30000 });
 await shot("removed-tries");
@@ -173,7 +193,7 @@ say(like(await pixel(.5, .53), BODY), "the other try shows where it's painted");
 await click("Keep it"); await page.waitForTimeout(1200);
 say(like(await pixel(.5, .53), BODY) && like(await pixel(.15, .6), BODY), "and is part of the picture after that");
 await click("← Back to the tries"); await page.waitForTimeout(400);
-say(await page.getByRole("button", { name: /^Open try/ }).count() === 3, "the changed one is among the tries");
+say(await page.getByRole("button", { name: /^Open try/ }).count() === 4, "the changed one is among the tries");
 await firstTry("front view");
 
 // Back and sides.
@@ -183,9 +203,28 @@ await click("Open try 2"); await button("Use this front view").waitFor();
 await click("← Back to the tries");
 say(await page.locator(`canvas[data-name="${fixed}"]`).count() === 1, "a fixed picture stays among the tries when another is picked");
 await page.locator(`canvas[data-name="${fixed}"]`).click();
+const drawnSoFar = queued.length;
 await click("Use this front view");
-await firstTry("back view");
+// The back: nothing starts by itself, and a picture of the person's own can be used for it.
+await page.getByText("Drawn from your front view", { exact: true }).waitFor(); await settled(); await settled();
+say(queued.length === drawnSoFar && await uses() === "false", "using a view goes to the next step and draws nothing by itself");
+const own = await page.evaluate(() => { const c = Object.assign(document.createElement("canvas"), { width: 1000, height: 1200 }), g = c.getContext("2d"); g.fillStyle = "#353"; g.fillRect(0, 0, 1000, 1200); g.fillStyle = "#dca"; g.fillRect(400, 100, 200, 1000); return c.toDataURL("image/png").split(",")[1]; });
+await page.locator("#bar input[type=file]").setInputFiles({ name: "back.png", mimeType: "image/png", buffer: Buffer.from(own, "base64") });
+await page.waitForFunction(() => document.querySelectorAll("#strip .th > button").length === 2);
+say(await uses() === "false,false" && await page.getByText("Drawn from your front view", { exact: true }).isVisible(), "an added picture comes into the row, and isn't used until it's clicked");
+await row().last().click();
+await page.getByText("Drawn from your front view and your picture").waitFor();
+say(await uses() === "false,true" && await page.getByText("✓ In use").count() === 1, "a click uses it, and shows it");
+await drag([[.35, .05], [.65, 1.15]]);
+await shot("back-reference");
+await row().last().click(); await page.waitForTimeout(200);
+say(await uses() === "false,false" && await page.getByText("Drawn from your front view", { exact: true }).isVisible(), "another click goes without it");
+await row().last().click(); await page.waitForTimeout(200);
+await made("Make the back view", "back view");
 await shot("back");
+const withOwn = queued.at(-1).graph.nodes, st = await state();
+say(withOwn.like_1.image.image_name === st.refs.back[0] && withOwn.cut_1.bounding_box.x_min === 350 && withOwn.like_2.image.image_name === st.pick.front && !withOwn.cut_2, "the back is drawn from what's in its box, and from the front view");
+say(/^The character from <ref_image_1>, seen from directly behind/.test(withOwn.words.prompt) && /copy the outfit.*from <ref_image_0>/.test(withOwn.words.prompt), "and each of them is given its part");
 say(/a machine arm on the left side of the picture, and a red boot on the right side/.test(queued.at(-1).graph.nodes.words.prompt), "seen from behind they are the other way round");
 // Someone who moves on while a small fix is being saved is left where they are, and nothing else changes.
 const backWas = (await state()).pick.back, moveHead = async () => {
@@ -193,7 +232,7 @@ const backWas = (await state()).pick.back, moveHead = async () => {
   await drag([[.38, .05], [.62, .05], [.62, .2363], [.38, .2363], [.38, .05]]);
   await drag([[.5, .16], [.8, .2]]);
 };
-const slow = async (route) => { await new Promise((r) => setTimeout(r, 1200)); await route.continue(); };
+const slow = async (route) => { await new Promise((r) => setTimeout(r, 1200)); await route.fallback(); };
 await moveHead();
 await page.route("**/images/upload*", slow);
 await click("Put it here");
@@ -201,7 +240,7 @@ await click("Front view"); await page.waitForTimeout(2600);
 let now = await state();
 say(await button("Use this front view").isVisible() && now.pick.back === backWas && now.pick.front === fixed && now.mine.back.length === 1, "a fix that is saved after going to another step waits there among the tries");
 await page.unroute("**/images/upload*", slow);
-await click("Back");
+await click("Back view");
 await moveHead();
 const address = page.url(), sent = page.waitForResponse((r) => r.url().includes("images/upload"));
 await page.route("**/api/v1/images/**", slow);
@@ -212,7 +251,7 @@ await page.unroute("**/api/v1/images/**", slow);
 const known = JSON.parse(await api("GET", "v1/client_state/default/get_by_key?key=golem-studio")).projects;
 say(Object.values(known).filter((p) => p.views).length === 1 && !("null" in known) && (await state()).pick.back === backWas, "and one that is saved after leaving the project changes nothing");
 await page.goto(address);
-await page.getByRole("button", { name: /^Matching views/ }).click();
+await page.getByRole("button", { name: /^Turnaround/ }).click();
 await button("Use this back view").waitFor();
 // The same while tries are being sent off: to another step, and out of the project.
 const sending = "**/enqueue_batch", steady = async () => { const s = await state(); return s.pick.back === backWas && s.pick.front === fixed; };
@@ -225,14 +264,16 @@ await click("Change it");
 await click("Front view"); await page.waitForTimeout(3000);
 now = await state();
 say(await button("Use this front view").isVisible() && await steady() && now.sets.back.length === setsWas.back.length + 1 && now.sets.front.length === setsWas.front.length, "a change sent off just before going to another step ends up in its own step");
-await click("Back"); await click("← Back to the tries");
-await click("Make 2 more");
+await click("Back view"); await click("← Back to the tries");
+await click("Make another back view");
 await page.locator("#home-open").click(); await page.waitForTimeout(3000);
 await page.unroute(sending, slow);
 say((await state()).sets.back.length === setsWas.back.length + 2 && await steady(), "and new tries sent off just before leaving the project are there on the way back");
 await page.goto(address);
-await page.getByRole("button", { name: /^Matching views/ }).click();
-await button("Use this back view").waitFor();
+await page.getByRole("button", { name: /^Turnaround/ }).click();
+await button("Use this back view").waitFor(); await settled();
+const backNow = (await state()).pick.back;
+say(backNow !== backWas && !(await state()).due.back, "where the one drawn meanwhile is open");
 // Back shows the picture from before a fix again; using it then approves that one, not the fixed one.
 await moveHead();
 await click("Put it here"); await page.getByText("Draw a loop around the part").waitFor(); await settled(); await settled();
@@ -240,8 +281,8 @@ const moved = (await state()).pick.back;
 await click("← Back"); await settled();
 await click("Use this back view"); await settled(); await settled();
 now = await state();
-say(moved !== backWas && now.pick.back === backWas && now.mine.back.includes(moved), "what's on screen is what gets approved, also after going Back");
-await firstTry("pair of sides");
+say(moved !== backNow && now.pick.back === backNow && now.mine.back.includes(moved), "what's on screen is what gets approved, also after going Back");
+await made("Make the pair of side views", "pair of side views");
 const sides = queued.at(-1).graph.nodes;
 say(sides.like_1.image.image_name === (await state()).pick.front && sides.like_2.image.image_name === (await state()).pick.back && /<ref_image_1>/.test(sides.words.prompt), "the sides are drawn from the approved front and back");
 await click("Swap the two sides"); await settled();
@@ -258,23 +299,23 @@ const empty = await page.evaluate(async (name) => { const i = await createImageB
 say(empty.some((c) => like(c, SKY)) && empty.some((c) => like(c, BODY)), "the model sees the sheet with that figure taken out");
 await click("Open try 1"); await page.waitForTimeout(700);
 say(like(await pixel(.75, .5), GREEN) && like(await pixel(.25, .5), BODY), "and the other view stays as it was");
-await click("Use this pair of sides");
+await click("Use this pair of side views");
+say(await page.locator("#stages [aria-current=step]").getAttribute("aria-label") === "Body reference" && await page.locator("#tools button").count() === 2, "the last one leads on to the next stage, which has two steps");
 
 // The body.
-await firstTry("body");
+await made("Make the body", "body");
 say(/mannequin/.test(queued.at(-1).graph.nodes.words.prompt) && !/gold armour/.test(queued.at(-1).graph.nodes.words.prompt), "the plain body is a blank mannequin, without the outfit's words");
-await click("← Back to the tries");
+await click("← Back to the reference");
 await page.getByText("Your own words").click();
 await page.getByLabel("What should the body look like?").fill("Covered in scales.");
-const bodyWas = (await state()).pick.body;
-await click("Make 2 more");
-await button("Open try 4").waitFor({ timeout: 30000 });
-say(!!bodyWas && (await state()).pick.body === bodyWas, "the picked one stays picked while more are drawn");
+await made("Make another body", "body");
 say(/Covered in scales\. The character is an adult/.test(queued.at(-1).graph.nodes.words.prompt), "or what the person says, still an adult");
+await click("← Back to the tries");
+say(await page.getByRole("button", { name: /^Open try/ }).count() === 2, "and the first body is still there");
 await shot("body-tries");
 await firstTry("body");
 await click("Use this body");
-await firstTry("set");
+await made("Make the body turnaround", "body turnaround");
 await page.getByText(/The heights differ by [45](\.\d)?%/).waitFor();
 say(await page.locator(".names button").count() === 4, "the four views have their names, and it says how much the heights differ");
 await page.locator(".names button").nth(2).click();
@@ -283,18 +324,18 @@ await click("Move");
 await drag([[.05, .02], [.2, .02], [.2, .98], [.05, .98], [.05, .02]]);
 await button("Put it here").waitFor();
 await button("← Back").click();
-say(!(await button("Use this set").isDisabled()) && !(await button("Put it here").count()), "Back lets go of a lifted part");
-await click("Both sides");
+say(!(await button("Use this body turnaround").isDisabled()) && !(await button("Put it here").count()), "Back lets go of a lifted part");
+await click("Turnaround"); await click("Side views");
 await click("Redraw one view");
 say(await button("Redraw: left side").isVisible(), "a view chosen in one step doesn't carry over to a step with fewer views");
-await click("Body views");
-await button("Use this set").waitFor();
+await click("Body reference");
+await button("Use this body turnaround").waitFor();
 await page.reload();
-await page.getByRole("button", { name: /^Matching views/ }).click();
-await button("Use this set").waitFor();
+await click("Body reference");
+await button("Use this body turnaround").waitFor();
 say(true, "after a reload it goes on where it was");
-await click("Use this set");
-await page.getByText("Your views are ready").waitFor();
+await click("Use this body turnaround");
+await page.getByText("Your reference is ready").waitFor();
 say(await page.locator(".finals img").count() === 5, "at the end all five pictures are there");
 await shot("ready");
 let saved = 0;
@@ -302,15 +343,33 @@ page.on("download", () => { saved += 1; });
 await click("Download"); await page.waitForTimeout(1500);
 say(saved === 5, `Download saves them (${saved})`);
 const stageLine = async () => (await page.locator("#stages button").evaluateAll((all) => all.map((b) => `${b.innerText.replace(/\s+/g, " ")}${b.getAttribute("aria-disabled") ? " (grey)" : ""}`))).join("|");
-say(await stageLine() === "✓ Pictures Done|✓ Matching views Done|3 Body 0 of 4 done|4 Animations Video clips", "the stage is done, and the body is open");
-await click("← Back to Body views");
-await button("Use this set").waitFor();
+const allDone = "✓ Concept art Done|✓ Turnaround Done|✓ Body reference Done|4 Base mesh & rig 0 of 4 done|5 Animation Video clips";
+say(await stageLine() === allDone, "both stages are done, and the base mesh is open");
+await click("← Back to Body turnaround");
+await button("Use this body turnaround").waitFor();
+// Another try of a view that was approved: everything goes by the approved one until the new one is used.
+const frontWas = (await state()).used.front, drawnFrom = () => Object.values(queued.at(-1).graph.nodes).map((n) => n.image?.image_name);
+await click("Turnaround"); await click("Front view");
+await button("Use this front view").waitFor();
+await button(/^(Try again|Redraw)$/).click(); await page.getByText(/^Drawing 1 /).waitFor();
+await click("Back view");                                  // it comes in while another step is open
+await button("Use this back view").waitFor(); await page.waitForTimeout(4000);
+await click("Front view"); await button("Use this front view").waitFor(); await settled();
+const frontNew = (await state()).pick.front;
+say(frontNew !== frontWas && (await state()).used.front === frontWas && await stageLine() === allDone, "another try of an approved view opens, and doesn't count as approved");
+await click("Back view"); await button("Use this back view").waitFor();
+await button(/^(Try again|Redraw)$/).click(); await page.getByText(/^Drawing 1 /).waitFor(); await button("Use this back view").waitFor({ timeout: 30000 }); await settled();
+say(drawnFrom().includes(frontWas) && !drawnFrom().includes(frontNew), "the back is still drawn from the approved front");
+await click("Front view"); await button("Use this front view").waitFor(); await click("Use this front view"); await settled();
+say((await state()).used.front === frontNew, "until the new one is used");
+await click("Body reference"); await click("Body turnaround");
+await button("Use this body turnaround").waitFor();
 // Back through every step of the stage, up to the first stage.
 const names = [];
 for (let i = 0; i < 20 && !await page.getByText("What should change?").isVisible(); i++) { names.push((await page.locator("#behind").innerText()).replace("← Back to ", "")); await page.locator("#behind").click(); await page.waitForTimeout(300); }
-say(names.filter((n) => n !== "the tries").join() === "Plain body,Both sides,Back,Front view,Your character,Edit", `Back goes through the steps one by one (${names.join(", ")})`);
-say(await stageLine() === "✓ Pictures Done|✓ Matching views Done|3 Body 0 of 4 done|4 Animations Video clips", "and nothing closes on the way");
-say(await page.locator("#family").isVisible() && await button("Edit").getAttribute("aria-pressed") === "true" && await button("Go on to Matching views").isVisible(), "Edit has the picture it all began with");
+say(names.filter((n) => !/^the /.test(n)).join() === "Plain body,Side views,Back view,Front view,Edit" && names.filter((n) => n === "the reference").length === 5, `Back goes through the steps one by one (${names.join(", ")})`);
+say(await stageLine() === allDone, "and nothing closes on the way");
+say(await page.locator("#family").isVisible() && await button("Edit").getAttribute("aria-pressed") === "true" && await button("Go on to Turnaround").isVisible(), "Edit has the picture it all began with");
 await page.getByText("About this picture").click();
 await page.context().grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
 const name = await page.locator(".file-name").innerText();
@@ -319,18 +378,18 @@ await page.getByText("The file name is copied").waitFor();
 say(/^golem-studio-\d{4}-\d\d-\d\d-[0-9a-f]{8}\.png$/.test(name) && await page.evaluate(() => navigator.clipboard.readText()) === name, "a picture shows its file name, and Copy copies it");
 await shot("file-name");
 // Begun again with another character: the tries from before still open, and picking one changes nothing in the new run.
-await page.getByRole("button", { name: /^Matching views/ }).click();
-await click("Your character");
+await page.getByRole("button", { name: /^Turnaround/ }).click();
+await click("Front view");
+while (!await button("Start over").isVisible()) { await page.locator("#behind").click(); await page.waitForTimeout(200); }
 await click("Start over"); await page.waitForTimeout(400);
-say(/^✓ Pictures Done\|2 Matching views 0 of 6 done\|3 Body 0 of 4 done \(grey\)/.test(await stageLine()), "Start over empties the stage, and the pictures stay done");
-await click("Pictures");
+say(/^✓ Concept art Done\|2 Turnaround 0 of 3 done\|3 Body reference 0 of 2 done \(grey\)/.test(await stageLine()), "Start over empties both stages, and the concept art stays done");
+await click("Concept art");
 await page.getByText("Edit history").click();
-await page.locator("#side .tree button", { hasText: "Back" }).filter({ hasText: "tries" }).first().click(); await page.waitForTimeout(500);
-say(await button("Open try 1").count() === 1 && await page.locator("#tools button").count() === 2, "after Start over the old tries still open");
-await click("Open try 1"); await page.waitForTimeout(400);
+await page.locator("#side .tree button", { hasText: "Back" }).first().click(); await page.waitForTimeout(500);
+say(await page.locator("#cv").isVisible() && !await button("Use this back view").count(), "after Start over the old views still open, as loose pictures");
 say(!Object.keys((await state())?.pick || {}).length, "and don't end up in the new run");
 await page.setViewportSize({ width: 420, height: 900 });
-await page.getByRole("button", { name: /^Matching views/ }).click(); await page.waitForTimeout(400);
+await page.getByRole("button", { name: /^Turnaround/ }).click(); await page.waitForTimeout(400);
 say(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "it fits a narrow window");
 await shot("narrow");
 
